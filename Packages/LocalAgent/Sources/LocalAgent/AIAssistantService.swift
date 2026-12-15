@@ -102,6 +102,7 @@ public final class AIAssistantService {
     private var pairingPresented = false
     private let decliningPairing = Atomic<Int>(value: 0)
     private let makeClient: () -> LocalAgentClient
+    var agentEnabled: () -> Bool = { LocalAgentClient.isEnabled }
     private let passcodeGate: LocalAgentPasscodeGate
     private let defaults: UserDefaults
     private var missedPolls = 0
@@ -192,6 +193,9 @@ public final class AIAssistantService {
     }
 
     public func start() {
+        guard agentEnabled() else {
+            return
+        }
         guard timer == nil else {
             return
         }
@@ -214,6 +218,9 @@ public final class AIAssistantService {
     }
 
     public func refresh() {
+        guard agentEnabled() else {
+            return
+        }
         queue.async { [weak self] in
             self?.modelInfoForced = true
             self?.poll()

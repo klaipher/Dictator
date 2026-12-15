@@ -1,6 +1,7 @@
 import Foundation
 import Localization
 import XCTest
+@testable import LocalAgent
 
 enum EnglishCatalog {
     private static let installed: Void = {
@@ -27,8 +28,11 @@ class LocalAgentTestCase: XCTestCase {
         EnglishCatalog.install()
     }
 
-    override func setUp() {
-        super.setUp()
+    override func invokeTest() {
+        // Independent of subclass setUp overrides that skip super.setUp().
+        let previous = LocalAgentAppGroup.source
         LocalAgentAppGroup.source = { "group.test.agent" }
+        super.invokeTest()
+        LocalAgentAppGroup.source = previous
     }
 }

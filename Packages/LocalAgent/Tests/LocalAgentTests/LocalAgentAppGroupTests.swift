@@ -65,4 +65,26 @@ final class LocalAgentAppGroupTests: LocalAgentTestCase {
         Thread.sleep(forTimeInterval: 0.1)
         XCTAssertEqual(clients, 0)
     }
+
+    func testAssistantServiceDoesNotPollWhenDisabled() {
+        let lock = NSLock()
+        var clients = 0
+        let defaults = UserDefaults(suiteName: "agent-group-\(UUID().uuidString)") ?? .standard
+        let service = AIAssistantService(defaults: defaults, passcodeGate: LocalAgentPasscodeGate(locked: false), makeClient: {
+            lock.lock(); clients += 1; lock.unlock()
+            return LocalAgentClient(socketPath: "", requirement: nil)
+        })
+        service.agentEnabled = { false }
+        service.start()
+        service.refresh()
+        Thread.sleep(forTimeInterval: 2.5)
+        service.stop()
+        lock.lock()
+        XCTAssertEqual(clients, 0)
+        lock.unlock()
+    }
+
+    func testTestCaseSetsGroupEvenWhenSubclassSkipsSuperSetUp() {
+        XCTAssertEqual(LocalAgentClient.appGroup, "group.test.agent")
+    }
 }
