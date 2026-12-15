@@ -1,24 +1,47 @@
 import Foundation
 
+private func statPath(_ path: String, _ info: UnsafeMutablePointer<stat>) -> Int32 {
+    return stat(path, info)
+}
+
 final class LocalAgentSocketWatcher {
     static let retryDelay: TimeInterval = 5
     static let maxRearms = 16
+
+    struct FileSystem {
+        var stat: (String, UnsafeMutablePointer<stat>) -> Int32
+        var open: (String) -> Int32
+
+        static let live = FileSystem(stat: statPath, open: { Darwin.open($0, O_EVTONLY) })
+    }
 
     private enum Arming {
         case unchanged
         case moved
         case failed
+        case denied
+    }
+
+    private enum Lookup {
+        case found(path: String, device: dev_t, inode: ino_t)
+        case missing
+        case denied
     }
 
     let path: String
+    private let fileSystem: FileSystem
+    private let retryDelay: TimeInterval
     private let queue: DispatchQueue
     private let changed: () -> Void
     private var source: DispatchSourceFileSystemObject?
     private var watched: (path: String, device: dev_t, inode: ino_t)?
     private var cancelled = false
+    private var denied = false
 
-    init(path: String, queue: DispatchQueue = DispatchQueue(label: "LocalAgentSocketWatcher", qos: .utility), changed: @escaping () -> Void) {
+    init(path: String, queue: DispatchQueue = DispatchQueue(label: "LocalAgentSocketWatcher", qos: .utility), fileSystem: FileSystem = .live, retryDelay: TimeInterval = LocalAgentSocketWatcher.retryDelay, changed: @escaping () -> Void) {
         self.path = path
+        self.fileSystem = fileSystem
+        self.retryDelay = retryDelay
         self.queue = queue
         self.changed = changed
     }
@@ -29,6 +52,7 @@ final class LocalAgentSocketWatcher {
 
     func start() {
         queue.async { [weak self] in
+            self?.denied = false
             self?.update()
         }
     }
@@ -55,11 +79,26 @@ final class LocalAgentSocketWatcher {
     }
 
     static func nearestDirectory(of path: String) -> (path: String, device: dev_t, inode: ino_t)? {
+        if case let .found(path, device, inode) = lookup(path, fileSystem: .live) {
+            return (path, device, inode)
+        }
+        return nil
+    }
+
+    private static func isDenied(_ code: Int32) -> Bool {
+        return code == EPERM || code == EACCES
+    }
+
+    private static func lookup(_ path: String, fileSystem: FileSystem) -> Lookup {
         var directory = (path as NSString).deletingLastPathComponent
         while !directory.isEmpty {
             var info = stat()
-            if stat(directory, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR {
-                return (directory, info.st_dev, info.st_ino)
+            if fileSystem.stat(directory, &info) == 0 {
+                if (info.st_mode & S_IFMT) == S_IFDIR {
+                    return .found(path: directory, device: info.st_dev, inode: info.st_ino)
+                }
+            } else if errno == EPERM {
+                return .denied
             }
             let parent = (directory as NSString).deletingLastPathComponent
             if parent == directory {
@@ -67,11 +106,11 @@ final class LocalAgentSocketWatcher {
             }
             directory = parent
         }
-        return nil
+        return .missing
     }
 
     private func update() {
-        guard !cancelled else {
+        guard !cancelled, !denied else {
             return
         }
         var arming = rearm()
@@ -80,8 +119,11 @@ final class LocalAgentSocketWatcher {
             arming = rearm()
             attempts += 1
         }
-        if arming != .unchanged {
-            queue.asyncAfter(deadline: .now() + LocalAgentSocketWatcher.retryDelay) { [weak self] in
+        if arming == .denied {
+            denied = true
+            NSLog("LocalAgentSocketWatcher: access to %@ is denied, not watching it", path)
+        } else if arming != .unchanged {
+            queue.asyncAfter(deadline: .now() + retryDelay) { [weak self] in
                 self?.update()
             }
         }
@@ -89,21 +131,31 @@ final class LocalAgentSocketWatcher {
     }
 
     private func rearm() -> Arming {
-        guard let directory = LocalAgentSocketWatcher.nearestDirectory(of: path) else {
+        let directory: (path: String, device: dev_t, inode: ino_t)
+        switch LocalAgentSocketWatcher.lookup(path, fileSystem: fileSystem) {
+        case let .found(path, device, inode):
+            directory = (path, device, inode)
+        case .missing:
             source?.cancel()
             source = nil
             watched = nil
             return .failed
+        case .denied:
+            source?.cancel()
+            source = nil
+            watched = nil
+            return .denied
         }
         if let watched, source != nil, watched.path == directory.path, watched.device == directory.device, watched.inode == directory.inode {
             return .unchanged
         }
-        let descriptor = open(directory.path, O_EVTONLY)
+        let descriptor = fileSystem.open(directory.path)
         guard descriptor >= 0 else {
+            let code = errno
             source?.cancel()
             source = nil
             watched = nil
-            return .failed
+            return LocalAgentSocketWatcher.isDenied(code) ? .denied : .failed
         }
         let next = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename, .revoke], queue: queue)
         next.setEventHandler { [weak self] in

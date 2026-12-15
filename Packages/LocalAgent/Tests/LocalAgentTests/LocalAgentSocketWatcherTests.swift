@@ -176,4 +176,84 @@ final class LocalAgentSocketWatcherTests: LocalAgentTestCase {
         usleep(200_000)
         XCTAssertEqual(events.count, 1)
     }
+
+    private func deniedFileSystem(_ calls: Flag, code: Int32, onStat: Bool = false) -> LocalAgentSocketWatcher.FileSystem {
+        return LocalAgentSocketWatcher.FileSystem(stat: { path, info in
+            calls.hit()
+            if onStat {
+                errno = code
+                return -1
+            }
+            return LocalAgentSocketWatcher.FileSystem.live.stat(path, info)
+        }, open: { _ in
+            calls.hit()
+            errno = code
+            return -1
+        })
+    }
+
+    func testStopsRetryingWhenOpeningTheDirectoryIsDenied() {
+        for code in [EPERM, EACCES] {
+            let path = (root as NSString).appendingPathComponent("agent.sock")
+            let calls = Flag()
+            let events = Flag()
+            let watcher = LocalAgentSocketWatcher(path: path, fileSystem: deniedFileSystem(calls, code: code), retryDelay: 0.02, changed: {
+                events.hit()
+            })
+            watcher.start()
+            XCTAssertTrue(eventually { events.count == 1 })
+            let settled = calls.count
+            usleep(300_000)
+            XCTAssertEqual(calls.count, settled)
+            XCTAssertEqual(events.count, 1)
+            XCTAssertNil(watcher.watchedDirectory)
+            watcher.cancel()
+        }
+    }
+
+    func testStopsRetryingWhenStatIsDenied() {
+        let path = (root as NSString).appendingPathComponent("agent.sock")
+        let calls = Flag()
+        let watcher = LocalAgentSocketWatcher(path: path, fileSystem: deniedFileSystem(calls, code: EPERM, onStat: true), retryDelay: 0.02, changed: {})
+        watcher.start()
+        XCTAssertTrue(eventually { calls.count >= 1 })
+        usleep(100_000)
+        let settled = calls.count
+        usleep(300_000)
+        XCTAssertEqual(calls.count, settled)
+        watcher.cancel()
+    }
+
+    func testAnExplicitStartTriesAgainAfterAccessWasDenied() {
+        let path = (root as NSString).appendingPathComponent("agent.sock")
+        let calls = Flag()
+        let watcher = LocalAgentSocketWatcher(path: path, fileSystem: deniedFileSystem(calls, code: EPERM), retryDelay: 0.02, changed: {})
+        watcher.start()
+        XCTAssertTrue(eventually { calls.count >= 2 })
+        usleep(100_000)
+        let settled = calls.count
+        watcher.start()
+        XCTAssertTrue(eventually { calls.count > settled })
+        watcher.cancel()
+    }
+
+    func testAMissingDirectoryKeepsRetryingAtTheRetryDelayWithoutSpinning() {
+        let missing = LocalAgentSocketWatcher.FileSystem(stat: { _, _ in
+            errno = ENOENT
+            return -1
+        }, open: { _ in
+            errno = ENOENT
+            return -1
+        })
+        let events = Flag()
+        let watcher = LocalAgentSocketWatcher(path: "/nowhere/x/agent.sock", fileSystem: missing, retryDelay: 0.1, changed: {
+            events.hit()
+        })
+        watcher.start()
+        XCTAssertTrue(eventually { events.count >= 1 })
+        usleep(550_000)
+        XCTAssertGreaterThanOrEqual(events.count, 3)
+        XCTAssertLessThanOrEqual(events.count, 8)
+        watcher.cancel()
+    }
 }
