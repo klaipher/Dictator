@@ -92,7 +92,7 @@ extension LocalAgentActionDispatcher {
     public static var draftsScreen: ((String) -> Bool)?
 
     public static func isLockedScreen(_ id: String) -> Bool {
-        let prefixes = ["auth.", "passcode.", "proxy.", "recovery.", "settings.appupdate", "settings.privacy", "settings.security", "settings.sessions", "settings.twostep", "settings.passcode", "payments.", "stars.purchase", "wallet.", "ai.shortcut.", "alerts.", "input.password", "plugin.consent", "plugin.writeConfirm", "plugin.install", "stars.gifting.confirm", "stars.gift.transfer.confirm", "developer.loomconsent", "ai.access", "ai.settings", "ai.connect", "ai.agent.edit", "ai.agent.instructions"]
+        let prefixes = ["auth.", "passcode.", "proxy.", "recovery.", "settings.appupdate", "settings.privacy", "settings.security", "settings.sessions", "settings.twostep", "settings.passcode", "payments.", "stars.purchase", "wallet.", "ai.shortcut.", "alerts.", "input.password", "plugin.consent", "plugin.writeConfirm", "plugin.install", "stars.gifting.confirm", "stars.gift.transfer.confirm", "developer.loomconsent", "ai.access", "ai.settings", "ai.connect", "ai.agent.edit", "ai.agent.instructions", "settings.developer", "settings.nanogramfeatures", "settings.lockdown", "alerts.lockdown", "sessions.", "passport."]
         return prefixes.contains { id.hasPrefix($0) }
     }
 
