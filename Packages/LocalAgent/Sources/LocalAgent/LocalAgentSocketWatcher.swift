@@ -37,11 +37,13 @@ final class LocalAgentSocketWatcher {
     private var watched: (path: String, device: dev_t, inode: ino_t)?
     private var cancelled = false
     private var denied = false
+    private let enabled: () -> Bool
 
-    init(path: String, queue: DispatchQueue = DispatchQueue(label: "LocalAgentSocketWatcher", qos: .utility), fileSystem: FileSystem = .live, retryDelay: TimeInterval = LocalAgentSocketWatcher.retryDelay, changed: @escaping () -> Void) {
+    init(path: String, queue: DispatchQueue = DispatchQueue(label: "LocalAgentSocketWatcher", qos: .utility), fileSystem: FileSystem = .live, retryDelay: TimeInterval = LocalAgentSocketWatcher.retryDelay, enabled: @escaping () -> Bool = { LocalAgentClient.isEnabled }, changed: @escaping () -> Void) {
         self.path = path
         self.fileSystem = fileSystem
         self.retryDelay = retryDelay
+        self.enabled = enabled
         self.queue = queue
         self.changed = changed
     }
@@ -51,6 +53,9 @@ final class LocalAgentSocketWatcher {
     }
 
     func start() {
+        guard enabled() else {
+            return
+        }
         queue.async { [weak self] in
             self?.denied = false
             self?.update()

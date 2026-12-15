@@ -143,6 +143,9 @@ public final class LocalAgentTelegramBotSource {
     }
 
     public func start() {
+        guard LocalAgentClient.isEnabled else {
+            return
+        }
         lock.lock()
         guard watcher == nil else {
             lock.unlock()

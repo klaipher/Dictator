@@ -246,7 +246,7 @@ public struct LocalAgentPermissions: Codable, Equatable {
 
     public static var defaultURL: URL {
         let sandboxed = LocalAgentClient.isSandboxed
-        let group = sandboxed ? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: LocalAgentClient.appGroup) : nil
+        let group = sandboxed ? LocalAgentClient.appGroup.flatMap({ FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }) : nil
         return folder(override: LocalAgentClient.harnessHomeOverride, sandboxed: sandboxed, group: group, applicationSupport: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]).appendingPathComponent(fileName)
     }
 

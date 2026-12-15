@@ -51,19 +51,24 @@ public final class LocalAgentUsageCollector {
     private let queue = Queue(name: "LocalAgentUsageCollector")
     private let isLearning: () -> Bool
     private let makeClient: () -> LocalAgentClient
+    private let enabled: () -> Bool
     private let passcodeGate: LocalAgentPasscodeGate
     private var buffer: [LocalAgentUsageEvent] = []
     private var timer: SwiftSignalKit.Timer?
     private var observers: [NSObjectProtocol] = []
     private var flushing = false
 
-    public init(isLearning: @escaping () -> Bool = { AIAssistantService.shared.currentConnection.status?.learnUsage == true }, makeClient: @escaping () -> LocalAgentClient = { LocalAgentClient() }, passcodeGate: LocalAgentPasscodeGate = .shared) {
+    public init(isLearning: @escaping () -> Bool = { AIAssistantService.shared.currentConnection.status?.learnUsage == true }, makeClient: @escaping () -> LocalAgentClient = { LocalAgentClient() }, passcodeGate: LocalAgentPasscodeGate = .shared, enabled: @escaping () -> Bool = { LocalAgentClient.isEnabled }) {
         self.isLearning = isLearning
+        self.enabled = enabled
         self.makeClient = makeClient
         self.passcodeGate = passcodeGate
     }
 
     public func start() {
+        guard enabled() else {
+            return
+        }
         queue.async { [weak self] in
             guard let self, self.timer == nil else {
                 return

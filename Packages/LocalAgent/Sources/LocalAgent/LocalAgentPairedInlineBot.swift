@@ -41,6 +41,9 @@ public final class LocalAgentPairedInlineBot {
     }
 
     public func start(context: any AccountContextProtocol) {
+        guard LocalAgentClient.isEnabled else {
+            return
+        }
         lock.lock()
         self.context = context
         if stopObserving == nil {

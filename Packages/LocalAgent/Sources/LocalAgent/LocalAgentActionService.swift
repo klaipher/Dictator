@@ -245,6 +245,7 @@ public final class LocalAgentActionService {
     public static let appUpdateCheckEvent = "harness_update_check"
 
     public var client = LocalAgentClient()
+    var enabled: () -> Bool = { LocalAgentClient.isEnabled }
     private let lock = NSLock()
     public static let accountParameter = "_account"
     public static let hookParameter = "_hook"
@@ -293,6 +294,9 @@ public final class LocalAgentActionService {
     }
 
     public func start(environment: LocalAgentEnvironment, account: String? = nil, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
+        guard enabled() else {
+            return
+        }
         lock.lock()
         dispatcher?.revoke()
         dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: permissions)

@@ -26,4 +26,9 @@ class LocalAgentTestCase: XCTestCase {
         super.setUp()
         EnglishCatalog.install()
     }
+
+    override func setUp() {
+        super.setUp()
+        LocalAgentAppGroup.source = { "group.test.agent" }
+    }
 }

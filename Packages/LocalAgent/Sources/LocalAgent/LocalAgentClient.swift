@@ -137,7 +137,8 @@ public enum LocalAgentGroupEvent: ValueEquatable {
 }
 
 public struct LocalAgentClient {
-    public static let appGroup = "6N38VWS5BX.ru.keepcoder.Telegram"
+    public static var appGroup: String? { LocalAgentAppGroup.configured }
+    public static var isEnabled: Bool { appGroup != nil || harnessHomeOverride != nil }
     public static let groupTurnEndedEarly = L.localAgent.clientTheGroupTurnEndedBeforeEveryAgentFinished
     public static let sandboxedSocketName = "agent-harness.sock"
     public static var serverRequirement: String?
@@ -162,6 +163,9 @@ public struct LocalAgentClient {
     public static var socketCandidates: [String] {
         if let home = harnessHomeOverride {
             return [(home as NSString).appendingPathComponent("agent.sock")]
+        }
+        guard let appGroup else {
+            return []
         }
         let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?.appendingPathComponent(sandboxedSocketName).path
         if isSandboxed {

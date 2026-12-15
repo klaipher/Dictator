@@ -207,7 +207,10 @@ public enum DictatorAssets {
         if let home = LocalAgentClient.harnessHomeOverride {
             return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent("telegram-assets", isDirectory: true)
         }
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: LocalAgentClient.appGroup)?
+        guard let appGroup = LocalAgentClient.appGroup else {
+            return nil
+        }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
             .appendingPathComponent("AgentHarness", isDirectory: true)
             .appendingPathComponent("assets", isDirectory: true)
     }

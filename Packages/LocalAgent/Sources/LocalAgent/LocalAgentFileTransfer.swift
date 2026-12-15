@@ -497,7 +497,7 @@ public enum LocalAgentFileTransfer {
         if let home = LocalAgentClient.harnessHomeOverride {
             return LocalAgentTransferFolder(url: URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(folderName, isDirectory: true))
         }
-        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: LocalAgentClient.appGroup) else {
+        guard let group = LocalAgentClient.appGroup.flatMap({ FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }) else {
             return nil
         }
         return LocalAgentTransferFolder(url: group.appendingPathComponent(folderName, isDirectory: true))
