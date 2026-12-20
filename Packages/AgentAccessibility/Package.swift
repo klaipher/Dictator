@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "AgentAccessibility",
-    platforms: [.macOS(.v10_13)],
+    platforms: [.macOS("26.0")],
     products: [
         .library(name: "AgentAccessibility", targets: ["AgentAccessibility"]),
     ],

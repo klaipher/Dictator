@@ -12,7 +12,7 @@ let deps: [(String, String)] = [
 
 let package = Package(
     name: "LocalAgent",
-    platforms: [.macOS(.v10_13)],
+    platforms: [.macOS("26.0")],
     products: [
         .library(name: "LocalAgent", targets: ["LocalAgent"]),
     ],

@@ -7,7 +7,7 @@ let packagesDir = ProcessInfo.processInfo.environment["DICTATOR_PACKAGES_DIR"] ?
 let package = Package(
     name: "AgentHarness",
     defaultLocalization: "en",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("26.0")],
     products: [
         .library(name: "HarnessCore", targets: ["HarnessCore"]),
         .executable(name: "agent-harness", targets: ["AgentHarness"]),
