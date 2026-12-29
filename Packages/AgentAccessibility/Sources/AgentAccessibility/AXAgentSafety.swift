@@ -1,7 +1,7 @@
 import Foundation
 import Localization
 
-public enum AXAgentAction: String, CaseIterable {
+public enum AXAgentAction: String, CaseIterable, Sendable {
     case press
     case action
     case setValue = "set_value"
@@ -9,8 +9,8 @@ public enum AXAgentAction: String, CaseIterable {
     case focus
 }
 
-public struct AXAgentVerdict: Equatable {
-    public enum Level: String {
+public struct AXAgentVerdict: Equatable, Sendable {
+    public enum Level: String, Sendable {
         case allow
         case confirm
         case deny
@@ -27,7 +27,7 @@ public struct AXAgentVerdict: Equatable {
     }
 }
 
-public struct AXAgentElementInfo {
+public struct AXAgentElementInfo: Sendable {
     public var role: String
     public var label: String?
     public var value: String?

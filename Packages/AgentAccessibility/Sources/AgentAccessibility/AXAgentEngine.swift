@@ -29,7 +29,7 @@ public struct AXAgentOptions {
     }
 }
 
-public struct AXAgentNode {
+public struct AXAgentNode: Sendable {
     public let id: String
     public let role: String
     public let label: String?
@@ -91,7 +91,7 @@ public struct AXAgentNode {
     }
 }
 
-public struct AXAgentSnapshot {
+public struct AXAgentSnapshot: Sendable {
     public let generation: Int
     public let nodes: [AXAgentNode]
     public let truncated: Bool
@@ -103,7 +103,7 @@ public struct AXAgentSnapshot {
     }
 }
 
-public enum AXAgentError: Error, Equatable {
+public enum AXAgentError: Error, Equatable, Sendable {
     case stale(String)
     case invalid(String)
     case unsupported(String)
@@ -126,6 +126,8 @@ public struct AXAgentTarget {
     public let enabled: Bool
 }
 
+// The engine walks live AppKit views, so it is main-actor; the pure string helpers are not.
+@MainActor
 public final class AXAgentEngine {
     public static let shared = AXAgentEngine()
 
@@ -148,7 +150,7 @@ public final class AXAgentEngine {
 
     public init() {}
 
-    public static func className(_ object: AnyObject) -> String {
+    public nonisolated static func className(_ object: AnyObject) -> String {
         return String(reflecting: type(of: object))
     }
 
@@ -165,7 +167,7 @@ public final class AXAgentEngine {
         return nil
     }
 
-    public static func text(_ value: Any?) -> String? {
+    public nonisolated static func text(_ value: Any?) -> String? {
         let raw: String?
         switch value {
         case let string as String:
@@ -208,10 +210,10 @@ public final class AXAgentEngine {
         var steps = 0
         while let current = view, steps < 40 {
             result.append(className(current))
-            view = current.superview
+            view = unsafe current.superview
             steps += 1
         }
-        if let window = (object as? NSView)?.window ?? (object as? NSWindow) {
+        if let window = unsafe (object as? NSView)?.window ?? (object as? NSWindow) {
             result.append(className(window))
         }
         return result
@@ -226,7 +228,7 @@ public final class AXAgentEngine {
             if view.isHidden || view.alphaValue < 0.01 {
                 return false
             }
-            if view.window != nil, view.visibleRect.isEmpty, !(view is NSScrollView) {
+            if unsafe view.window != nil, view.visibleRect.isEmpty, !(view is NSScrollView) {
                 return false
             }
             return true
@@ -284,7 +286,7 @@ public final class AXAgentEngine {
         return states
     }
 
-    private static func actions(role: String, enabled: Bool, scrollable: Bool) -> [String] {
+    private nonisolated static func actions(role: String, enabled: Bool, scrollable: Bool) -> [String] {
         guard enabled else {
             return []
         }
@@ -413,14 +415,14 @@ public final class AXAgentEngine {
         }
 
         for root in roots {
-            let bounds: NSRect? = (root.object as? NSWindow)?.frame ?? (root.object as? NSView)?.window?.frame
+            let bounds: NSRect? = unsafe (root.object as? NSWindow)?.frame ?? (root.object as? NSView)?.window?.frame
             walk(root.object, depth: 0, path: [], screen: root.screen, bounds: bounds, parentLabel: nil, listParent: false)
         }
         let milliseconds = (CFAbsoluteTimeGetCurrent() - start) * 1000
         return AXAgentSnapshot(generation: generation, nodes: nodes, truncated: truncated, visited: visits, milliseconds: milliseconds)
     }
 
-    public static func parse(_ id: String) -> (generation: Int, index: Int)? {
+    public nonisolated static func parse(_ id: String) -> (generation: Int, index: Int)? {
         let trimmed = id.trimmingCharacters(in: CharacterSet(charactersIn: "[] \n"))
         guard trimmed.hasPrefix("s"), let e = trimmed.firstIndex(of: "e") else {
             return nil
@@ -441,7 +443,7 @@ public final class AXAgentEngine {
         guard let entry = entries[index], let object = entry.object else {
             return .failure(.stale(L.axAgent.engineElementNoLongerVisible(id)))
         }
-        if let view = object as? NSView, view.window == nil || view.isHiddenOrHasHiddenAncestor {
+        if let view = object as? NSView, unsafe view.window == nil || view.isHiddenOrHasHiddenAncestor {
             return .failure(.stale(L.axAgent.engineElementNoLongerVisible(id)))
         }
         guard let element = object as? NSAccessibilityProtocol else {
@@ -458,7 +460,7 @@ public final class AXAgentEngine {
         return .success(AXAgentTarget(id: id, object: object, info: info, custom: custom, enabled: element.isAccessibilityEnabled()))
     }
 
-    static func isList(role: String, hint: String?) -> Bool {
+    nonisolated static func isList(role: String, hint: String?) -> Bool {
         return hint != nil || ["list", "table", "outline"].contains(role)
     }
 
@@ -487,7 +489,7 @@ public final class AXAgentEngine {
         entries.removeAll()
     }
 
-    public static func describe(_ target: AXAgentTarget) -> String {
+    public nonisolated static func describe(_ target: AXAgentTarget) -> String {
         let label = target.info.label.map { L.axAgent.engineQuotedLabel($0) } ?? L.axAgent.engineUnlabeledControl
         return "\(label) (\(target.info.role.replacingOccurrences(of: "_", with: " ")))"
     }
@@ -508,7 +510,7 @@ public final class AXAgentEngine {
                 return .success("pressed")
             }
             if target.object.responds(to: #selector(NSButton.performClick(_:))) {
-                _ = target.object.perform(#selector(NSButton.performClick(_:)), with: nil)
+                _ = unsafe target.object.perform(#selector(NSButton.performClick(_:)), with: nil)
                 return .success("pressed")
             }
             return .failure(.failed(L.axAgent.enginePressFailed(AXAgentEngine.describe(target))))
@@ -521,7 +523,7 @@ public final class AXAgentEngine {
                 return handler() ? .success(L.axAgent.enginePerformed(found.name)) : .failure(.failed(L.axAgent.engineActionFailed(found.name)))
             }
             if let target = found.target, let selector = found.selector, target.responds(to: selector) {
-                _ = target.perform(selector, with: found)
+                _ = unsafe target.perform(selector, with: found)
                 return .success("performed \(found.name)")
             }
             return .failure(.failed(L.axAgent.engineActionFailed(found.name)))
@@ -533,7 +535,7 @@ public final class AXAgentEngine {
         case .scroll:
             return scroll(target, direction: direction ?? "down")
         case .focus:
-            if let view = target.object as? NSView, view.acceptsFirstResponder, let window = view.window, window.makeFirstResponder(view) {
+            if let view = target.object as? NSView, view.acceptsFirstResponder, let window = unsafe view.window, window.makeFirstResponder(view) {
                 return .success("focused")
             }
             element.setAccessibilityFocused(true)

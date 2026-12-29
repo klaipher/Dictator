@@ -1,16 +1,19 @@
 import Foundation
 import Localization
+import struct Synchronization.Mutex
 
-public final class AXAgentRateLimiter {
+public final class AXAgentRateLimiter: Sendable {
     public let limit: Int
     public let window: TimeInterval
     public let failureLimit: Int
     public let cooldown: TimeInterval
 
-    private var times: [TimeInterval] = []
-    private var failures = 0
-    private var blockedUntil: TimeInterval = 0
-    private let lock = NSLock()
+    private struct State {
+        var times: [TimeInterval] = []
+        var failures = 0
+        var blockedUntil: TimeInterval = 0
+    }
+    private let state = Mutex(State())
 
     public init(limit: Int = 30, window: TimeInterval = 300, failureLimit: Int = 4, cooldown: TimeInterval = 60) {
         self.limit = limit
@@ -20,30 +23,30 @@ public final class AXAgentRateLimiter {
     }
 
     public func admit(now: TimeInterval = Date().timeIntervalSince1970) -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        if now < blockedUntil {
-            return L.axAgent.rateLimiterActionsPaused(Int(ceil(blockedUntil - now)))
+        return state.withLock { state -> String? in
+            if now < state.blockedUntil {
+                return L.axAgent.rateLimiterActionsPaused(Int(ceil(state.blockedUntil - now)))
+            }
+            state.times = state.times.filter { now - $0 < window }
+            guard state.times.count < limit else {
+                return L.axAgent.rateLimiterActionLimitReached(limit, Int(window / 60))
+            }
+            state.times.append(now)
+            return nil
         }
-        times = times.filter { now - $0 < window }
-        guard times.count < limit else {
-            return L.axAgent.rateLimiterActionLimitReached(limit, Int(window / 60))
-        }
-        times.append(now)
-        return nil
     }
 
     public func record(success: Bool, now: TimeInterval = Date().timeIntervalSince1970) {
-        lock.lock()
-        defer { lock.unlock() }
-        if success {
-            failures = 0
-            return
-        }
-        failures += 1
-        if failures >= failureLimit {
-            failures = 0
-            blockedUntil = now + cooldown
+        state.withLock { state in
+            if success {
+                state.failures = 0
+                return
+            }
+            state.failures += 1
+            if state.failures >= failureLimit {
+                state.failures = 0
+                state.blockedUntil = now + cooldown
+            }
         }
     }
 }

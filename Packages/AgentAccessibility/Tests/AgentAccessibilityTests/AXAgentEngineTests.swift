@@ -31,6 +31,7 @@ final class FakeElement: NSAccessibilityElement {
 
 final class PasscodeLockView: NSView {}
 
+@MainActor
 final class AXAgentEngineTests: XCTestCase {
     override class func setUp() {
         super.setUp()
