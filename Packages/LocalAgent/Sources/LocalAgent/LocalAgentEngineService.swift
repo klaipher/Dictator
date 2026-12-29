@@ -522,8 +522,8 @@ extension TelegramAgentEnvironment {
         guard reader.contentSize <= Int64(maxBytes) else {
             return .failure(.failed(L.localAgent.engineServiceFileTooLarge))
         }
-        let payload = LocalAgentPayload(count: Int(reader.contentSize), read: { buffer, count, offset in
-            reader.read(buffer, count: count, at: offset)
+        let payload = unsafe LocalAgentPayload(count: Int(reader.contentSize), read: { buffer, count, offset in
+            unsafe reader.read(buffer, count: count, at: offset)
         })
         return .success(LocalAgentFile(name: target.name, payload: payload, kind: target.kind, mimeType: target.mime))
     }

@@ -1,5 +1,6 @@
 import Foundation
 import LockdownMode
+import struct Synchronization.Mutex
 
 final class LocalAgentCallScope {
     let action: String
@@ -158,18 +159,14 @@ extension LocalAgentActionDispatcher {
 }
 
 final class LocalAgentSavedHits {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var found = false
 
     func note() {
-        lock.lock()
-        found = true
-        lock.unlock()
+        lock.withLock { _ in found = true }
     }
 
     var seen: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return found
+        return lock.withLock { _ in found }
     }
 }

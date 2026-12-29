@@ -1,6 +1,7 @@
 import Localization
 import Foundation
 import TelegramContext
+import struct Synchronization.Mutex
 
 public protocol LocalAgentShortcutsEnvironment: AnyObject {
     func withShortcuts<T>(_ body: (AIShortcutStore) -> T) -> T?
@@ -280,19 +281,15 @@ extension TelegramAgentEnvironment {
         }
         let semaphore = DispatchSemaphore(value: 0)
         var result: Result<AIShortcutOutcome, LocalAgentActionError> = .failure(.failed(L.shortcutsActions.timeout))
-        let lock = NSLock()
+        let lock = Mutex(())
         self.onMainAsync { [context] in
             AppActions.perform(.localAgentRunShortcut, context, (id, peer, { outcome in
-                lock.lock()
-                result = outcome
-                lock.unlock()
+                lock.withLock { _ in result = outcome }
                 semaphore.signal()
             }))
         }
         _ = waitForAgentOperation(semaphore, timeout: timeout)
-        lock.lock()
-        defer { lock.unlock() }
-        return result
+        return lock.withLock { _ in result }
     }
 
     func withShortcuts<T>(_ body: (AIShortcutStore) -> T) -> T? {

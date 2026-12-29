@@ -131,7 +131,7 @@ extension TelegramAgentEnvironment {
         let profiles = wait(context.engine.accountData.observeAvailableColorOptions(scope: .profile) |> take(1), timeout: 10)
         func options(_ available: EngineAvailableColorOptions?) -> [LocalAgentColorOption] {
             return (available?.options ?? []).filter { !$0.value.isHidden }.map { option in
-                LocalAgentColorOption(id: option.key, colors: option.value.light.palette.colors.map { String(format: "#%06X", $0 & 0xFFFFFF) }, channelBoostLevel: option.value.requiredChannelMinBoostLevel)
+                LocalAgentColorOption(id: option.key, colors: option.value.light.palette.colors.map { "#" + String.localAgentPadded(Int($0 & 0xFFFFFF), 6, radix: 16) }, channelBoostLevel: option.value.requiredChannelMinBoostLevel)
             }
         }
         var nameOptions = options(names)

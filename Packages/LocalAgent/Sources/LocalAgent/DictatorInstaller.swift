@@ -304,7 +304,7 @@ public final class DictatorInstaller {
             self.update { $0.task = .removing }
             self.armStall(30, L.dictator.installerDictatorCouldNotBeMovedToTheTrashIn)
             self.workQueue.async { [weak self] in
-                let result = Result(catching: { try FileManager.default.trashItem(at: app.url, resultingItemURL: nil) })
+                let result = Result(catching: { try unsafe FileManager.default.trashItem(at: app.url, resultingItemURL: nil) })
                 Queue.mainQueue().async {
                     guard let self, self.current.task == .removing else {
                         return

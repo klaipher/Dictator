@@ -1,6 +1,7 @@
 import Foundation
 import Localization
 import TelegramLinks
+import struct Synchronization.Mutex
 
 public struct LocalAgentFile: Equatable {
     public enum Kind: String, CaseIterable {
@@ -631,26 +632,24 @@ extension LocalAgentActionDispatcher {
         return forms.map { parseInAppLink($0 as NSString, options: appLinkOptions) }
     }
 
-    private static let blockedAppLinkLock = NSLock()
+    private static let blockedAppLinkLock = Mutex(())
     private static var blockedAppLinks: [String: String] = [:]
 
     static func blockedAppLink(_ link: String) -> String? {
         guard link.utf8.count <= 2048 else {
             return readBlockedAppLink(link)
         }
-        blockedAppLinkLock.lock()
-        let known = blockedAppLinks[link]
-        blockedAppLinkLock.unlock()
+        let known = blockedAppLinkLock.withLock { _ in blockedAppLinks[link] }
         if let known = known {
             return known.isEmpty ? nil : known
         }
         let blocked = readBlockedAppLink(link)
-        blockedAppLinkLock.lock()
-        if blockedAppLinks.count >= 512 {
-            blockedAppLinks.removeAll(keepingCapacity: true)
+        blockedAppLinkLock.withLock { _ in
+            if blockedAppLinks.count >= 512 {
+                blockedAppLinks.removeAll(keepingCapacity: true)
+            }
+            blockedAppLinks[link] = blocked ?? ""
         }
-        blockedAppLinks[link] = blocked ?? ""
-        blockedAppLinkLock.unlock()
         return blocked
     }
 

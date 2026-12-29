@@ -13,13 +13,6 @@ enum LocalAgentCompatibility {
 
     static func mimeType(for name: String) -> String {
         let fileExtension = (name as NSString).pathExtension
-        if #available(macOS 11.0, *) {
-            return UTType(filenameExtension: fileExtension)?.preferredMIMEType ?? "application/octet-stream"
-        }
-        guard let identifier = UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, fileExtension as CFString, nil)?.takeRetainedValue(),
-              let mimeType = UTTypeCopyPreferredTagWithClass(identifier, kUTTagClassMIMEType)?.takeRetainedValue() else {
-            return "application/octet-stream"
-        }
-        return mimeType as String
+        return UTType(filenameExtension: fileExtension)?.preferredMIMEType ?? "application/octet-stream"
     }
 }

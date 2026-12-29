@@ -81,7 +81,7 @@ public struct LocalAgentBirthday {
             guard let next = birthday.next(after: now, calendar: calendar), let away = calendar.dateComponents([.day], from: today, to: next).day, away <= days else {
                 return nil
             }
-            var entry: [String: Any] = ["chat": birthday.chat.json, "date": String(format: "%02d-%02d", birthday.month, birthday.day), "in_days": away]
+            var entry: [String: Any] = ["chat": birthday.chat.json, "date": "\(String.localAgentPadded(Int(birthday.month), 2))-\(String.localAgentPadded(Int(birthday.day), 2))", "in_days": away]
             if away == 0 {
                 entry["today"] = true
             }

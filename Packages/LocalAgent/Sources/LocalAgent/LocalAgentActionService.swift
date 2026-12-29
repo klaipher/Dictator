@@ -6,6 +6,7 @@ import SwiftSignalKit
 import TGUIKit
 import TelegramCore
 import TelegramContext
+import struct Synchronization.Mutex
 
 public extension AppAction where Input == (PeerId, String?), Output == Void {
     static var localAgentOpenChat: Self { .init("localAgent.openChat") }
@@ -246,7 +247,7 @@ public final class LocalAgentActionService {
 
     public var client = LocalAgentClient()
     var enabled: () -> Bool = { LocalAgentClient.isEnabled }
-    private let lock = NSLock()
+    private let lock = Mutex(())
     public static let accountParameter = "_account"
     public static let hookParameter = "_hook"
     public static let agentParameter = "_agent"
@@ -297,44 +298,42 @@ public final class LocalAgentActionService {
         guard enabled() else {
             return
         }
-        lock.lock()
-        dispatcher?.revoke()
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: permissions)
-        self.account = account
-        let socketPath = client.socketPath
-        var watcher: LocalAgentSocketWatcher?
-        if socketWatcher?.path != socketPath {
-            socketWatcher?.cancel()
-            watcher = LocalAgentSocketWatcher(path: socketPath, changed: { [weak self] in
-                self?.startLoopIfAvailable()
-            })
-            socketWatcher = watcher
+        let watcher = lock.withLock { _ in
+            dispatcher?.revoke()
+            dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: permissions)
+            self.account = account
+            let socketPath = client.socketPath
+            var watcher: LocalAgentSocketWatcher?
+            if socketWatcher?.path != socketPath {
+                socketWatcher?.cancel()
+                watcher = LocalAgentSocketWatcher(path: socketPath, changed: { [weak self] in
+                    self?.startLoopIfAvailable()
+                })
+                socketWatcher = watcher
+            }
+            return watcher
         }
-        lock.unlock()
         watcher?.start()
         startLoopIfAvailable()
     }
 
     var isLoopRunning: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return isLooping
+        return lock.withLock { _ in isLooping }
     }
 
     var watchedSocketPath: String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return socketWatcher?.path
+        return lock.withLock { _ in socketWatcher?.path }
     }
 
     private func startLoopIfAvailable() {
-        lock.lock()
-        let client = self.client
-        let shouldSpawn = dispatcher != nil && !isLooping && client.isAvailable
-        if shouldSpawn {
-            isLooping = true
+        let (client, shouldSpawn) = lock.withLock { _ in
+            let client = self.client
+            let shouldSpawn = dispatcher != nil && !isLooping && client.isAvailable
+            if shouldSpawn {
+                isLooping = true
+            }
+            return (client, shouldSpawn)
         }
-        lock.unlock()
         if shouldSpawn {
             Thread.detachNewThread { [weak self] in
                 self?.run(client: client)
@@ -343,13 +342,13 @@ public final class LocalAgentActionService {
     }
 
     private func stopLoopIfUnavailable(_ client: LocalAgentClient) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !client.isAvailable else {
-            return false
+        return lock.withLock { _ in
+            guard !client.isAvailable else {
+                return false
+            }
+            isLooping = false
+            return true
         }
-        isLooping = false
-        return true
     }
 
     public func attach(background context: any AccountContextProtocol) {
@@ -357,69 +356,57 @@ public final class LocalAgentActionService {
     }
 
     public func attach(background environment: LocalAgentEnvironment, account: String, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
-        lock.lock()
-        background[account]?.revoke()
-        background[account] = LocalAgentActionDispatcher(environment: environment, isBackground: true, permissions: permissions)
-        lock.unlock()
+        lock.withLock { _ in
+            background[account]?.revoke()
+            background[account] = LocalAgentActionDispatcher(environment: environment, isBackground: true, permissions: permissions)
+        }
     }
 
     public func detach(background account: String) {
-        lock.lock()
-        background.removeValue(forKey: account)?.revoke()
-        lock.unlock()
+        lock.withLock { _ in background.removeValue(forKey: account)?.revoke() }
     }
 
     public var backgroundAccounts: Set<String> {
-        lock.lock()
-        defer { lock.unlock() }
-        return Set(background.keys)
+        return lock.withLock { _ in Set(background.keys) }
     }
 
     func dispatcher(forChat chatKey: String?) -> Result<LocalAgentActionDispatcher, LocalAgentActionError> {
-        lock.lock()
-        defer { lock.unlock() }
-        if let gate = dispatcher?.environment.passcodeGate ?? background.values.first?.environment.passcodeGate, gate.isLocked {
-            return .failure(.passcodeLocked)
+        return lock.withLock { _ in
+            if let gate = dispatcher?.environment.passcodeGate ?? background.values.first?.environment.passcodeGate, gate.isLocked {
+                return .failure(.passcodeLocked)
+            }
+            guard let chatKey, let owner = AIAssistantConversation.parse(chatKey: chatKey)?.account, String(owner) != account else {
+                return dispatcher.map { .success($0) } ?? .failure(.failed(L.localAgent.actionServiceTelegramIsSwitchingAccountsTryAgain))
+            }
+            if let found = background[String(owner)] {
+                return .success(found)
+            }
+            return .failure(.failed(L.localAgent.actionServiceThisConversationSTelegramAccountIsLoggedOutItMust))
         }
-        guard let chatKey, let owner = AIAssistantConversation.parse(chatKey: chatKey)?.account, String(owner) != account else {
-            return dispatcher.map { .success($0) } ?? .failure(.failed(L.localAgent.actionServiceTelegramIsSwitchingAccountsTryAgain))
-        }
-        if let found = background[String(owner)] {
-            return .success(found)
-        }
-        return .failure(.failed(L.localAgent.actionServiceThisConversationSTelegramAccountIsLoggedOutItMust))
     }
 
     public func setConversationAgents(_ agents: [String: Int], account: Int64) {
         let prefix = "\(account)-"
-        lock.lock()
-        conversationAgents = conversationAgents.filter { !$0.key.hasPrefix(prefix) }.merging(agents) { $1 }
-        lock.unlock()
+        lock.withLock { _ in conversationAgents = conversationAgents.filter { !$0.key.hasPrefix(prefix) }.merging(agents) { $1 } }
     }
 
     public func setConversationGroups(_ groups: [String: [Int]], account: Int64) {
         let prefix = "\(account)-"
-        lock.lock()
-        conversationGroups = conversationGroups.filter { !$0.key.hasPrefix(prefix) }.merging(groups) { $1 }
-        lock.unlock()
+        lock.withLock { _ in conversationGroups = conversationGroups.filter { !$0.key.hasPrefix(prefix) }.merging(groups) { $1 } }
     }
 
     func agent(forChat chatKey: String?) -> Int? {
         guard let chatKey else {
             return nil
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return conversationAgents[chatKey]
+        return lock.withLock { _ in conversationAgents[chatKey] }
     }
 
     func members(forChat chatKey: String?) -> [Int]? {
         guard let chatKey else {
             return nil
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return conversationGroups[chatKey]
+        return lock.withLock { _ in conversationGroups[chatKey] }
     }
 
     func policy(_ base: LocalAgentPermissions?, agent: Int?, dispatcher: LocalAgentActionDispatcher) -> LocalAgentPermissions? {
@@ -488,14 +475,14 @@ public final class LocalAgentActionService {
         guard dispatcher.isAuthorized, LocalAgentOperationAccess.current?.isValid != false else {
             return []
         }
-        lock.lock()
-        let owner = self.dispatcher === dispatcher ? account : background.first(where: { $0.value === dispatcher })?.key
-        let key = owner.map { LocalAgentScopeCache.Key(account: $0, folders: folders) }
-        if let key, let cached = scopes.chats(for: key, now: Date()) {
-            lock.unlock()
+        let (key, cached) = lock.withLock { _ -> (LocalAgentScopeCache.Key?, Set<String>?) in
+            let owner = self.dispatcher === dispatcher ? account : background.first(where: { $0.value === dispatcher })?.key
+            let key = owner.map { LocalAgentScopeCache.Key(account: $0, folders: folders) }
+            return (key, key.flatMap { scopes.chats(for: $0, now: Date()) })
+        }
+        if let cached {
             return cached
         }
-        lock.unlock()
         var chats = Set<String>()
         for folder in folders {
             guard dispatcher.isAuthorized, LocalAgentOperationAccess.current?.isValid != false else {
@@ -506,9 +493,7 @@ public final class LocalAgentActionService {
             }
         }
         if let key {
-            lock.lock()
-            scopes.insert(chats, for: key, now: Date())
-            lock.unlock()
+            lock.withLock { _ in scopes.insert(chats, for: key, now: Date()) }
         }
         return chats
     }
@@ -642,9 +627,7 @@ public final class LocalAgentActionService {
     }
 
     public func screenContext() -> String? {
-        lock.lock()
-        let dispatcher = self.dispatcher
-        lock.unlock()
+        let dispatcher = lock.withLock { _ in self.dispatcher }
         guard let operation = dispatcher?.authorizedDispatcher(), case let .success(value) = operation.perform(action: "current_screen", params: [:]), let data = try? JSONSerialization.data(withJSONObject: value, options: LocalAgentCompatibility.jsonWritingOptions), operation.isAuthorized else {
             return nil
         }
@@ -652,15 +635,16 @@ public final class LocalAgentActionService {
     }
 
     public func stop() {
-        lock.lock()
-        let revoked = [dispatcher].compactMap { $0 } + Array(background.values)
-        background.removeAll()
-        scopes = LocalAgentScopeCache()
-        dispatcher = nil
-        account = nil
-        let watcher = socketWatcher
-        socketWatcher = nil
-        lock.unlock()
+        let (revoked, watcher) = lock.withLock { _ in
+            let revoked = [dispatcher].compactMap { $0 } + Array(background.values)
+            background.removeAll()
+            scopes = LocalAgentScopeCache()
+            dispatcher = nil
+            account = nil
+            let watcher = socketWatcher
+            socketWatcher = nil
+            return (revoked, watcher)
+        }
         watcher?.cancel()
         revoked.forEach { $0.revoke() }
         LocalAgentMessageHooks.shared.stop()
@@ -668,121 +652,87 @@ public final class LocalAgentActionService {
 
     public var onAssistantMessage: ((String, AIAssistantRecord.Widget?, AIAssistantRecord.IncomingFile?, String?, Int64?) -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return assistantMessageHandler
+            return lock.withLock { _ in assistantMessageHandler }
         }
         set {
-            lock.lock()
-            assistantMessageHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in assistantMessageHandler = newValue }
         }
     }
 
     public var onProjectBubble: AIAssistantProjectBubble.Resolve? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return projectBubbleHandler
+            return lock.withLock { _ in projectBubbleHandler }
         }
         set {
-            lock.lock()
-            projectBubbleHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in projectBubbleHandler = newValue }
         }
     }
 
     public var onAgentMessage: ((AIAssistantAgentMessage) -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return agentMessageHandler
+            return lock.withLock { _ in agentMessageHandler }
         }
         set {
-            lock.lock()
-            agentMessageHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in agentMessageHandler = newValue }
         }
     }
 
     public var onGoalProgress: (([String: Any]) -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return goalProgressHandler
+            return lock.withLock { _ in goalProgressHandler }
         }
         set {
-            lock.lock()
-            goalProgressHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in goalProgressHandler = newValue }
         }
     }
 
     public var onTaskProgress: (([String: Any]) -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return taskProgressHandler
+            return lock.withLock { _ in taskProgressHandler }
         }
         set {
-            lock.lock()
-            taskProgressHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in taskProgressHandler = newValue }
         }
     }
 
     public var onAgentAction: ((String?, String, [String: Any]) -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return agentActionHandler
+            return lock.withLock { _ in agentActionHandler }
         }
         set {
-            lock.lock()
-            agentActionHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in agentActionHandler = newValue }
         }
     }
 
     public var onAssetFetch: (([String: Any]) -> Bool)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return assetFetchHandler
+            return lock.withLock { _ in assetFetchHandler }
         }
         set {
-            lock.lock()
-            assetFetchHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in assetFetchHandler = newValue }
         }
     }
 
     public var onAppUpdateCheck: (() -> Void)? {
         get {
-            lock.lock()
-            defer { lock.unlock() }
-            return appUpdateCheckHandler
+            return lock.withLock { _ in appUpdateCheckHandler }
         }
         set {
-            lock.lock()
-            appUpdateCheckHandler = newValue
-            lock.unlock()
+            lock.withLock { _ in appUpdateCheckHandler = newValue }
         }
     }
 
     public var isRunning: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return dispatcher != nil
+        return lock.withLock { _ in dispatcher != nil }
     }
 
     private func currentDispatcher() -> LocalAgentActionDispatcher? {
-        lock.lock()
-        defer { lock.unlock() }
-        if dispatcher == nil {
-            isLooping = false
+        return lock.withLock { _ in
+            if dispatcher == nil {
+                isLooping = false
+            }
+            return dispatcher
         }
-        return dispatcher
     }
 
     func receiveAssistantMessage(_ params: [String: Any]) -> Result<Any, LocalAgentActionError> {
@@ -835,9 +785,7 @@ public final class LocalAgentActionService {
         if let chat, let key = AIAssistantConversation.parse(chatKey: chat) {
             return key.account
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return account.flatMap { Int64($0) }
+        return lock.withLock { _ in account.flatMap { Int64($0) } }
     }
 
     static func answer(_ outcome: AIAssistantLockedInbox.Outcome) -> Result<Any, LocalAgentActionError> {

@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct LocalAgentTelegramBot: Equatable {
     public static let maximumUsernameLength = 64
@@ -117,7 +118,7 @@ public final class LocalAgentTelegramBotSource {
         let inode: ino_t
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private let queue: DispatchQueue
     private let fetch: () -> LocalAgentTelegramBotFetch
     private let socketPath: () -> String
@@ -146,29 +147,33 @@ public final class LocalAgentTelegramBotSource {
         guard LocalAgentClient.isEnabled else {
             return
         }
-        lock.lock()
-        guard watcher == nil else {
-            lock.unlock()
+        let started = lock.withLock { _ -> LocalAgentSocketWatcher? in
+            guard self.watcher == nil else {
+                return nil
+            }
+            let path = socketPath()
+            let watcher = LocalAgentSocketWatcher(path: path, queue: queue, changed: { [weak self] in
+                self?.socketChanged(LocalAgentTelegramBotSource.identity(of: path))
+            })
+            self.watcher = watcher
+            return watcher
+        }
+        guard let watcher = started else {
             return
         }
-        let path = socketPath()
-        let watcher = LocalAgentSocketWatcher(path: path, queue: queue, changed: { [weak self] in
-            self?.socketChanged(LocalAgentTelegramBotSource.identity(of: path))
-        })
-        self.watcher = watcher
-        lock.unlock()
         watcher.start()
     }
 
     public var current: LocalAgentTelegramBot? {
-        lock.lock()
-        let value = self.value
-        let stale = expiresAt.map { now() >= $0 } ?? true
-        let shouldFetch = stale && !fetching
-        if shouldFetch {
-            fetching = true
+        let (value, shouldFetch) = lock.withLock { _ in
+            let value = self.value
+            let stale = expiresAt.map { now() >= $0 } ?? true
+            let shouldFetch = stale && !fetching
+            if shouldFetch {
+                fetching = true
+            }
+            return (value, shouldFetch)
         }
-        lock.unlock()
         if shouldFetch {
             queue.async { [weak self] in
                 self?.performFetch()
@@ -178,52 +183,53 @@ public final class LocalAgentTelegramBotSource {
     }
 
     public var cached: LocalAgentTelegramBot? {
-        lock.lock()
-        defer { lock.unlock() }
-        return value
+        return lock.withLock { _ in value }
     }
 
     public func refresh(after delay: TimeInterval = 0) {
-        lock.lock()
-        expiresAt = nil
-        if fetching {
-            refetch = true
-            lock.unlock()
+        let busy = lock.withLock { _ -> Bool in
+            expiresAt = nil
+            if fetching {
+                refetch = true
+                return true
+            }
+            fetching = true
+            return false
+        }
+        if busy {
             return
         }
-        fetching = true
-        lock.unlock()
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in
             self?.performFetch()
         }
     }
 
     public func observe(_ observer: @escaping (LocalAgentTelegramBot?) -> Void) -> () -> Void {
-        lock.lock()
-        let id = nextObserver
-        nextObserver += 1
-        observers[id] = observer
-        lock.unlock()
+        let id = lock.withLock { _ in
+            let id = nextObserver
+            nextObserver += 1
+            observers[id] = observer
+            return id
+        }
         return { [weak self] in
             guard let self else {
                 return
             }
-            self.lock.lock()
-            self.observers.removeValue(forKey: id)
-            self.lock.unlock()
+            self.lock.withLock { _ in self.observers.removeValue(forKey: id) }
         }
     }
 
     func socketChanged(_ identity: SocketIdentity?) {
-        lock.lock()
-        let changed: Bool
-        if case let .some(previous) = socket {
-            changed = previous != identity
-        } else {
-            changed = true
+        let changed = lock.withLock { _ in
+            let changed: Bool
+            if case let .some(previous) = socket {
+                changed = previous != identity
+            } else {
+                changed = true
+            }
+            socket = .some(identity)
+            return changed
         }
-        socket = .some(identity)
-        lock.unlock()
         if changed {
             refresh(after: LocalAgentTelegramBotSource.settleDelay)
         }
@@ -231,7 +237,7 @@ public final class LocalAgentTelegramBotSource {
 
     static func identity(of path: String) -> SocketIdentity? {
         var info = stat()
-        guard stat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFSOCK else {
+        guard unsafe stat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFSOCK else {
             return nil
         }
         return SocketIdentity(device: info.st_dev, inode: info.st_ino)
@@ -239,22 +245,23 @@ public final class LocalAgentTelegramBotSource {
 
     private func performFetch() {
         let result = fetch()
-        lock.lock()
-        let previous = value
-        switch result {
-        case let .bot(bot):
-            value = bot
-            expiresAt = now() + LocalAgentTelegramBotSource.ttl
-        case .failed:
-            value = nil
-            expiresAt = now() + LocalAgentTelegramBotSource.failureTTL
+        let (again, updated, notify) = lock.withLock { _ in
+            let previous = value
+            switch result {
+            case let .bot(bot):
+                value = bot
+                expiresAt = now() + LocalAgentTelegramBotSource.ttl
+            case .failed:
+                value = nil
+                expiresAt = now() + LocalAgentTelegramBotSource.failureTTL
+            }
+            let again = refetch
+            refetch = false
+            fetching = again
+            let updated = value
+            let notify = previous != updated ? Array(observers.values) : []
+            return (again, updated, notify)
         }
-        let again = refetch
-        refetch = false
-        fetching = again
-        let updated = value
-        let notify = previous != updated ? Array(observers.values) : []
-        lock.unlock()
         for observer in notify {
             observer(updated)
         }

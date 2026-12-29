@@ -83,7 +83,7 @@ extension TelegramAgentEnvironment {
         for area in areas {
             if case let .venue(_, venue) = area {
                 let name = venue.venue?.title ?? venue.address.map { [$0.street, $0.city, $0.country].compactMap { $0 }.joined(separator: ", ") } ?? ""
-                return (area, name.isEmpty ? String(format: "%.4f, %.4f", venue.latitude, venue.longitude) : name)
+                return unsafe (area, name.isEmpty ? String(format: "%.4f, %.4f", venue.latitude, venue.longitude) : name)
             }
         }
         return nil

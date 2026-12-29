@@ -2,6 +2,7 @@ import Foundation
 import Localization
 import SwiftSignalKit
 import TelegramContext
+import struct Synchronization.Mutex
 
 public protocol LocalAgentLoomEnvironment: AnyObject {
     func loomTool(_ name: String, _ params: [String: Any]) -> [String: Any]?
@@ -276,21 +277,17 @@ extension TelegramAgentEnvironment {
 
     static func waitForLoomSources(_ prepare: @escaping (@escaping (String?) -> Void) -> Void, timeout: TimeInterval = 90) -> String? {
         let semaphore = DispatchSemaphore(value: 0)
-        let lock = NSLock()
+        let lock = Mutex(())
         var problem: String?
         DispatchQueue.main.async {
             prepare { result in
-                lock.lock()
-                problem = result
-                lock.unlock()
+                lock.withLock { _ in problem = result }
                 semaphore.signal()
             }
         }
         guard semaphore.wait(timeout: .now() + timeout) == .success else {
             return "Telegram is still downloading its screen sources; try again in a minute"
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return problem
+        return lock.withLock { _ in problem }
     }
 }

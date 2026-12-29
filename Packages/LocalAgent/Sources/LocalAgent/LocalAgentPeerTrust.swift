@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import struct Synchronization.Mutex
 
 final class LocalAgentPeerTrust {
     static let shared = LocalAgentPeerTrust()
@@ -12,7 +13,7 @@ final class LocalAgentPeerTrust {
         let requirement: String
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private let now: () -> TimeInterval
     private let check: (Data, SecRequirement) -> Bool
     private var compiled: (text: String, requirement: SecRequirement)?
@@ -25,15 +26,13 @@ final class LocalAgentPeerTrust {
     }
 
     var validityChecks: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return checks
+        return lock.withLock { _ in checks }
     }
 
     func peer(of fd: Int32, satisfies requirement: String) -> Bool {
         var token = audit_token_t()
         var length = socklen_t(MemoryLayout<audit_token_t>.size)
-        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else {
+        guard unsafe getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else {
             return false
         }
         return satisfies(token: token, requirement: requirement)
@@ -42,29 +41,31 @@ final class LocalAgentPeerTrust {
     func satisfies(token: audit_token_t, requirement: String) -> Bool {
         let peer = Peer(pid: pid_t(bitPattern: token.val.5), pidVersion: token.val.7, requirement: requirement)
         let started = now()
-        lock.lock()
-        if peer.pid > 0, let since = passed[peer], started >= since, started - since < LocalAgentPeerTrust.lifetime {
-            lock.unlock()
+        let (trusted, compiledRequirement) = lock.withLock { _ -> (Bool, SecRequirement?) in
+            if peer.pid > 0, let since = passed[peer], started >= since, started - since < LocalAgentPeerTrust.lifetime {
+                return (true, nil)
+            }
+            return (false, compile(requirement))
+        }
+        if trusted {
             return true
         }
-        let compiledRequirement = compile(requirement)
-        lock.unlock()
         guard let compiledRequirement else {
             return false
         }
-        let tokenData = withUnsafeBytes(of: token) { Data($0) }
+        let tokenData = withUnsafeBytes(of: token) { unsafe Data($0) }
         let valid = check(tokenData, compiledRequirement)
-        lock.lock()
-        checks += 1
-        if valid && peer.pid > 0 {
-            if passed[peer] == nil && passed.count >= LocalAgentPeerTrust.maxEntries {
-                passed.removeAll()
+        lock.withLock { _ in
+            checks += 1
+            if valid && peer.pid > 0 {
+                if passed[peer] == nil && passed.count >= LocalAgentPeerTrust.maxEntries {
+                    passed.removeAll()
+                }
+                passed[peer] = started
+            } else {
+                passed.removeValue(forKey: peer)
             }
-            passed[peer] = started
-        } else {
-            passed.removeValue(forKey: peer)
         }
-        lock.unlock()
         return valid
     }
 
@@ -73,7 +74,7 @@ final class LocalAgentPeerTrust {
             return compiled.requirement
         }
         var requirement: SecRequirement?
-        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
+        guard unsafe SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
             return nil
         }
         compiled = (text, requirement)
@@ -82,7 +83,7 @@ final class LocalAgentPeerTrust {
 
     static func checkValidity(_ token: Data, _ requirement: SecRequirement) -> Bool {
         var code: SecCode?
-        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: token] as CFDictionary, [], &code) == errSecSuccess, let code else {
+        guard unsafe SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: token] as CFDictionary, [], &code) == errSecSuccess, let code else {
             return false
         }
         return SecCodeCheckValidity(code, [], requirement) == errSecSuccess

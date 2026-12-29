@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public final class LocalAgentPasscodeGate {
     public static let shared = LocalAgentPasscodeGate()
@@ -13,7 +14,7 @@ public final class LocalAgentPasscodeGate {
         }
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var locked: Bool
     private var generation: UInt64 = 0
 
@@ -22,19 +23,18 @@ public final class LocalAgentPasscodeGate {
     }
 
     public var isLocked: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return locked
+        return lock.withLock { _ in locked }
     }
 
     public func setLocked(_ locked: Bool) {
-        lock.lock()
-        let changed = self.locked != locked
-        if changed {
-            self.locked = locked
-            generation &+= 1
+        let changed = lock.withLock { _ in
+            let changed = self.locked != locked
+            if changed {
+                self.locked = locked
+                generation &+= 1
+            }
+            return changed
         }
-        lock.unlock()
         if changed {
             NotificationCenter.default.post(name: LocalAgentPasscodeGate.didChange, object: self)
         }
@@ -47,24 +47,20 @@ public final class LocalAgentPasscodeGate {
     }
 
     func acquire() -> Lease? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !locked else {
-            return nil
+        return lock.withLock { _ in
+            guard !locked else {
+                return nil
+            }
+            return Lease(gate: self, generation: generation)
         }
-        return Lease(gate: self, generation: generation)
     }
 
     func invalidateOperations() {
-        lock.lock()
-        generation &+= 1
-        lock.unlock()
+        lock.withLock { _ in generation &+= 1 }
     }
 
     private func accepts(_ generation: UInt64) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return !locked && self.generation == generation
+        return lock.withLock { _ in !locked && self.generation == generation }
     }
 }
 

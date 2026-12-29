@@ -1,11 +1,12 @@
 import Foundation
 import Darwin
+import struct Synchronization.Mutex
 
 public enum AIAssistantCallAudio {
     static let folderName = "assistant-call-audio"
     static var base = FileManager.default.temporaryDirectory
     static var legacyAge: TimeInterval = 600
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var session: URL?
     private static var inUse = Set<String>()
     private static var observer: NSObjectProtocol?
@@ -16,12 +17,12 @@ public enum AIAssistantCallAudio {
     }
 
     public static func prepare() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard observer == nil else { return }
-        scheduleSweep(base: base)
-        observer = NotificationCenter.default.addObserver(forName: Notification.Name("NSApplicationWillTerminateNotification"), object: nil, queue: nil) { _ in
-            removeSession()
+        lock.withLock { _ in
+            guard observer == nil else { return }
+            scheduleSweep(base: base)
+            observer = NotificationCenter.default.addObserver(forName: Notification.Name("NSApplicationWillTerminateNotification"), object: nil, queue: nil) { _ in
+                removeSession()
+            }
         }
     }
 
@@ -70,48 +71,48 @@ public enum AIAssistantCallAudio {
     }
 
     public static func makeDirectory() throws -> URL {
-        lock.lock()
-        defer { lock.unlock() }
-        let manager = FileManager.default
-        try manager.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
-        let current: URL
-        if let session, manager.fileExists(atPath: session.path) {
-            current = session
-        } else {
-            current = root.appendingPathComponent("\(getpid())-" + UUID().uuidString)
-            try manager.createDirectory(at: current, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-            session = current
+        return try lock.withLock { _ in
+            let manager = FileManager.default
+            try manager.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+            let current: URL
+            if let session, manager.fileExists(atPath: session.path) {
+                current = session
+            } else {
+                current = root.appendingPathComponent("\(getpid())-" + UUID().uuidString)
+                try manager.createDirectory(at: current, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                session = current
+            }
+            let call = current.appendingPathComponent("call-" + UUID().uuidString)
+            try manager.createDirectory(at: call, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            inUse.insert(call.lastPathComponent)
+            return call
         }
-        let call = current.appendingPathComponent("call-" + UUID().uuidString)
-        try manager.createDirectory(at: call, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        inUse.insert(call.lastPathComponent)
-        return call
     }
 
     public static func release(_ directory: URL) {
-        lock.lock()
-        defer { lock.unlock() }
-        inUse.remove(directory.lastPathComponent)
-        try? FileManager.default.removeItem(at: directory)
+        lock.withLock { _ in
+            inUse.remove(directory.lastPathComponent)
+            try? FileManager.default.removeItem(at: directory)
+        }
     }
 
     public static func removeUnused() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let session, let entries = try? FileManager.default.contentsOfDirectory(at: session, includingPropertiesForKeys: nil) else { return }
-        for entry in entries where !inUse.contains(entry.lastPathComponent) {
-            try? FileManager.default.removeItem(at: entry)
+        lock.withLock { _ in
+            guard let session, let entries = try? FileManager.default.contentsOfDirectory(at: session, includingPropertiesForKeys: nil) else { return }
+            for entry in entries where !inUse.contains(entry.lastPathComponent) {
+                try? FileManager.default.removeItem(at: entry)
+            }
         }
     }
 
     static func removeSession() {
-        lock.lock()
-        defer { lock.unlock() }
-        if let session {
-            try? FileManager.default.removeItem(at: session)
+        lock.withLock { _ in
+            if let session {
+                try? FileManager.default.removeItem(at: session)
+            }
+            session = nil
+            inUse.removeAll()
         }
-        session = nil
-        inUse.removeAll()
     }
 }

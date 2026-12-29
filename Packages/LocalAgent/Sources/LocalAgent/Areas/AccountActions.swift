@@ -207,7 +207,7 @@ extension TelegramAgentEnvironment {
             object["bio"] = about
         }
         if let birthday = wait(context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Birthday(id: user.id))).flatMap({ $0 }) {
-            object["birthday"] = (birthday.year.map { String(format: "%04d-", $0) } ?? "") + String(format: "%02d-%02d", birthday.month, birthday.day)
+            object["birthday"] = (birthday.year.map { String.localAgentPadded(Int($0), 4) + "-" } ?? "") + String.localAgentPadded(Int(birthday.month), 2) + "-" + String.localAgentPadded(Int(birthday.day), 2)
         }
         if let status = user.emojiStatus {
             var emojiStatus: [String: Any] = ["id": String(status.fileId)]

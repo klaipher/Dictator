@@ -4,6 +4,7 @@ import Network
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import struct Synchronization.Mutex
 
 public struct DictatorAssetFile: Equatable {
     public let path: String
@@ -159,7 +160,7 @@ public enum DictatorAssets {
             return nil
         }
         let lines = files.map { "\($0.path)\t\($0.bytes)\t\($0.sha256)" }.sorted().joined(separator: "\n")
-        return SHA256.hash(data: Data(lines.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return SHA256.hash(data: Data(lines.utf8)).prefix(8).localAgentHex()
     }
 
     static func isDigest(_ value: String) -> Bool {
@@ -231,7 +232,7 @@ public enum DictatorAssets {
                 }
             }
         }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return hasher.finalize().localAgentHex()
     }
 
     static func regularSize(_ url: URL) -> Int64? {
@@ -782,7 +783,7 @@ public enum DictatorChannel {
 final class DictatorNetwork {
     var onChange: (() -> Void)?
     private var metered = false
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var monitor: AnyObject?
 
     init() {
@@ -793,10 +794,11 @@ final class DictatorNetwork {
                     return
                 }
                 let metered = nw_path_is_expensive(path) || nw_path_is_constrained(path)
-                self.lock.lock()
-                let changed = self.metered != metered
-                self.metered = metered
-                self.lock.unlock()
+                let changed = self.lock.withLock { _ in
+                    let changed = self.metered != metered
+                    self.metered = metered
+                    return changed
+                }
                 if changed {
                     self.onChange?()
                 }
@@ -808,8 +810,6 @@ final class DictatorNetwork {
     }
 
     var isMetered: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return metered
+        return lock.withLock { _ in metered }
     }
 }

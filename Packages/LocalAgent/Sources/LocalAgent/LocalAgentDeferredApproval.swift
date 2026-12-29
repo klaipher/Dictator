@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public enum LocalAgentApprovalWindow {
     public static let lifetime: TimeInterval = 12 * 60 * 60
@@ -84,33 +85,31 @@ public final class LocalAgentLateApprovals {
         let until: Date
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var grants: [Grant] = []
 
     public init() {}
 
     public func grant(_ fingerprint: LocalAgentApprovalFingerprint, now: Date = Date(), window: TimeInterval = LocalAgentApprovalWindow.lateRunWindow) {
-        lock.lock()
-        grants.removeAll { $0.until <= now }
-        grants.append(Grant(fingerprint: fingerprint, until: now.addingTimeInterval(window)))
-        lock.unlock()
+        lock.withLock { _ in
+            grants.removeAll { $0.until <= now }
+            grants.append(Grant(fingerprint: fingerprint, until: now.addingTimeInterval(window)))
+        }
     }
 
     public func take(_ confirmation: LocalAgentConfirmation, now: Date = Date()) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        grants.removeAll { $0.until <= now }
-        guard !confirmation.handsOff, let index = grants.firstIndex(where: { $0.fingerprint.matches(confirmation) }) else {
-            return false
+        return lock.withLock { _ in
+            grants.removeAll { $0.until <= now }
+            guard !confirmation.handsOff, let index = grants.firstIndex(where: { $0.fingerprint.matches(confirmation) }) else {
+                return false
+            }
+            grants.remove(at: index)
+            return true
         }
-        grants.remove(at: index)
-        return true
     }
 
     public func revoke(_ fingerprint: LocalAgentApprovalFingerprint) {
-        lock.lock()
-        grants.removeAll { $0.fingerprint == fingerprint }
-        lock.unlock()
+        lock.withLock { _ in grants.removeAll { $0.fingerprint == fingerprint } }
     }
 }
 
@@ -126,7 +125,7 @@ public final class LocalAgentAmbientCall {
         }
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var slot: Slot?
 
     public init() {}
@@ -136,32 +135,32 @@ public final class LocalAgentAmbientCall {
             return (body(), nil)
         }
         let mine = Slot(call: call)
-        lock.lock()
-        let previous = slot
-        slot = mine
-        lock.unlock()
-        let value = body()
-        lock.lock()
-        if slot === mine {
-            slot = previous
+        let previous = lock.withLock { _ in
+            let previous = slot
+            slot = mine
+            return previous
         }
-        let deferred = mine.deferred
-        lock.unlock()
+        let value = body()
+        let deferred = lock.withLock { _ in
+            if slot === mine {
+                slot = previous
+            }
+            let deferred = mine.deferred
+            return deferred
+        }
         return (value, deferred)
     }
 
     public var current: LocalAgentDeferredCall? {
-        lock.lock()
-        defer { lock.unlock() }
-        return slot?.call
+        return lock.withLock { _ in slot?.call }
     }
 
     public func noteDeferred(_ call: LocalAgentDeferredCall, _ awaiting: LocalAgentAwaitingApproval) {
-        lock.lock()
-        if let slot, slot.call == call {
-            slot.deferred = awaiting
+        lock.withLock { _ in
+            if let slot, slot.call == call {
+                slot.deferred = awaiting
+            }
         }
-        lock.unlock()
     }
 }
 

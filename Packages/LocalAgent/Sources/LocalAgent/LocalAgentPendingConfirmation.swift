@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public final class LocalAgentPendingConfirmation {
     public enum Outcome: String, Equatable {
@@ -18,7 +19,7 @@ public final class LocalAgentPendingConfirmation {
     public let id: String
     public let confirmation: LocalAgentConfirmation
     public let expires: Date
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var settled: (outcome: Outcome, source: Source)?
     private var observers: [(Outcome, Source) -> Void] = []
 
@@ -37,23 +38,25 @@ public final class LocalAgentPendingConfirmation {
     }
 
     public var outcome: (outcome: Outcome, source: Source)? {
-        lock.lock()
-        defer { lock.unlock() }
-        return settled
+        return lock.withLock { _ in settled }
     }
 
     @discardableResult
     public func settle(_ outcome: Outcome, from source: Source, always: Bool = false) -> Bool {
-        lock.lock()
-        guard settled == nil else {
-            lock.unlock()
+        let taken = lock.withLock { _ -> (Outcome, [(Outcome, Source) -> Void])? in
+            guard settled == nil else {
+                return nil
+            }
+            let final: Outcome = confirmation.botWebsite && Date() >= expires ? .expired : outcome
+            settled = (final, source)
+            let notify = observers
+            observers = []
+            return (final, notify)
+        }
+        guard let taken else {
             return false
         }
-        let outcome: Outcome = confirmation.botWebsite && Date() >= expires ? .expired : outcome
-        settled = (outcome, source)
-        let notify = observers
-        observers = []
-        lock.unlock()
+        let (outcome, notify) = taken
         if always, outcome == .approved {
             confirmation.always?.choose()
         }
@@ -62,14 +65,16 @@ public final class LocalAgentPendingConfirmation {
     }
 
     public func observe(_ body: @escaping (Outcome, Source) -> Void) {
-        lock.lock()
-        if let settled {
-            lock.unlock()
-            body(settled.outcome, settled.source)
-            return
+        let done = lock.withLock { _ -> (outcome: Outcome, source: Source)? in
+            if let settled {
+                return settled
+            }
+            observers.append(body)
+            return nil
         }
-        observers.append(body)
-        lock.unlock()
+        if let done {
+            body(done.outcome, done.source)
+        }
     }
 }
 
@@ -96,27 +101,30 @@ public extension LocalAgentRemoteConfirming {
 extension LocalAgentClient: LocalAgentRemoteConfirming {}
 
 final class LocalAgentPresentedPrompt {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var dismiss: (() -> Void)?
     private var closed = false
 
     func attach(_ body: @escaping () -> Void) {
-        lock.lock()
-        guard !closed else {
-            lock.unlock()
-            body()
-            return
+        let late = lock.withLock { _ -> Bool in
+            guard !closed else {
+                return true
+            }
+            dismiss = body
+            return false
         }
-        dismiss = body
-        lock.unlock()
+        if late {
+            body()
+        }
     }
 
     func close() {
-        lock.lock()
-        closed = true
-        let body = dismiss
-        dismiss = nil
-        lock.unlock()
+        let body = lock.withLock { _ in
+            closed = true
+            let body = dismiss
+            dismiss = nil
+            return body
+        }
         body?()
     }
 }

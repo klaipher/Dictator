@@ -3,6 +3,7 @@ import Postbox
 import SwiftSignalKit
 import TelegramCore
 import TelegramContext
+import struct Synchronization.Mutex
 
 extension LocalAgentTelegramBotSource {
     public static let shared = LocalAgentTelegramBotSource(socketPath: { LocalAgentClient.defaultSocketPath }, fetch: { LocalAgentClient().telegramBot() })
@@ -23,7 +24,7 @@ public final class LocalAgentPairedInlineBot {
     }
 
     private let source: LocalAgentTelegramBotSource
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private weak var context: AccountContextProtocol?
     private var stopObserving: (() -> Void)?
     private var resolved: [PeerId: Resolved] = [:]
@@ -44,14 +45,14 @@ public final class LocalAgentPairedInlineBot {
         guard LocalAgentClient.isEnabled else {
             return
         }
-        lock.lock()
-        self.context = context
-        if stopObserving == nil {
-            stopObserving = source.observe { [weak self] bot in
-                self?.botChanged(bot)
+        lock.withLock { _ in
+            self.context = context
+            if stopObserving == nil {
+                stopObserving = source.observe { [weak self] bot in
+                    self?.botChanged(bot)
+                }
             }
         }
-        lock.unlock()
         source.start()
         if let bot = source.cached {
             prepare(context: context, bot: bot)
@@ -59,9 +60,7 @@ public final class LocalAgentPairedInlineBot {
     }
 
     public func peer(context: any AccountContextProtocol) -> Signal<Peer?, NoError> {
-        lock.lock()
-        let started = self.context === context
-        lock.unlock()
+        let started = lock.withLock { _ in self.context === context }
         if !started {
             start(context: context)
         }
@@ -96,9 +95,7 @@ public final class LocalAgentPairedInlineBot {
     }
 
     private func botChanged(_ bot: LocalAgentTelegramBot?) {
-        lock.lock()
-        let context = self.context
-        lock.unlock()
+        let context = lock.withLock { _ in self.context }
         guard let context, let bot else {
             return
         }
@@ -106,9 +103,7 @@ public final class LocalAgentPairedInlineBot {
     }
 
     private func candidate(account: PeerId, bot: LocalAgentTelegramBot) -> PeerId? {
-        lock.lock()
-        let known = resolved[account].flatMap { $0.key == bot.key ? $0.peerId : nil }
-        lock.unlock()
+        let known = lock.withLock { _ in resolved[account].flatMap { $0.key == bot.key ? $0.peerId : nil } }
         if let known {
             return known
         }
@@ -117,13 +112,13 @@ public final class LocalAgentPairedInlineBot {
 
     private func beginNetworkAttempt(account: PeerId, key: String) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
-        lock.lock()
-        defer { lock.unlock() }
-        if let attempt = attempts[account], attempt.key == key, now >= attempt.at, now - attempt.at < LocalAgentPairedInlineBot.retryInterval {
-            return false
+        return lock.withLock { _ in
+            if let attempt = attempts[account], attempt.key == key, now >= attempt.at, now - attempt.at < LocalAgentPairedInlineBot.retryInterval {
+                return false
+            }
+            attempts[account] = Attempt(key: key, at: now)
+            return true
         }
-        attempts[account] = Attempt(key: key, at: now)
-        return true
     }
 
     private func prepare(context: any AccountContextProtocol, bot: LocalAgentTelegramBot) {
@@ -133,13 +128,9 @@ public final class LocalAgentPairedInlineBot {
         let account = context.peerId
         let key = bot.key
         let known = candidate(account: account, bot: bot)
-        lock.lock()
-        guard !inFlight.contains(account) else {
-            lock.unlock()
+        guard lock.withLock({ _ in inFlight.insert(account).inserted }) else {
             return
         }
-        inFlight.insert(account)
-        lock.unlock()
 
         let postbox = context.account.postbox
         let engine = context.engine
@@ -178,18 +169,16 @@ public final class LocalAgentPairedInlineBot {
     }
 
     private func finish(account: PeerId, key: String, peerId: PeerId?) {
-        lock.lock()
-        if let peerId {
-            resolved[account] = Resolved(key: key, peerId: peerId)
-        } else if resolved[account]?.key == key {
-            resolved.removeValue(forKey: account)
+        lock.withLock { _ in
+            if let peerId {
+                resolved[account] = Resolved(key: key, peerId: peerId)
+            } else if resolved[account]?.key == key {
+                resolved.removeValue(forKey: account)
+            }
         }
-        lock.unlock()
     }
 
     private func complete(account: PeerId) {
-        lock.lock()
-        inFlight.remove(account)
-        lock.unlock()
+        lock.withLock { _ in inFlight.remove(account) }
     }
 }

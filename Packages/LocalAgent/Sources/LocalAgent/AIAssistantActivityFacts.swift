@@ -1,5 +1,6 @@
 import Foundation
 import IdentifiedEquatable
+import struct Synchronization.Mutex
 
 public struct AIAssistantActivityFacts: Equatable {
     public let state: String?
@@ -44,8 +45,8 @@ public struct AIAssistantActivityFacts: Equatable {
         func hash(into hasher: inout Hasher) {
             let sampled: Void? = data.utf8.withContiguousStorageIfAvailable { bytes in
                 hasher.combine(bytes.count)
-                hasher.combine(bytes: UnsafeRawBufferPointer(UnsafeBufferPointer(rebasing: bytes.prefix(Key.sample))))
-                hasher.combine(bytes: UnsafeRawBufferPointer(UnsafeBufferPointer(rebasing: bytes.suffix(Key.sample))))
+                unsafe hasher.combine(bytes: UnsafeRawBufferPointer(UnsafeBufferPointer(rebasing: bytes.prefix(Key.sample))))
+                unsafe hasher.combine(bytes: UnsafeRawBufferPointer(UnsafeBufferPointer(rebasing: bytes.suffix(Key.sample))))
             }
             if sampled == nil {
                 hasher.combine(data.utf8.count)
@@ -62,7 +63,7 @@ public struct AIAssistantActivityFacts: Equatable {
                     guard let one = first.baseAddress, let other = second.baseAddress else {
                         return true
                     }
-                    return one == other || memcmp(one, other, first.count) == 0
+                    return unsafe one == other || memcmp(one, other, first.count) == 0
                 }
             }
             if let same, let same {
@@ -75,39 +76,32 @@ public struct AIAssistantActivityFacts: Equatable {
     }
 
     static let remembered = 1024
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var known: [Key: AIAssistantActivityFacts?] = [:]
 
     public static func read(_ data: String) -> AIAssistantActivityFacts? {
         let key = Key(data: data)
-        lock.lock()
-        if let found = known[key] {
-            lock.unlock()
+        if let found = lock.withLock({ _ in known[key] }) {
             return found
         }
-        lock.unlock()
         let facts = parse(data)
         guard facts?.isRunning != true else {
             return facts
         }
-        lock.lock()
-        if known.count >= remembered {
-            known.removeAll(keepingCapacity: true)
+        lock.withLock { _ in
+            if known.count >= remembered {
+                known.removeAll(keepingCapacity: true)
+            }
+            known[key] = facts
         }
-        known[key] = facts
-        lock.unlock()
         return facts
     }
 
     static var rememberedCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return known.count
+        return lock.withLock { _ in known.count }
     }
 
     static func forgetAll() {
-        lock.lock()
-        known.removeAll()
-        lock.unlock()
+        lock.withLock { _ in known.removeAll() }
     }
 }

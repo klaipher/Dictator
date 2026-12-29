@@ -5,6 +5,7 @@ import SwiftSignalKit
 import TelegramCore
 import HiddenChats
 import TelegramContext
+import struct Synchronization.Mutex
 
 final class TelegramAgentEnvironment: LocalAgentEnvironment {
     static let serviceUserId: Int64 = 777000
@@ -36,7 +37,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
         guard LocalAgentOperationAccess.isAllowed else {
             return nil
         }
-        let lock = NSLock()
+        let lock = Mutex(())
         var latest: T?
         var arrived = 0
         let changed = DispatchSemaphore(value: 0)
@@ -44,10 +45,10 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             guard usable(value) else {
                 return
             }
-            lock.lock()
-            latest = value
-            arrived += 1
-            lock.unlock()
+            lock.withLock { _ in
+                latest = value
+                arrived += 1
+            }
             changed.signal()
         })
         defer {
@@ -60,19 +61,18 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             guard LocalAgentOperationAccess.isAllowed else {
                 return nil
             }
-            lock.lock()
-            let value = latest
-            let seen = arrived
-            lock.unlock()
+            let (value, seen) = lock.withLock { _ in
+                let value = latest
+                let seen = arrived
+                return (value, seen)
+            }
             if let value {
                 let completed = complete(value)
                 guard LocalAgentOperationAccess.isAllowed else {
                     return nil
                 }
                 if completed {
-                    lock.lock()
-                    let current = arrived
-                    lock.unlock()
+                    let current = lock.withLock { _ in arrived }
                     if current == seen {
                         return value
                     }
@@ -452,24 +452,24 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
         return nil
     }
 
-    private static let unresolvedLock = NSLock()
+    private static let unresolvedLock = Mutex(())
     private static var unresolved: [String: Date] = [:]
     static let unresolvedRetry: TimeInterval = 600
 
     static func recentlyUnresolved(_ name: String, now: Date = Date()) -> Bool {
-        unresolvedLock.lock()
-        defer { unresolvedLock.unlock() }
-        guard let date = unresolved[name.lowercased()] else {
-            return false
+        return unresolvedLock.withLock { _ in
+            guard let date = unresolved[name.lowercased()] else {
+                return false
+            }
+            return now.timeIntervalSince(date) < unresolvedRetry
         }
-        return now.timeIntervalSince(date) < unresolvedRetry
     }
 
     static func noteUnresolved(_ name: String, now: Date = Date()) {
-        unresolvedLock.lock()
-        unresolved = unresolved.filter { now.timeIntervalSince($0.value) < unresolvedRetry }
-        unresolved[name.lowercased()] = now
-        unresolvedLock.unlock()
+        unresolvedLock.withLock { _ in
+            unresolved = unresolved.filter { now.timeIntervalSince($0.value) < unresolvedRetry }
+            unresolved[name.lowercased()] = now
+        }
     }
 
     func recentChats(limit: Int) -> [LocalAgentChat] {

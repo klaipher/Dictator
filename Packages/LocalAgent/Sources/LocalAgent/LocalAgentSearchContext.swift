@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 struct LocalAgentSurroundings {
     let before: [LocalAgentMessage]
@@ -10,34 +11,34 @@ struct LocalAgentSurroundings {
 }
 
 final class LocalAgentReads<Value> {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var next = 0
     private var closed = false
     private var found: [Int: Value] = [:]
 
     func take(of count: Int) -> Int? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !closed, next < count else {
-            return nil
+        return lock.withLock { _ in
+            guard !closed, next < count else {
+                return nil
+            }
+            next += 1
+            return next - 1
         }
-        next += 1
-        return next - 1
     }
 
     func store(_ index: Int, _ value: Value) {
-        lock.lock()
-        defer { lock.unlock() }
-        if !closed {
-            found[index] = value
+        lock.withLock { _ in
+            if !closed {
+                found[index] = value
+            }
         }
     }
 
     func close() -> [Int: Value] {
-        lock.lock()
-        defer { lock.unlock() }
-        closed = true
-        return found
+        return lock.withLock { _ in
+            closed = true
+            return found
+        }
     }
 }
 

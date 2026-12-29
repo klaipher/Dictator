@@ -1,5 +1,6 @@
 import Foundation
 import Localization
+import struct Synchronization.Mutex
 
 public struct AIAssistantPlan: Equatable {
     public let title: String
@@ -110,34 +111,30 @@ public struct AIAssistantPlan: Equatable {
 }
 
 public enum AIAssistantPlanning {
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var chats: [String: Int] = [:]
 
     public static let refusal = L.aiAssistant.planExecutionRefusal
 
     public static func begin(_ chat: String) {
-        lock.lock()
-        chats[chat, default: 0] += 1
-        lock.unlock()
+        lock.withLock { _ in chats[chat, default: 0] += 1 }
     }
 
     public static func end(_ chat: String) {
-        lock.lock()
-        if let count = chats[chat], count > 1 {
-            chats[chat] = count - 1
-        } else {
-            chats.removeValue(forKey: chat)
+        lock.withLock { _ in
+            if let count = chats[chat], count > 1 {
+                chats[chat] = count - 1
+            } else {
+                chats.removeValue(forKey: chat)
+            }
         }
-        lock.unlock()
     }
 
     public static func isPlanning(_ chat: String?) -> Bool {
         guard let chat else {
             return false
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return chats[chat] != nil
+        return lock.withLock { _ in chats[chat] != nil }
     }
 
     public static func changesState(_ action: String) -> Bool {

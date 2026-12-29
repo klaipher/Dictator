@@ -1,33 +1,35 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public enum LocalAgentAccountLifecycle {
     public static let didRemoveAccounts = Notification.Name("LocalAgentAccountLifecycle.didRemoveAccounts")
     public static let accountsKey = "accounts"
 
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var gates: [Int64: LocalAgentPasscodeGate] = [:]
 
     public static func gate(for account: Int64) -> LocalAgentPasscodeGate {
-        lock.lock()
-        defer { lock.unlock() }
-        if let gate = gates[account] {
+        return lock.withLock { _ in
+            if let gate = gates[account] {
+                return gate
+            }
+            let gate = LocalAgentPasscodeGate(locked: false)
+            gates[account] = gate
             return gate
         }
-        let gate = LocalAgentPasscodeGate(locked: false)
-        gates[account] = gate
-        return gate
     }
 
     public static func accountsRemoved(_ accounts: Set<Int64>?) {
-        lock.lock()
-        let revoked: [LocalAgentPasscodeGate]
-        if let accounts {
-            revoked = accounts.compactMap { gates.removeValue(forKey: $0) }
-        } else {
-            revoked = Array(gates.values)
-            gates.removeAll()
+        let revoked = lock.withLock { _ in
+            let revoked: [LocalAgentPasscodeGate]
+            if let accounts {
+                revoked = accounts.compactMap { gates.removeValue(forKey: $0) }
+            } else {
+                revoked = Array(gates.values)
+                gates.removeAll()
+            }
+            return revoked
         }
-        lock.unlock()
         revoked.forEach { $0.setLocked(true) }
         NotificationCenter.default.post(name: didRemoveAccounts, object: nil, userInfo: accounts.map { [accountsKey: $0] })
     }

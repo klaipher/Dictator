@@ -171,7 +171,7 @@ public struct LocalAgentClient {
         if isSandboxed {
             return shared.map { [$0] } ?? []
         }
-        let home = getpwuid(getuid()).flatMap { String(validatingUTF8: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        let home = unsafe getpwuid(getuid()).flatMap { unsafe String(validatingUTF8: $0.pointee.pw_dir) } ?? NSHomeDirectory()
         let support = (home as NSString).appendingPathComponent("Library/Application Support/AgentHarness/agent.sock")
         return [support] + (shared.map { [$0] } ?? [])
     }
@@ -183,7 +183,7 @@ public struct LocalAgentClient {
 
     static func isSocket(_ path: String) -> Bool {
         var info = stat()
-        return stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK
+        return unsafe stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK
     }
 
     public init(socketPath: String = LocalAgentClient.defaultSocketPath, requirement: String? = LocalAgentClient.serverRequirement) {
@@ -1150,7 +1150,7 @@ public struct LocalAgentClient {
         guard fd >= 0 else { return .failure(.transport("socket() failed")) }
         defer { close(fd) }
         var noSignal: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+        unsafe setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
         let pathBytes = Array(socketPath.utf8)
@@ -1158,19 +1158,19 @@ public struct LocalAgentClient {
             return .failure(.transport("socket path is too long"))
         }
         withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            raw.copyBytes(from: pathBytes)
-            raw[pathBytes.count] = 0
+            unsafe raw.copyBytes(from: pathBytes)
+            unsafe raw[pathBytes.count] = 0
         }
         let connected = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { unsafe connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
         guard connected == 0 else { return .failure(.unavailable) }
         if let requirement, !LocalAgentClient.peer(of: fd, satisfies: requirement) {
             return .failure(.transport("the agent socket is not served by Dictator"))
         }
         var timeout = timeval(tv_sec: seconds, tv_usec: 0)
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        unsafe setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        unsafe setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         let peer = LocalAgentPeerIdentity(socket: fd)
         let transferFolder = allowFileTransfers && LocalAgentFileTransfer.accepts(peer: peer) ? LocalAgentFileTransfer.folder : nil
         var transferred = LocalAgentFileTransfer.Materialized()
@@ -1195,13 +1195,13 @@ public struct LocalAgentClient {
         }
         let head = Data("\(method) \(path) HTTP/1.1\r\nHost: agent-harness\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\n\r\n".utf8)
         let send = { (message: Data) -> Bool in
-            message.withUnsafeBytes { raw -> Bool in
+            unsafe message.withUnsafeBytes { raw -> Bool in
                 var offset = 0
                 while offset < raw.count {
                     guard allowed() else {
                         return false
                     }
-                    let count = write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                    let count = unsafe write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
                     if count < 0 && errno == EINTR { continue }
                     if count <= 0 { return false }
                     offset += count
@@ -1229,7 +1229,7 @@ public struct LocalAgentClient {
                 let deadline = DispatchTime.now() + .seconds(seconds)
                 while allowed() {
                     var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-                    let ready = poll(&descriptor, 1, 100)
+                    let ready = unsafe poll(&descriptor, 1, 100)
                     if ready > 0 {
                         break
                     }
@@ -1244,7 +1244,7 @@ public struct LocalAgentClient {
                     return .failure(.agent(LocalAgentActionError.passcodeLocked.text))
                 }
             }
-            let count = read(fd, &buffer, buffer.count)
+            let count = unsafe read(fd, &buffer, buffer.count)
             guard allowed() else {
                 return .failure(.agent(LocalAgentActionError.passcodeLocked.text))
             }
@@ -1255,7 +1255,7 @@ public struct LocalAgentClient {
                 onStream?(Data(buffer.prefix(count)))
                 continue
             }
-            response.append(buffer, count: count)
+            unsafe response.append(buffer, count: count)
             if let onStream, let separator = response.range(of: Data("\r\n\r\n".utf8)) {
                 let head = response[response.startIndex..<separator.upperBound]
                 if String(decoding: head, as: UTF8.self).lowercased().contains("content-type: application/x-ndjson") {

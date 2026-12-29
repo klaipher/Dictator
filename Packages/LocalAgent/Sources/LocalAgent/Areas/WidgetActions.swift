@@ -1,6 +1,7 @@
 import Foundation
 import Localization
 import TelegramContext
+import struct Synchronization.Mutex
 
 public struct LocalAgentWidgetTarget: Equatable {
     public let peer: Int64?
@@ -134,18 +135,14 @@ extension TelegramAgentEnvironment {
         }
         let semaphore = DispatchSemaphore(value: 0)
         var result: Result<Any, LocalAgentActionError> = .failure(.failed(L.widgetActions.theWidgetDidnTAnswerInTime))
-        let lock = NSLock()
+        let lock = Mutex(())
         self.onMainAsync { [context] in
             AppActions.perform(.localAgentWidgetCommand, context, (target, command, { outcome in
-                lock.lock()
-                result = outcome
-                lock.unlock()
+                lock.withLock { _ in result = outcome }
                 semaphore.signal()
             }))
         }
         _ = semaphore.wait(timeout: .now() + timeout)
-        lock.lock()
-        defer { lock.unlock() }
-        return result
+        return lock.withLock { _ in result }
     }
 }

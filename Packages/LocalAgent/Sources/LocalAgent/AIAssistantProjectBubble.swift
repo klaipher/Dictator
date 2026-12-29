@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct AIAssistantProjectBubble: Equatable {
     public typealias Resolve = (String, @escaping (Result<AIAssistantProjectBubble, AIAssistantProjectBubble.Failure>) -> Void) -> Void
@@ -28,25 +29,23 @@ public struct AIAssistantProjectBubble: Equatable {
             return .failure(Failure("Telegram can't show add-on projects in this chat right now"))
         }
         let done = DispatchSemaphore(value: 0)
-        let lock = NSLock()
+        let lock = Mutex(())
         var outcome: Result<AIAssistantProjectBubble, Failure>?
         let run = {
             handler(project) { result in
-                lock.lock()
-                if outcome == nil {
-                    outcome = result
-                    done.signal()
+                lock.withLock { _ in
+                    if outcome == nil {
+                        outcome = result
+                        done.signal()
+                    }
                 }
-                lock.unlock()
             }
         }
         if Thread.isMainThread {
             run()
             let deadline = Date(timeIntervalSinceNow: wait)
             while Date() < deadline {
-                lock.lock()
-                let waiting = outcome == nil
-                lock.unlock()
+                let waiting = lock.withLock { _ in outcome == nil }
                 guard waiting else { break }
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
             }
@@ -54,8 +53,6 @@ public struct AIAssistantProjectBubble: Equatable {
             DispatchQueue.main.async(execute: run)
             _ = done.wait(timeout: .now() + wait)
         }
-        lock.lock()
-        defer { lock.unlock() }
-        return outcome ?? .failure(Failure("Telegram didn't prepare the project in time; try again"))
+        return try lock.withLock { _ in outcome ?? .failure(Failure("Telegram didn't prepare the project in time; try again")) }
     }
 }

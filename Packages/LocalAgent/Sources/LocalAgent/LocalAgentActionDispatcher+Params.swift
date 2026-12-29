@@ -1,6 +1,7 @@
 import Foundation
 import Localization
 import LockdownMode
+import struct Synchronization.Mutex
 
 extension LocalAgentActionDispatcher {
     func newsJSON(_ posts: [LocalAgentPost], permissions: LocalAgentPermissions) -> [[String: Any]] {
@@ -407,7 +408,7 @@ extension LocalAgentActionDispatcher {
 }
 
 final class LocalAgentDraftApproval {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private let peer: Int64?
     private let fingerprint: LocalAgentApprovalFingerprint?
     private var used = false
@@ -427,19 +428,19 @@ final class LocalAgentDraftApproval {
     }
 
     func take(_ confirmation: LocalAgentConfirmation) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !used else {
-            return false
-        }
-        if let fingerprint {
-            guard fingerprint.matches(confirmation) else {
+        return lock.withLock { _ in
+            guard !used else {
                 return false
             }
-        } else if confirmation.draft?.peer == nil || confirmation.draft?.peer != peer {
-            return false
+            if let fingerprint {
+                guard fingerprint.matches(confirmation) else {
+                    return false
+                }
+            } else if confirmation.draft?.peer == nil || confirmation.draft?.peer != peer {
+                return false
+            }
+            used = true
+            return true
         }
-        used = true
-        return true
     }
 }

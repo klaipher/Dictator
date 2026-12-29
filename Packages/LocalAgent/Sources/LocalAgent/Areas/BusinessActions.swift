@@ -136,7 +136,7 @@ public struct LocalAgentBusinessHours: Equatable {
         }
         func clock(_ minute: Int) -> String {
             let value = minute % 1440
-            return String(format: "%02d:%02d", value / 60, value % 60)
+            return String.localAgentPadded(Int(value / 60), 2) + ":" + String.localAgentPadded(Int(value % 60), 2)
         }
         return intervals.map { interval in
             let day = LocalAgentBusinessHours.days[(interval.lowerBound / 1440) % 7]

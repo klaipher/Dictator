@@ -1,4 +1,4 @@
-// swift-tools-version:5.5
+// swift-tools-version:6.2
 
 import PackageDescription
 
@@ -44,3 +44,9 @@ let package = Package(
             path: "Tests/LocalAgentTests"),
     ]
 )
+
+// Strict memory safety is an error. The language mode stays 5 until the Swift 6 stage.
+package.swiftLanguageModes = [.v5]
+for target in package.targets where target.type == .regular || target.type == .executable {
+    target.swiftSettings = (target.swiftSettings ?? []) + [.strictMemorySafety(), .treatWarning("StrictMemorySafety", as: .error)]
+}

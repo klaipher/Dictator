@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct AIAgentAccess: Codable, Equatable {
     public enum Level: String, Codable, CaseIterable {
@@ -41,7 +42,7 @@ public final class AIAgentAccessStore {
     public static let fileName = "agent-access.json"
     public static let shared = AIAgentAccessStore()
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private let url: URL
     private var cached: [String: AIAgentAccess]?
 
@@ -50,24 +51,22 @@ public final class AIAgentAccessStore {
     }
 
     public func access(for key: String) -> AIAgentAccess {
-        lock.lock()
-        defer { lock.unlock() }
-        return loadLocked()[key] ?? AIAgentAccess()
+        return lock.withLock { _ in loadLocked()[key] ?? AIAgentAccess() }
     }
 
     public func set(_ access: AIAgentAccess, for key: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        var all = loadLocked()
-        if access == AIAgentAccess() {
-            all.removeValue(forKey: key)
-        } else {
-            all[key] = access
-        }
-        cached = all
-        if let data = try? JSONEncoder().encode(all) {
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: url, options: .atomic)
+        lock.withLock { _ in
+            var all = loadLocked()
+            if access == AIAgentAccess() {
+                all.removeValue(forKey: key)
+            } else {
+                all[key] = access
+            }
+            cached = all
+            if let data = try? JSONEncoder().encode(all) {
+                try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: url, options: .atomic)
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct LocalAgentHookDelivery: Codable, Equatable {
     public let id: String
@@ -152,7 +153,7 @@ public final class LocalAgentHookStore {
 
     private let url: URL?
     private let now: () -> Date
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var state: LocalAgentHookState
     public private(set) var isFresh: Bool
     private var needsLoad = false
@@ -180,101 +181,103 @@ public final class LocalAgentHookStore {
     }
 
     public var current: LocalAgentHookState {
-        lock.lock()
-        defer { lock.unlock() }
-        _ = loadLocked()
-        return state
+        return lock.withLock { _ in
+            _ = loadLocked()
+            return state
+        }
     }
 
     @discardableResult
     public func commit(_ deliveries: [LocalAgentHookDelivery], cursors: [String: LocalAgentHookCursor] = [:]) -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        guard loadLocked() else { return 0 }
-        let known = Set(state.outbox.map(\.id))
-        for delivery in deliveries where !known.contains(delivery.id) && !delivery.messageList.isEmpty {
-            state.outbox.append(delivery)
-        }
-        for (chat, cursor) in cursors {
-            if let existing = state.cursors[chat], existing.id > cursor.id {
-                continue
+        return lock.withLock { _ in
+            guard loadLocked() else { return 0 }
+            let known = Set(state.outbox.map(\.id))
+            for delivery in deliveries where !known.contains(delivery.id) && !delivery.messageList.isEmpty {
+                state.outbox.append(delivery)
             }
-            state.cursors[chat] = cursor
+            for (chat, cursor) in cursors {
+                if let existing = state.cursors[chat], existing.id > cursor.id {
+                    continue
+                }
+                state.cursors[chat] = cursor
+            }
+            let dropped = pruneLocked()
+            saveLocked()
+            return dropped
         }
-        let dropped = pruneLocked()
-        saveLocked()
-        return dropped
     }
 
     public func next() -> LocalAgentHookDelivery? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard loadLocked() else { return nil }
-        if pruneLocked() > 0 || needsSave {
-            saveLocked()
+        return lock.withLock { _ in
+            guard loadLocked() else { return nil }
+            if pruneLocked() > 0 || needsSave {
+                saveLocked()
+            }
+            return state.outbox.first
         }
-        return state.outbox.first
     }
 
     public func acknowledge(_ id: String) {
-        lock.lock()
-        guard loadLocked() else { lock.unlock(); return }
-        state.outbox.removeAll { $0.id == id }
-        saveLocked()
-        lock.unlock()
+        let loaded = lock.withLock { _ -> Bool in
+            guard loadLocked() else { return false }
+            state.outbox.removeAll { $0.id == id }
+            saveLocked()
+            return true
+        }
+        guard loaded else { return }
     }
 
     @discardableResult
     public func failed(_ id: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard loadLocked(), let index = state.outbox.firstIndex(where: { $0.id == id }) else {
-            return false
+        return lock.withLock { _ in
+            guard loadLocked(), let index = state.outbox.firstIndex(where: { $0.id == id }) else {
+                return false
+            }
+            state.outbox[index].attempts += 1
+            let dropped = state.outbox[index].attempts >= LocalAgentHookStore.maximumAttempts
+            if dropped {
+                state.outbox.remove(at: index)
+            }
+            saveLocked()
+            return dropped
         }
-        state.outbox[index].attempts += 1
-        let dropped = state.outbox[index].attempts >= LocalAgentHookStore.maximumAttempts
-        if dropped {
-            state.outbox.remove(at: index)
-        }
-        saveLocked()
-        return dropped
     }
 
     @discardableResult
     public func syncHooks(_ hooks: [LocalAgentAppHook]) -> (added: [LocalAgentHookWatch], changed: Bool) {
         let date = now()
-        lock.lock()
-        defer { lock.unlock() }
-        guard loadLocked() else { return ([], false) }
-        let previous = Dictionary(state.hooks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let firstSync = isFresh && state.hooks.isEmpty && state.cursors.isEmpty
-        var added: [LocalAgentHookWatch] = []
-        let watches = hooks.filter { LocalAgentHookCatchUp.messageEvents.contains($0.event) }.map { hook -> LocalAgentHookWatch in
-            if let known = previous[hook.id], known.event == hook.event.rawValue, known.chats == hook.chats {
-                return known
+        return lock.withLock { _ in
+            guard loadLocked() else { return ([], false) }
+            let previous = Dictionary(state.hooks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let firstSync = isFresh && state.hooks.isEmpty && state.cursors.isEmpty
+            var added: [LocalAgentHookWatch] = []
+            let watches = hooks.filter { LocalAgentHookCatchUp.messageEvents.contains($0.event) }.map { hook -> LocalAgentHookWatch in
+                if let known = previous[hook.id], known.event == hook.event.rawValue, known.chats == hook.chats {
+                    return known
+                }
+                let since: Date
+                if firstSync && hook.chats == nil {
+                    since = date
+                } else {
+                    since = min(hook.created ?? date, date)
+                }
+                let watch = LocalAgentHookWatch(id: hook.id, event: hook.event.rawValue, chats: hook.chats, since: since)
+                added.append(watch)
+                return watch
             }
-            let since: Date
-            if firstSync && hook.chats == nil {
-                since = date
-            } else {
-                since = min(hook.created ?? date, date)
+            let changed = watches != state.hooks
+            state.hooks = watches
+            state.cursors = state.cursors.filter { key, cursor in
+                guard let chat = Int64(key) else {
+                    return false
+                }
+                return watches.contains { $0.covers(chat: chat, kind: cursor.kind) }
             }
-            let watch = LocalAgentHookWatch(id: hook.id, event: hook.event.rawValue, chats: hook.chats, since: since)
-            added.append(watch)
-            return watch
-        }
-        let changed = watches != state.hooks
-        state.hooks = watches
-        state.cursors = state.cursors.filter { key, cursor in
-            guard let chat = Int64(key) else {
-                return false
+            if changed {
+                saveLocked()
             }
-            return watches.contains { $0.covers(chat: chat, kind: cursor.kind) }
+            return (added, changed)
         }
-        if changed {
-            saveLocked()
-        }
-        return (added, changed)
     }
 
     private func pruneLocked() -> Int {

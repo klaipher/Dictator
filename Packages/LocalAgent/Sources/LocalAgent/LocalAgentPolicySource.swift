@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 extension LocalAgentRule {
     var strictness: Int {
@@ -49,7 +50,7 @@ extension LocalAgentPermissions {
 public final class LocalAgentPolicySource {
     public static let shared = LocalAgentPolicySource()
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var fromDictator: LocalAgentPermissions?
 
     public init() {
@@ -57,15 +58,11 @@ public final class LocalAgentPolicySource {
 
     public func note(_ policy: LocalAgentPermissions?) {
         guard let policy else { return }
-        lock.lock()
-        fromDictator = policy
-        lock.unlock()
+        lock.withLock { _ in fromDictator = policy }
     }
 
     public func current(file: LocalAgentPermissions) -> LocalAgentPermissions {
-        lock.lock()
-        let trusted = fromDictator
-        lock.unlock()
+        let trusted = lock.withLock { _ in fromDictator }
         guard let trusted else {
             return file.cappedToAsk()
         }

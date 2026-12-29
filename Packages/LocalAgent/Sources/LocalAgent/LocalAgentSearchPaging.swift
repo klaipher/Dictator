@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public enum LocalAgentSearchStop: Equatable {
     case time
@@ -57,7 +58,7 @@ final class LocalAgentSearchCursor<Item, Key: Hashable, State> {
 }
 
 final class LocalAgentSearchCursorCache<Cursor: AnyObject> {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var entry: (key: String, cursor: Cursor, stored: Date)?
     let lifetime: TimeInterval
 
@@ -66,25 +67,21 @@ final class LocalAgentSearchCursorCache<Cursor: AnyObject> {
     }
 
     func take(_ key: String, now: Date = Date()) -> Cursor? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let entry, entry.key == key, now.timeIntervalSince(entry.stored) < lifetime else {
-            return nil
+        return lock.withLock { _ in
+            guard let entry, entry.key == key, now.timeIntervalSince(entry.stored) < lifetime else {
+                return nil
+            }
+            self.entry = nil
+            return entry.cursor
         }
-        self.entry = nil
-        return entry.cursor
     }
 
     func put(_ cursor: Cursor, for key: String, now: Date = Date()) {
-        lock.lock()
-        entry = (key, cursor, now)
-        lock.unlock()
+        lock.withLock { _ in entry = (key, cursor, now) }
     }
 
     func clear() {
-        lock.lock()
-        entry = nil
-        lock.unlock()
+        lock.withLock { _ in entry = nil }
     }
 }
 

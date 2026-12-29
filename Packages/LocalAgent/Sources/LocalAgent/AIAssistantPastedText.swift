@@ -28,7 +28,7 @@ public enum AIAssistantPastedText {
         let count = text.count
         if count >= 1000 {
             let thousands = Double(count) / 1000
-            return L.aiAssistant.pastedTextThousandsCharactersCount(count, thousands >= 10 ? String(Int(thousands.rounded())) : String(format: "%.1f", thousands))
+            return unsafe L.aiAssistant.pastedTextThousandsCharactersCount(count, thousands >= 10 ? String(Int(thousands.rounded())) : String(format: "%.1f", thousands))
         }
         return L.aiAssistant.pastedTextCharactersCount(count)
     }

@@ -1,5 +1,6 @@
 import Foundation
 import LoomAssetWire
+import struct Synchronization.Mutex
 
 public enum LocalWebWidgetState {
     public static let maxBytes = 512 * 1024
@@ -203,7 +204,7 @@ public enum LocalWebWidgetState {
 public final class LocalWebWidgetStateStore {
     private let directory: URL?
     private let queue = DispatchQueue(label: "org.telegram.local-web-widget-state", qos: .utility)
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var states: [String: [String: String]] = [:]
     private var dirty: Set<String> = []
     private var unavailable: Set<String> = []
@@ -236,33 +237,33 @@ public final class LocalWebWidgetStateStore {
     }
 
     public func state(forPage page: String) -> [String: String] {
-        lock.lock()
-        defer { lock.unlock() }
-        if let state = states[page] {
-            return state
-        }
-        var loaded: [String: String] = [:]
-        var legacy = false
-        if let url = url(page), FileManager.default.fileExists(atPath: url.path) {
-            guard let data = try? AIAssistantEncryptedStorage.read(from: url), let stored = LocalWebWidgetState.decode(data) else {
-                unavailable.insert(page)
-                return [:]
+        return lock.withLock { _ in
+            if let state = states[page] {
+                return state
             }
-            loaded = LocalWebWidgetState.apply(stored.values.map { ["op": "set", "key": $0.key, "value": $0.value] }, to: [:]).state
-            legacy = stored.legacy
-        }
-        unavailable.remove(page)
-        states[page] = loaded
-        if legacy, directory != nil {
-            dirty.insert(page)
-            if !scheduled {
-                scheduled = true
-                queue.asyncAfter(deadline: .now() + delay) { [weak self] in
-                    self?.write()
+            var loaded: [String: String] = [:]
+            var legacy = false
+            if let url = url(page), FileManager.default.fileExists(atPath: url.path) {
+                guard let data = try? AIAssistantEncryptedStorage.read(from: url), let stored = LocalWebWidgetState.decode(data) else {
+                    unavailable.insert(page)
+                    return [:]
+                }
+                loaded = LocalWebWidgetState.apply(stored.values.map { ["op": "set", "key": $0.key, "value": $0.value] }, to: [:]).state
+                legacy = stored.legacy
+            }
+            unavailable.remove(page)
+            states[page] = loaded
+            if legacy, directory != nil {
+                dirty.insert(page)
+                if !scheduled {
+                    scheduled = true
+                    queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        self?.write()
+                    }
                 }
             }
+            return loaded
         }
-        return loaded
     }
 
     @discardableResult
@@ -271,25 +272,24 @@ public final class LocalWebWidgetStateStore {
             return false
         }
         let current = state(forPage: page)
-        lock.lock()
-        let blocked = unavailable.contains(page)
-        lock.unlock()
+        let blocked = lock.withLock { _ in unavailable.contains(page) }
         guard !blocked else { return false }
         let result = LocalWebWidgetState.apply(ops, to: current)
         guard result.applied > 0 else {
             return result.rejected == 0
         }
-        lock.lock()
-        states[page] = result.state
-        let persists = directory != nil
-        if persists {
-            dirty.insert(page)
+        let schedule = lock.withLock { _ in
+            states[page] = result.state
+            let persists = directory != nil
+            if persists {
+                dirty.insert(page)
+            }
+            let schedule = persists && !scheduled
+            if schedule {
+                scheduled = true
+            }
+            return schedule
         }
-        let schedule = persists && !scheduled
-        if schedule {
-            scheduled = true
-        }
-        lock.unlock()
         if schedule {
             queue.asyncAfter(deadline: .now() + delay) { [weak self] in
                 self?.write()
@@ -305,11 +305,13 @@ public final class LocalWebWidgetStateStore {
     }
 
     public func remove(page: String) {
-        lock.lock()
-        guard !unavailable.contains(page) else { lock.unlock(); return }
-        states.removeValue(forKey: page)
-        dirty.remove(page)
-        lock.unlock()
+        let removed = lock.withLock { _ -> Bool in
+            guard !unavailable.contains(page) else { return false }
+            states.removeValue(forKey: page)
+            dirty.remove(page)
+            return true
+        }
+        guard removed else { return }
         if let url = url(page) {
             queue.async {
                 AIAssistantEncryptedStorage.removeItem(at: url)
@@ -318,11 +320,12 @@ public final class LocalWebWidgetStateStore {
     }
 
     private func write() {
-        lock.lock()
-        let pending = dirty.map { ($0, states[$0]) }
-        dirty.removeAll()
-        scheduled = false
-        lock.unlock()
+        let pending = lock.withLock { _ in
+            let pending = dirty.map { ($0, states[$0]) }
+            dirty.removeAll()
+            scheduled = false
+            return pending
+        }
         guard let directory else {
             return
         }
@@ -336,9 +339,7 @@ public final class LocalWebWidgetStateStore {
                 do {
                     try AIAssistantEncryptedStorage.write(data, to: url)
                 } catch {
-                    lock.lock()
-                    dirty.insert(page)
-                    lock.unlock()
+                    lock.withLock { _ in dirty.insert(page) }
                 }
             }
         }

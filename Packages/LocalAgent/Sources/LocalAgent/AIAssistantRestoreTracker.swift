@@ -1,7 +1,8 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public final class AIAssistantRestoreTracker {
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var names = Set<String>()
     private var observers: [NSObjectProtocol] = []
 
@@ -24,21 +25,15 @@ public final class AIAssistantRestoreTracker {
     }
 
     public func contains(_ name: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return names.contains(name)
+        return lock.withLock { _ in names.contains(name) }
     }
 
     @discardableResult
     public func insert(_ name: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return names.insert(name).inserted
+        return lock.withLock { _ in names.insert(name).inserted }
     }
 
     public func removeAll() {
-        lock.lock()
-        names.removeAll()
-        lock.unlock()
+        lock.withLock { _ in names.removeAll() }
     }
 }

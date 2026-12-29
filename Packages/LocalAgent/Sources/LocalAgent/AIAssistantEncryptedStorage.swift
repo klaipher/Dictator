@@ -11,6 +11,7 @@ public enum AIAssistantEncryptedStorage {
         case invalidPath
     }
 
+    // Recursive: configure calls clearDecryptedFiles, and migrateLegacyPreferences calls read and write, with the lock held.
     private static let lock = NSRecursiveLock()
     private static var keys: [String: Data] = [:]
     private static var previousKeys: [String: Data] = [:]
@@ -66,12 +67,12 @@ public enum AIAssistantEncryptedStorage {
 
     private static func stamp(_ path: String) -> FileStamp? {
         var info = stat()
-        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+        guard unsafe lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
         return FileStamp(info)
     }
 
     private static func isEncryptedFile(_ file: URL) -> Bool {
-        return getxattr(file.path, encryptedAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        return unsafe getxattr(file.path, encryptedAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0
     }
 
     public static func configure(rootDirectory: URL, key: Data, previousKey: Data? = nil, legacyPreferences: UserDefaults? = .standard) {
@@ -191,7 +192,7 @@ public enum AIAssistantEncryptedStorage {
         let flush = unflushedRoots.contains(root)
         lock.unlock()
         if flush {
-            let directory = Darwin.open(root, O_RDONLY)
+            let directory = unsafe Darwin.open(root, O_RDONLY)
             guard directory >= 0 else { return false }
             let flushed = fcntl(directory, F_FULLFSYNC) != -1 || fsync(directory) == 0
             close(directory)
@@ -281,7 +282,7 @@ public enum AIAssistantEncryptedStorage {
         var pending: [String] = []
         func visit(_ path: String, file: Bool) -> Bool {
             var info = stat()
-            guard lstat(path, &info) == 0 else { return errno == ENOENT }
+            guard unsafe lstat(path, &info) == 0 else { return errno == ENOENT }
             switch info.st_mode & S_IFMT {
             case S_IFREG:
                 if file { files[path] = FileStamp(info) }
@@ -299,7 +300,7 @@ public enum AIAssistantEncryptedStorage {
         var gone: [String] = []
         for path in reads {
             var info = stat()
-            guard lstat(path, &info) == 0 else {
+            guard unsafe lstat(path, &info) == 0 else {
                 if errno == ENOENT {
                     gone.append(path)
                     continue
@@ -315,7 +316,7 @@ public enum AIAssistantEncryptedStorage {
         }
         for account in names where account.hasPrefix("account-") {
             var info = stat()
-            guard lstat(root + "/" + account, &info) == 0 else {
+            guard unsafe lstat(root + "/" + account, &info) == 0 else {
                 if errno == ENOENT { continue }
                 return nil
             }
@@ -327,7 +328,7 @@ public enum AIAssistantEncryptedStorage {
             for name in children {
                 let path = directory + "/" + name
                 var info = stat()
-                guard lstat(path, &info) == 0 else {
+                guard unsafe lstat(path, &info) == 0 else {
                     if errno == ENOENT { continue }
                     return nil
                 }
@@ -390,13 +391,13 @@ public enum AIAssistantEncryptedStorage {
     private static func reseal(_ path: String, data: Data, stamp before: FileStamp, context: Context, previous: Data, token: Data) -> Bool {
         let staging = URL(fileURLWithPath: context.root).appendingPathComponent(resealingDirectoryName)
         let staged = staging.appendingPathComponent(UUID().uuidString)
-        defer { unlink(staged.path) }
+        defer { unsafe unlink(staged.path) }
         do {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let plain = try open(data, key: previous, binding: context.binding).data
             guard FileManager.default.createFile(atPath: staged.path, contents: try seal(plain, key: context.key, binding: context.binding), attributes: [.posixPermissions: 0o600]) else { return false }
             var version: UInt8 = 2
-            guard setxattr(staged.path, encryptedAttribute, &version, 1, 0, XATTR_NOFOLLOW) == 0 else { return false }
+            guard unsafe setxattr(staged.path, encryptedAttribute, &version, 1, 0, XATTR_NOFOLLOW) == 0 else { return false }
             let handle = try FileHandle(forWritingTo: staged)
             handle.synchronizeFile()
             handle.closeFile()
@@ -410,8 +411,8 @@ public enum AIAssistantEncryptedStorage {
         guard !locked, rotationToken(context.root) == token else { return false }
         guard stamp(path) == before else { return true }
         rotationHook?("renaming")
-        guard rename(staged.path, path) == 0 else { return false }
-        let directory = Darwin.open((path as NSString).deletingLastPathComponent, O_RDONLY)
+        guard unsafe rename(staged.path, path) == 0 else { return false }
+        let directory = unsafe Darwin.open((path as NSString).deletingLastPathComponent, O_RDONLY)
         if directory >= 0 {
             _ = fsync(directory)
             close(directory)
@@ -427,8 +428,8 @@ public enum AIAssistantEncryptedStorage {
         for name in names where name.hasPrefix(stagingPrefix) && UUID(uuidString: String(name.dropFirst(stagingPrefix.count))) != nil {
             lock.lock()
             var info = stat()
-            if lstat(directory.path + "/" + name, &info) == 0, info.st_mode & S_IFMT == S_IFREG {
-                unlink(directory.path + "/" + name)
+            if unsafe lstat(directory.path + "/" + name, &info) == 0, info.st_mode & S_IFMT == S_IFREG {
+                unsafe unlink(directory.path + "/" + name)
             }
             lock.unlock()
         }
@@ -544,7 +545,7 @@ public enum AIAssistantEncryptedStorage {
         defer { lock.unlock() }
         guard let key = try? key(for: file) else { return }
         if let cache {
-            let identifier = authenticate(Data(file.path.utf8), key: key).map { String(format: "%02x", $0) }.joined()
+            let identifier = authenticate(Data(file.path.utf8), key: key).localAgentHex()
             try? FileManager.default.removeItem(at: cache.appendingPathComponent(identifier))
         }
         try? FileManager.default.removeItem(at: file)
@@ -590,10 +591,10 @@ public enum AIAssistantEncryptedStorage {
 
     private static func authenticate(_ data: Data, key: Data) -> Data {
         var result = Data(count: Int(CC_SHA256_DIGEST_LENGTH))
-        result.withUnsafeMutableBytes { output in
-            key.withUnsafeBytes { keyBytes in
-                data.withUnsafeBytes { input in
-                    CCHmac(CCHmacAlgorithm(kCCHmacAlgSHA256), keyBytes.baseAddress, key.count, input.baseAddress, data.count, output.baseAddress)
+        unsafe result.withUnsafeMutableBytes { output in
+            unsafe key.withUnsafeBytes { keyBytes in
+                unsafe data.withUnsafeBytes { input in
+                    unsafe CCHmac(CCHmacAlgorithm(kCCHmacAlgSHA256), keyBytes.baseAddress, key.count, input.baseAddress, data.count, output.baseAddress)
                 }
             }
         }
@@ -604,11 +605,11 @@ public enum AIAssistantEncryptedStorage {
         var output = Data(count: data.count + kCCBlockSizeAES128)
         let capacity = output.count
         var written = 0
-        let status = output.withUnsafeMutableBytes { out in
-            data.withUnsafeBytes { input in
-                key.withUnsafeBytes { secret in
-                    iv.withUnsafeBytes { vector in
-                        CCCrypt(operation, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding), secret.baseAddress, key.count, vector.baseAddress, input.baseAddress, data.count, out.baseAddress, capacity, &written)
+        let status = unsafe output.withUnsafeMutableBytes { out in
+            unsafe data.withUnsafeBytes { input in
+                unsafe key.withUnsafeBytes { secret in
+                    unsafe iv.withUnsafeBytes { vector in
+                        unsafe CCCrypt(operation, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding), secret.baseAddress, key.count, vector.baseAddress, input.baseAddress, data.count, out.baseAddress, capacity, &written)
                     }
                 }
             }
@@ -620,7 +621,7 @@ public enum AIAssistantEncryptedStorage {
 
     private static func seal(_ data: Data, key: Data, binding: Data) throws -> Data {
         var iv = Data(count: kCCBlockSizeAES128)
-        guard iv.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, kCCBlockSizeAES128, $0.baseAddress!) }) == errSecSuccess else { throw Failure.encryption }
+        guard unsafe iv.withUnsafeMutableBytes({ unsafe SecRandomCopyBytes(kSecRandomDefault, kCCBlockSizeAES128, $0.baseAddress!) }) == errSecSuccess else { throw Failure.encryption }
         let encryptionKey = authenticate(Data("encryption".utf8), key: key)
         let authenticationKey = authenticate(Data("authentication".utf8), key: key)
         let payload = marker + iv + (try crypt(data, key: encryptionKey, iv: iv, operation: CCOperation(kCCEncrypt)))
@@ -633,20 +634,20 @@ public enum AIAssistantEncryptedStorage {
         guard data.count >= marker.count + kCCBlockSizeAES128 * 2 + digestLength, legacy || data.starts(with: marker) else { return false }
         let authenticationKey = authenticate(Data("authentication".utf8), key: key)
         var hmac = CCHmacContext()
-        authenticationKey.withUnsafeBytes { secret in
-            CCHmacInit(&hmac, CCHmacAlgorithm(kCCHmacAlgSHA256), secret.baseAddress, authenticationKey.count)
+        unsafe authenticationKey.withUnsafeBytes { secret in
+            unsafe CCHmacInit(&hmac, CCHmacAlgorithm(kCCHmacAlgSHA256), secret.baseAddress, authenticationKey.count)
         }
-        data.withUnsafeBytes { bytes in
-            CCHmacUpdate(&hmac, bytes.baseAddress, data.count - digestLength)
+        unsafe data.withUnsafeBytes { bytes in
+            unsafe CCHmacUpdate(&hmac, bytes.baseAddress, data.count - digestLength)
         }
         if !legacy {
-            binding.withUnsafeBytes { bytes in
-                CCHmacUpdate(&hmac, bytes.baseAddress, binding.count)
+            unsafe binding.withUnsafeBytes { bytes in
+                unsafe CCHmacUpdate(&hmac, bytes.baseAddress, binding.count)
             }
         }
         var expected = Data(count: digestLength)
-        expected.withUnsafeMutableBytes { output in
-            CCHmacFinal(&hmac, output.baseAddress)
+        unsafe expected.withUnsafeMutableBytes { output in
+            unsafe CCHmacFinal(&hmac, output.baseAddress)
         }
         var difference: UInt8 = 0
         for (lhs, rhs) in zip(expected, data.suffix(digestLength)) { difference |= lhs ^ rhs }
@@ -713,7 +714,7 @@ public enum AIAssistantEncryptedStorage {
         defer { try? FileManager.default.removeItem(at: staged) }
         guard FileManager.default.createFile(atPath: staged.path, contents: encrypted, attributes: [.posixPermissions: 0o600]) else { throw Failure.encryption }
         var version: UInt8 = 2
-        guard setxattr(staged.path, encryptedAttribute, &version, 1, 0, XATTR_NOFOLLOW) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        guard unsafe setxattr(staged.path, encryptedAttribute, &version, 1, 0, XATTR_NOFOLLOW) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
         let handle = try FileHandle(forWritingTo: staged)
         handle.synchronizeFile()
         handle.closeFile()
@@ -721,8 +722,8 @@ public enum AIAssistantEncryptedStorage {
         if let legacySource {
             guard (try? Data(contentsOf: file)) == legacySource else { throw Failure.unavailable }
         }
-        guard rename(staged.path, file.path) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
-        let directoryDescriptor = Darwin.open(directory.path, O_RDONLY)
+        guard unsafe rename(staged.path, file.path) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        let directoryDescriptor = unsafe Darwin.open(directory.path, O_RDONLY)
         if directoryDescriptor >= 0 {
             _ = fsync(directoryDescriptor)
             close(directoryDescriptor)
@@ -778,7 +779,7 @@ public enum AIAssistantEncryptedStorage {
                 cache = directory
             }
             guard let cache else { return unavailable }
-            let identifier = authenticate(Data(file.path.utf8), key: try key(for: file)).map { String(format: "%02x", $0) }.joined()
+            let identifier = authenticate(Data(file.path.utf8), key: try key(for: file)).localAgentHex()
             let directory = cache.appendingPathComponent(identifier)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let target = directory.appendingPathComponent(name ?? file.lastPathComponent)

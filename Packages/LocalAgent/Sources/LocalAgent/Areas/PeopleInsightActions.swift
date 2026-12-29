@@ -372,7 +372,7 @@ extension TelegramAgentEnvironment {
         guard parts.count == 2, let month = Int(parts[0]), let year = Int(parts[1]), (1 ... 12).contains(month) else {
             return value
         }
-        return String(format: "%04d-%02d", year, month)
+        return String.localAgentPadded(Int(year), 4) + "-" + String.localAgentPadded(Int(month), 2)
     }
 
     static func countryText(_ code: String) -> String {

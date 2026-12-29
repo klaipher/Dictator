@@ -52,7 +52,7 @@ public enum DictatorInstall {
     public static func parse(_ data: Data) -> [DictatorRelease] {
         let reader = DictatorAppcastReader()
         let parser = XMLParser(data: data)
-        parser.delegate = reader
+        unsafe parser.delegate = reader
         guard parser.parse() else {
             return []
         }
@@ -91,12 +91,12 @@ public enum DictatorInstall {
 
     public static func verifyCode(_ app: URL) -> Result<Void, DictatorInstallError> {
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else {
+        guard unsafe SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else {
             return .failure(.unsigned("no signature"))
         }
         var requirement: SecRequirement?
         let text = "anchor apple generic and identifier \"\(bundleIdentifier)\" and certificate leaf[subject.OU] = \"\(teamIdentifier)\""
-        guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
+        guard unsafe SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
             return .failure(.unsigned("no requirement"))
         }
         let status = SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate), requirement)
@@ -115,11 +115,11 @@ public enum DictatorInstall {
                 paths.append(app.appendingPathComponent(next).path)
             }
         }
-        paths.forEach { removexattr($0, quarantine, XATTR_NOFOLLOW) }
+        paths.forEach { unsafe removexattr($0, quarantine, XATTR_NOFOLLOW) }
     }
 
     public static func isQuarantined(_ path: String) -> Bool {
-        return getxattr(path, quarantine, nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        return unsafe getxattr(path, quarantine, nil, 0, 0, XATTR_NOFOLLOW) >= 0
     }
 
     public static func runs(_ bundleURL: URL?, from app: URL) -> Bool {

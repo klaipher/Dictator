@@ -6,6 +6,7 @@ import SwiftSignalKit
 import TelegramCore
 import TelegramContext
 import HiddenChats
+import struct Synchronization.Mutex
 
 public final class LocalAgentMessageHooks {
     public static let shared = LocalAgentMessageHooks()
@@ -276,19 +277,15 @@ public final class LocalAgentMessageHooks {
         return true
     }
 
-    private let storeLock = NSLock()
+    private let storeLock = Mutex(())
     private var publishedStore: LocalAgentHookStore?
 
     private func currentStore() -> LocalAgentHookStore? {
-        storeLock.lock()
-        defer { storeLock.unlock() }
-        return publishedStore
+        return storeLock.withLock { _ in publishedStore }
     }
 
     private func publish(_ store: LocalAgentHookStore?) {
-        storeLock.lock()
-        publishedStore = store
-        storeLock.unlock()
+        storeLock.withLock { _ in publishedStore = store }
     }
 
     private func hooksChanged(_ hooks: [LocalAgentAppHook]) {

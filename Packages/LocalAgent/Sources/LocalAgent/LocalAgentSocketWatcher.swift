@@ -1,18 +1,18 @@
 import Foundation
 
 private func statPath(_ path: String, _ info: UnsafeMutablePointer<stat>) -> Int32 {
-    return stat(path, info)
+    return unsafe stat(path, info)
 }
 
 final class LocalAgentSocketWatcher {
     static let retryDelay: TimeInterval = 5
     static let maxRearms = 16
 
-    struct FileSystem {
+    @safe struct FileSystem {
         var stat: (String, UnsafeMutablePointer<stat>) -> Int32
         var open: (String) -> Int32
 
-        static let live = FileSystem(stat: statPath, open: { Darwin.open($0, O_EVTONLY) })
+        static let live = unsafe FileSystem(stat: statPath, open: { unsafe Darwin.open($0, O_EVTONLY) })
     }
 
     private enum Arming {
@@ -80,7 +80,7 @@ final class LocalAgentSocketWatcher {
 
     static func isSocket(_ path: String) -> Bool {
         var info = stat()
-        return stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK
+        return unsafe stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK
     }
 
     static func nearestDirectory(of path: String) -> (path: String, device: dev_t, inode: ino_t)? {
@@ -98,7 +98,7 @@ final class LocalAgentSocketWatcher {
         var directory = (path as NSString).deletingLastPathComponent
         while !directory.isEmpty {
             var info = stat()
-            if fileSystem.stat(directory, &info) == 0 {
+            if unsafe fileSystem.stat(directory, &info) == 0 {
                 if (info.st_mode & S_IFMT) == S_IFDIR {
                     return .found(path: directory, device: info.st_dev, inode: info.st_ino)
                 }

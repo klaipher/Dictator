@@ -24,7 +24,7 @@ public struct LocalAgentAffiliateProgram: Equatable {
     }
 
     var json: [String: Any] {
-        var object: [String: Any] = ["bot": bot.json, "commission": String(format: "%g%%", Double(commissionPermille) / 10), "duration": durationMonths.map { "\($0) months" } ?? "lifetime"]
+        var object: [String: Any] = unsafe ["bot": bot.json, "commission": String(format: "%g%%", Double(commissionPermille) / 10), "duration": durationMonths.map { "\($0) months" } ?? "lifetime"]
         if let link {
             object["link"] = link
         }

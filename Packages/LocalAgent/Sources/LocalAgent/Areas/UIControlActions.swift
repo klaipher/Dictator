@@ -2,6 +2,7 @@ import Localization
 import AppKit
 import AgentAccessibility
 import TelegramContext
+import struct Synchronization.Mutex
 
 public struct LocalAgentUIRoots {
     public var windows: [NSObject]
@@ -36,25 +37,19 @@ public extension LocalAgentUIControlEnvironment {
 public enum LocalAgentUIControl {
     public static let actions: Set<String> = ["ui_snapshot", "ui_press", "ui_action", "ui_set_value", "ui_scroll", "ui_focus"]
     static let limiter = AXAgentRateLimiter()
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var waiting = 0
 
     static var isWaitingForUser: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return waiting > 0
+        return lock.withLock { _ in waiting > 0 }
     }
 
     static func beginWaiting() {
-        lock.lock()
-        waiting += 1
-        lock.unlock()
+        lock.withLock { _ in waiting += 1 }
     }
 
     static func endWaiting() {
-        lock.lock()
-        waiting = max(0, waiting - 1)
-        lock.unlock()
+        lock.withLock { _ in waiting = max(0, waiting - 1) }
     }
 
     private static let coverageEngine = AXAgentEngine()
@@ -65,7 +60,7 @@ public enum LocalAgentUIControl {
 
     public static func coverageGap(_ root: NSView, screen: [String]) -> String? {
         assert(Thread.isMainThread)
-        guard root.window != nil, !root.isHiddenOrHasHiddenAncestor else {
+        guard unsafe root.window != nil, !root.isHiddenOrHasHiddenAncestor else {
             return "not on screen"
         }
         let snapshot = coverageEngine.snapshot([AXAgentRoot(root, screen: screen)], options: AXAgentOptions(maxNodes: 400, maxChars: 40_000))

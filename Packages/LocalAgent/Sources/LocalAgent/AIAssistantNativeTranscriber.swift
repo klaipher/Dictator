@@ -1,9 +1,10 @@
 import Foundation
 import AVFoundation
 import Speech
+import struct Synchronization.Mutex
 
 public enum AIAssistantNativeTranscriber {
-    private static let lock = NSLock()
+    private static let lock = Mutex(())
     private static var installing = Set<String>()
     private static var unsupported = Set<String>()
 
@@ -21,31 +22,30 @@ public enum AIAssistantNativeTranscriber {
         let semaphore = DispatchSemaphore(value: 0)
         let box = Box()
         Task.detached {
-            box.value = await run(url: url, language: language)
+            let value = await run(url: url, language: language)
+            box.value.withLock { $0 = value }
             semaphore.signal()
         }
         guard semaphore.wait(timeout: .now() + timeout) == .success else {
             return nil
         }
-        return box.value
+        return box.value.withLock { $0 }
     }
 
-    private final class Box: @unchecked Sendable {
-        var value: String?
+    private final class Box: Sendable {
+        let value = Mutex<String?>(nil)
     }
 
     private static func isUnsupported(_ language: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return unsupported.contains(language)
+        return lock.withLock { _ in unsupported.contains(language) }
     }
 
     private static func mark(_ language: String, unsupported value: Bool) {
-        lock.lock()
-        if value {
-            unsupported.insert(language)
+        lock.withLock { _ in
+            if value {
+                unsupported.insert(language)
+            }
         }
-        lock.unlock()
     }
 
     @available(macOS 26, *)
@@ -107,16 +107,12 @@ public enum AIAssistantNativeTranscriber {
     }
 
     private static func finishInstall(_ key: String) {
-        lock.lock()
-        installing.remove(key)
-        lock.unlock()
+        lock.withLock { _ in installing.remove(key) }
     }
 
     @available(macOS 26, *)
     private static func install(_ module: any SpeechModule, key: String) {
-        lock.lock()
-        let started = installing.insert(key).inserted
-        lock.unlock()
+        let started = lock.withLock { _ in installing.insert(key).inserted }
         guard started else {
             return
         }

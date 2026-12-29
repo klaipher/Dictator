@@ -125,7 +125,7 @@ public enum AIAssistantMarkdown {
             i += 1
         }
 
-        let text = String(utf16CodeUnits: out, count: out.count)
+        let text = unsafe String(utf16CodeUnits: out, count: out.count)
         if let detector = linkDetector {
             let taken = entities.map(\.range)
             let lastBreak = display && arriving ? out.lastIndex(where: { $0 == closeParen || $0 == newline }) ?? -1 : -1
@@ -135,7 +135,7 @@ public enum AIAssistantMarkdown {
                     if arriving && (isUnfinishedAppLinkTarget(out, range, lastBreak: lastBreak) || (range.upperBound == out.count && isAppAddress(out, range))) {
                         continue
                     }
-                    let written = String(utf16CodeUnits: Array(out[range]), count: range.count)
+                    let written = unsafe String(utf16CodeUnits: Array(out[range]), count: range.count)
                     if isHiddenAppLink(written) {
                         if !overlaps(taken, range), endsAtBoundary(out, range), let type = writtenPeerLink(written) {
                             entities.append(MessageTextEntity(range: range, type: type))
@@ -229,7 +229,7 @@ public enum AIAssistantMarkdown {
                 guard let base = buffer.baseAddress else {
                     return ""
                 }
-                return String(utf16CodeUnits: base, count: buffer.count)
+                return unsafe String(utf16CodeUnits: base, count: buffer.count)
             }
         }
     }

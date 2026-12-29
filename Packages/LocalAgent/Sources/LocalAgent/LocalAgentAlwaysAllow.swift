@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct LocalAgentAlwaysRule: Equatable {
     public static let limit = 200
@@ -149,7 +150,7 @@ public final class LocalAgentAlwaysOffer: Equatable {
 
     public let scope: Scope
     public let label: String
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var chosen = false
 
     public init(scope: Scope, label: String) {
@@ -158,16 +159,15 @@ public final class LocalAgentAlwaysOffer: Equatable {
     }
 
     public var isChosen: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return chosen
+        return lock.withLock { _ in chosen }
     }
 
     public func choose(store: LocalAgentAlwaysAllow = .shared) {
-        lock.lock()
-        let first = !chosen
-        chosen = true
-        lock.unlock()
+        let first = lock.withLock { _ in
+            let first = !chosen
+            chosen = true
+            return first
+        }
         if first {
             store.grant(scope)
         }
@@ -188,7 +188,7 @@ public final class LocalAgentAlwaysAllow {
         var storedAt: Date?
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var grants: [Grant] = []
     private var nextId = 0
     private let queue: DispatchQueue?
@@ -213,23 +213,24 @@ public final class LocalAgentAlwaysAllow {
         guard scope != .host else {
             return
         }
-        lock.lock()
-        let id = nextId
-        nextId += 1
-        grants.append(Grant(scope: scope, id: id, storedAt: nil))
-        lock.unlock()
+        let id = lock.withLock { _ in
+            let id = nextId
+            nextId += 1
+            grants.append(Grant(scope: scope, id: id, storedAt: nil))
+            return id
+        }
         let work = { [weak self] in
             guard let self else { return }
             let saved = self.save(scope)
-            self.lock.lock()
-            if saved != nil {
-                if let index = self.grants.firstIndex(where: { $0.id == id }) {
-                    self.grants[index].storedAt = self.now()
+            self.lock.withLock { _ in
+                if saved != nil {
+                    if let index = self.grants.firstIndex(where: { $0.id == id }) {
+                        self.grants[index].storedAt = self.now()
+                    }
+                } else {
+                    self.grants.removeAll { $0.id == id }
                 }
-            } else {
-                self.grants.removeAll { $0.id == id }
             }
-            self.lock.unlock()
         }
         if let queue {
             queue.async(execute: work)
@@ -240,10 +241,11 @@ public final class LocalAgentAlwaysAllow {
 
     public func applied(to permissions: LocalAgentPermissions) -> LocalAgentPermissions {
         let moment = now()
-        lock.lock()
-        grants.removeAll { grant in grant.storedAt.map { moment.timeIntervalSince($0) > LocalAgentAlwaysAllow.window } ?? false }
-        let live = grants.map(\.scope)
-        lock.unlock()
+        let live = lock.withLock { _ in
+            grants.removeAll { grant in grant.storedAt.map { moment.timeIntervalSince($0) > LocalAgentAlwaysAllow.window } ?? false }
+            let live = grants.map(\.scope)
+            return live
+        }
         guard !live.isEmpty, permissions.enabled else {
             return permissions
         }
@@ -266,8 +268,6 @@ public final class LocalAgentAlwaysAllow {
     }
 
     public func reset() {
-        lock.lock()
-        grants = []
-        lock.unlock()
+        lock.withLock { _ in grants = [] }
     }
 }

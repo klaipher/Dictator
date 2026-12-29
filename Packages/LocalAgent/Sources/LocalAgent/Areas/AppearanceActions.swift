@@ -170,7 +170,7 @@ extension LocalAgentActionDispatcher {
             return chat(params, permissions: permissions).flatMap { chat in
                 let what = clear ? L.appearance.actionsRemoveWallpaper : L.appearance.actionsChangeWallpaperFor(forBoth ? L.appearance.actionsForBoth : "")
                 return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.appearance.actionsChangeWallpaper, text: L.appearance.actionsWallpaperConfirmation(what, chat.title), actionTitle: L.appearance.actionsChange)).flatMap {
-                    self.environment.setChatWallpaper(chat, slug: clear ? nil : slug, colors: clear ? [] : colors, forBoth: forBoth).map { .failure(.failed($0)) } ?? .success(["chat": chat.json, "wallpaper": clear ? "none" : slug ?? colors.map { String(format: "#%06X", $0) }.joined(separator: ",")])
+                    self.environment.setChatWallpaper(chat, slug: clear ? nil : slug, colors: clear ? [] : colors, forBoth: forBoth).map { .failure(.failed($0)) } ?? .success(["chat": chat.json, "wallpaper": clear ? "none" : slug ?? colors.map { "#" + String.localAgentPadded(Int($0), 6, radix: 16) }.joined(separator: ",")])
                 }
             }
         case "app_appearance":
@@ -651,9 +651,9 @@ extension TelegramAgentEnvironment {
         case let .file(file):
             return file.slug.isEmpty ? (file.settings.emoticon ?? "custom") : file.slug
         case let .color(color):
-            return String(format: "#%06X", color)
+            return "#" + String.localAgentPadded(Int(color), 6, radix: 16)
         case let .gradient(gradient):
-            return gradient.colors.map { String(format: "#%06X", $0) }.joined(separator: ",")
+            return gradient.colors.map { "#" + String.localAgentPadded(Int($0), 6, radix: 16) }.joined(separator: ",")
         case let .emoticon(emoticon):
             return emoticon
         default:

@@ -1,5 +1,6 @@
 import Foundation
 import Carbon
+import struct Synchronization.Mutex
 
 public enum LocalAgentLanguages {
     private static let aliases: [String: String] = ["nb": "no", "iw": "he", "fil": "tl", "jv": "jw"]
@@ -22,24 +23,20 @@ public enum LocalAgentLanguages {
         return result
     }
 
-    private static let cacheLock = NSLock()
+    private static let cacheLock = Mutex(())
     private static var cachedKeyboards: [String] = []
 
     public static func keyboardLanguages() -> [String] {
         guard Thread.isMainThread else {
-            cacheLock.lock()
-            defer { cacheLock.unlock() }
-            return cachedKeyboards
+            return cacheLock.withLock { _ in cachedKeyboards }
         }
         let result = readKeyboardLanguages()
-        cacheLock.lock()
-        cachedKeyboards = result
-        cacheLock.unlock()
+        cacheLock.withLock { _ in cachedKeyboards = result }
         return result
     }
 
     private static func readKeyboardLanguages() -> [String] {
-        guard let list = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource] else {
+        guard let list = unsafe TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource] else {
             return []
         }
         var result: [String] = []
@@ -55,9 +52,9 @@ public enum LocalAgentLanguages {
     }
 
     private static func property(_ source: TISInputSource, _ key: CFString) -> AnyObject? {
-        guard let pointer = TISGetInputSourceProperty(source, key) else {
+        guard let pointer = unsafe TISGetInputSourceProperty(source, key) else {
             return nil
         }
-        return Unmanaged<AnyObject>.fromOpaque(pointer).takeUnretainedValue()
+        return unsafe Unmanaged<AnyObject>.fromOpaque(pointer).takeUnretainedValue()
     }
 }

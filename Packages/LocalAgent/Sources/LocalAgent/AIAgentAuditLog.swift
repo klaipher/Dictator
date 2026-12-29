@@ -1,4 +1,5 @@
 import Foundation
+import struct Synchronization.Mutex
 
 public struct AIAgentAuditEntry: Codable, Equatable {
     public enum Outcome: String, Codable {
@@ -62,7 +63,7 @@ public final class AIAgentAuditLog {
     public static let limit = 5000
     public static let trimSize = 2 * 1024 * 1024
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private let url: URL
     private let trimSize: Int
     private let keep: Int
@@ -71,19 +72,17 @@ public final class AIAgentAuditLog {
         self.url = url
         self.trimSize = trimSize
         self.keep = keep
-        lock.lock()
-        _ = sanitizeLocked()
-        lock.unlock()
+        lock.withLock { _ in _ = sanitizeLocked() }
     }
 
     public var all: [AIAgentAuditEntry] {
-        lock.lock()
-        defer { lock.unlock() }
-        guard sanitizeLocked() else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { line in
-            try? decoder.decode(AIAgentAuditEntry.self, from: Data(line.utf8))
+        return lock.withLock { _ in
+            guard sanitizeLocked() else { return [] }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { line in
+                try? decoder.decode(AIAgentAuditEntry.self, from: Data(line.utf8))
+            }
         }
     }
 
@@ -91,13 +90,13 @@ public final class AIAgentAuditLog {
         guard let data = try? JSONEncoder.audit.encode(entry.sanitized) else {
             return
         }
-        lock.lock()
-        defer { lock.unlock() }
-        guard sanitizeLocked() else { return }
-        appendLocked(data + Data("\n".utf8))
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
-        if size > trimSize {
-            trimLocked()
+        lock.withLock { _ in
+            guard sanitizeLocked() else { return }
+            appendLocked(data + Data("\n".utf8))
+            let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+            if size > trimSize {
+                trimLocked()
+            }
         }
     }
 

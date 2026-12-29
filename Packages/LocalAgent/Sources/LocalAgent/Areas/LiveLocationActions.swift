@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import struct Synchronization.Mutex
 
 public struct LocalAgentLiveLocation: Equatable {
     public let person: LocalAgentChat
@@ -163,7 +164,7 @@ final class LocalAgentLiveLocationFollowers {
     static let interval: TimeInterval = 60
     static let minimumMove: Double = 50
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var timers: [String: DispatchSourceTimer] = [:]
 
     func start(_ chatId: String, until: Date?, tick: @escaping () -> Bool) {
@@ -176,17 +177,15 @@ final class LocalAgentLiveLocationFollowers {
                 self?.stop(chatId)
             }
         }
-        lock.lock()
-        timers.removeValue(forKey: chatId)?.cancel()
-        timers[chatId] = timer
-        lock.unlock()
+        lock.withLock { _ in
+            timers.removeValue(forKey: chatId)?.cancel()
+            timers[chatId] = timer
+        }
         timer.resume()
     }
 
     func stop(_ chatId: String) {
-        lock.lock()
-        let timer = timers.removeValue(forKey: chatId)
-        lock.unlock()
+        let timer = lock.withLock { _ in timers.removeValue(forKey: chatId) }
         timer?.cancel()
     }
 

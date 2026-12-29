@@ -1,10 +1,10 @@
 import ImageDecodeXPC
 import Foundation
-import CommonCrypto
 import CryptoKit
 import ImageIO
 import AVFoundation
 import Localization
+import struct Synchronization.Mutex
 
 public struct AIAssistantRecord: Codable, Equatable {
     public struct Voice: Codable, Equatable {
@@ -389,7 +389,7 @@ public struct AIAssistantRecord: Codable, Equatable {
         }
 
         public var coordinates: String {
-            return String(format: "%.6f, %.6f", latitude, longitude)
+            return unsafe String(format: "%.6f, %.6f", latitude, longitude)
         }
 
         public var context: String {
@@ -400,7 +400,7 @@ public struct AIAssistantRecord: Codable, Equatable {
             if let address {
                 lines.append("Address: \(address)")
             }
-            lines.append("Map: https://maps.apple.com/?ll=\(String(format: "%.6f,%.6f", latitude, longitude))]")
+            lines.append(unsafe "Map: https://maps.apple.com/?ll=\(String(format: "%.6f,%.6f", latitude, longitude))]")
             return lines.joined(separator: "\n")
         }
 
@@ -1105,19 +1105,7 @@ public final class AIAssistantHistory {
     }
 
     public static func mediaDigest(_ data: Data) -> String {
-        if #available(macOS 10.15, *) {
-            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        }
-        var context = CC_SHA256_CTX()
-        CC_SHA256_Init(&context)
-        for offset in stride(from: 0, to: data.count, by: 65536) {
-            let start = data.startIndex + offset
-            let chunk = Array(data[start ..< min(start + 65536, data.endIndex)])
-            CC_SHA256_Update(&context, chunk, CC_LONG(chunk.count))
-        }
-        var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-        CC_SHA256_Final(&digest, &context)
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return SHA256.hash(data: data).localAgentHex()
     }
 
     private static func mediaName(_ data: Data) -> String {
@@ -1245,7 +1233,7 @@ public final class AIAssistantHistory {
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 640, height: 640)
         var thumbnail: Data?
-        if let image = try? generator.copyCGImage(at: CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600), actualTime: nil) {
+        if let image = try? unsafe generator.copyCGImage(at: CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600), actualTime: nil) {
             let data = NSMutableData()
             if let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) {
                 CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
@@ -1434,12 +1422,12 @@ struct AIAssistantWidgetPages {
 
 final class AIAssistantHistorySaver {
     private static let queue = DispatchQueue(label: "ai-assistant-history-save", qos: .utility)
-    private static let registryLock = NSLock()
+    private static let registryLock = Mutex(())
     private static var savers: [URL: AIAssistantHistorySaver] = [:]
     static let delay: TimeInterval = 0.3
 
     private let file: URL
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var pending: [AIAssistantRecord]?
     private var writing = false
     private var writeScheduled = false
@@ -1451,17 +1439,18 @@ final class AIAssistantHistorySaver {
     }
 
     func forgetKeptPages() {
-        lock.lock()
-        keptPages = nil
-        keptPagesAge += 1
-        lock.unlock()
+        lock.withLock { _ in
+            keptPages = nil
+            keptPagesAge += 1
+        }
     }
 
     private func pagesOfCopiesKeptAside() -> Set<String> {
-        lock.lock()
-        let known = keptPages
-        let age = keptPagesAge
-        lock.unlock()
+        let (known, age) = lock.withLock { _ in
+            let known = keptPages
+            let age = keptPagesAge
+            return (known, age)
+        }
         if let known {
             return known
         }
@@ -1471,44 +1460,41 @@ final class AIAssistantHistorySaver {
                 names.formUnion(AIAssistantWidgetPages.names(in: data))
             }
         }
-        lock.lock()
-        if keptPagesAge == age {
-            keptPages = names
+        lock.withLock { _ in
+            if keptPagesAge == age {
+                keptPages = names
+            }
         }
-        lock.unlock()
         return names
     }
 
     static func saver(for file: URL) -> AIAssistantHistorySaver {
-        registryLock.lock()
-        defer { registryLock.unlock() }
-        if let saver = savers[file] {
+        return registryLock.withLock { _ in
+            if let saver = savers[file] {
+                return saver
+            }
+            let saver = AIAssistantHistorySaver(file: file)
+            savers[file] = saver
             return saver
         }
-        let saver = AIAssistantHistorySaver(file: file)
-        savers[file] = saver
-        return saver
     }
 
     static func registered(_ file: URL) -> AIAssistantHistorySaver? {
-        registryLock.lock()
-        defer { registryLock.unlock() }
-        return savers[file]
+        return registryLock.withLock { _ in savers[file] }
     }
 
     static func flushAll() {
-        registryLock.lock()
-        let all = Array(savers.values)
-        registryLock.unlock()
+        let all = registryLock.withLock { _ in Array(savers.values) }
         all.forEach { $0.flush() }
     }
 
     func schedule(_ records: [AIAssistantRecord]) {
-        lock.lock()
-        let scheduled = writeScheduled
-        writeScheduled = true
-        pending = records
-        lock.unlock()
+        let scheduled = lock.withLock { _ in
+            let scheduled = writeScheduled
+            writeScheduled = true
+            pending = records
+            return scheduled
+        }
         guard !scheduled else {
             return
         }
@@ -1518,28 +1504,20 @@ final class AIAssistantHistorySaver {
     }
 
     var isWriting: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return writing
+        return lock.withLock { _ in writing }
     }
 
     var hasPending: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return pending != nil || writing || writeScheduled
+        return lock.withLock { _ in pending != nil || writing || writeScheduled }
     }
 
     func discard() {
-        lock.lock()
-        pending = nil
-        lock.unlock()
+        lock.withLock { _ in pending = nil }
         AIAssistantHistorySaver.queue.sync {}
     }
 
     func flush() {
-        lock.lock()
-        let unsaved = pending != nil || writing
-        lock.unlock()
+        let unsaved = lock.withLock { _ in pending != nil || writing }
         guard unsaved else {
             return
         }
@@ -1549,19 +1527,18 @@ final class AIAssistantHistorySaver {
     }
 
     private func write() {
-        lock.lock()
-        let records = pending
-        writeScheduled = false
-        pending = nil
-        writing = records != nil
-        lock.unlock()
+        let records = lock.withLock { _ in
+            let records = pending
+            writeScheduled = false
+            pending = nil
+            writing = records != nil
+            return records
+        }
         guard let records else {
             return
         }
         defer {
-            lock.lock()
-            writing = false
-            lock.unlock()
+            lock.withLock { _ in writing = false }
         }
         let directory = file.deletingLastPathComponent()
         do {
@@ -1572,9 +1549,7 @@ final class AIAssistantHistorySaver {
             try AIAssistantEncryptedStorage.write(JSONEncoder().encode(stored), to: file)
             pages.removeUnused(keeping: written.union(pagesOfCopiesKeptAside()))
         } catch {
-            lock.lock()
-            if pending == nil { pending = records }
-            lock.unlock()
+            lock.withLock { _ in if pending == nil { pending = records } }
             AIAssistantStorageLog.write("storage: \(file.lastPathComponent) in \(directory.lastPathComponent) not saved, \(records.count) record(s) (\(error.localizedDescription))")
         }
     }

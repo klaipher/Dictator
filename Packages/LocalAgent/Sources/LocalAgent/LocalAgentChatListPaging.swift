@@ -1,5 +1,6 @@
 import Foundation
 import Localization
+import struct Synchronization.Mutex
 
 public enum LocalAgentChatList: Equatable {
     case main
@@ -79,19 +80,19 @@ final class LocalAgentChatListCursors {
         let saved: Date
     }
 
-    private let lock = NSLock()
+    private let lock = Mutex(())
     private var stored: [String: Stored] = [:]
 
     func save(_ position: LocalAgentChatListPosition, list: LocalAgentChatList, now: Date = Date()) -> String {
         let token = "c" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(20)
-        lock.lock()
-        defer { lock.unlock() }
-        stored = stored.filter { now.timeIntervalSince($0.value.saved) < LocalAgentChatListCursors.lifetime }
-        while stored.count >= LocalAgentChatListCursors.capacity, let oldest = stored.min(by: { $0.value.saved < $1.value.saved })?.key {
-            stored.removeValue(forKey: oldest)
+        return lock.withLock { _ in
+            stored = stored.filter { now.timeIntervalSince($0.value.saved) < LocalAgentChatListCursors.lifetime }
+            while stored.count >= LocalAgentChatListCursors.capacity, let oldest = stored.min(by: { $0.value.saved < $1.value.saved })?.key {
+                stored.removeValue(forKey: oldest)
+            }
+            stored[token] = Stored(list: list, position: position, saved: now)
+            return token
         }
-        stored[token] = Stored(list: list, position: position, saved: now)
-        return token
     }
 
     enum Lookup: Equatable {
@@ -101,12 +102,12 @@ final class LocalAgentChatListCursors {
     }
 
     func lookup(_ token: String, list: LocalAgentChatList, now: Date = Date()) -> Lookup {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let found = stored[token], now.timeIntervalSince(found.saved) < LocalAgentChatListCursors.lifetime else {
-            return .unknown
+        return lock.withLock { _ in
+            guard let found = stored[token], now.timeIntervalSince(found.saved) < LocalAgentChatListCursors.lifetime else {
+                return .unknown
+            }
+            return found.list == list ? .found(found.position) : .otherList
         }
-        return found.list == list ? .found(found.position) : .otherList
     }
 }
 
