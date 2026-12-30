@@ -136,7 +136,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(rows.count, 3)
         XCTAssertEqual(monthly["count"] as? Int, 3)
         let ranges = try environment.countFilters.suffix(3).map { ($0.since ?? 0, $0.until ?? 0) }
-        XCTAssertEqual(ranges.first?.0, Int32(1_768_478_400) - 1, "the first period starts at since")
+        XCTAssertEqual(ranges.first?.0, 1_768_478_399, "the first period starts at since")
         XCTAssertEqual(ranges.last?.1, 1_773_576_000, "the last period stops at until")
         for (left, right) in zip(ranges, ranges.dropFirst()) {
             XCTAssertEqual(left.1, right.0 + 1, "periods meet without a gap or overlap")
@@ -210,10 +210,10 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(rows.first?["day"] as? String, "2026-03-01")
         XCTAssertEqual(rows.last?["day"] as? String, "2026-03-31")
         let ranges = try environment.countFilters.suffix(31)
-        XCTAssertEqual(ranges.first?.since, Int32(1_772_308_800) - 1, "2026-03-01 starts at midnight in Dubai")
+        XCTAssertEqual(ranges.first?.since, 1_772_308_799, "2026-03-01 starts at midnight in Dubai")
         XCTAssertEqual(ranges.last?.until, 1_774_987_200)
         _ = try perform("message_counts", ["chat": "-100", "type": "photo", "since": "2026-03-01"])
-        XCTAssertEqual(try environment.countFilters.last?.since, Int32(1_772_308_800) - 1)
+        XCTAssertEqual(try environment.countFilters.last?.since, 1_772_308_799)
     }
 
     func testFromOnlyCountsTheirMessagesInTheChatWithThem() throws {

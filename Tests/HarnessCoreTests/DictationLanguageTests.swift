@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
@@ -138,6 +139,7 @@ final class DictationLanguageTests: XCTestCase {
         XCTAssertEqual(dropped.winner, 1)
     }
 
+    // Sendable: what changes is written under the lock and read under it or after the recognizer finished.
     final class ScriptedRecognizer: DictationRecognizer, @unchecked Sendable {
         let kind = DictationEngineKind.dictationTranscriber
         let relay = DictationUpdateRelay()
@@ -160,7 +162,7 @@ final class DictationLanguageTests: XCTestCase {
             set { relay.value = newValue }
         }
 
-        func prepare(locale: Locale) async throws {
+        func prepare(locale: Locale) throws {
             lock.withLock { preparedLocale = locale }
             if failsToPrepare {
                 throw DictationRecognitionError.unavailable("no model")
@@ -180,20 +182,19 @@ final class DictationLanguageTests: XCTestCase {
             }
         }
 
-        func finish() async throws -> String {
+        func finish() -> String {
             final
         }
 
-        func cancel() async {
+        func cancel() {
             lock.withLock { cancelled = true }
         }
     }
 
-    final class Clock: @unchecked Sendable {
-        let lock = NSLock()
-        var value: UInt64 = 0
-        func now() -> UInt64 { lock.withLock { value } }
-        func advance(_ by: UInt64) { lock.withLock { value += by } }
+    final class Clock: Sendable {
+        private let value = Mutex<UInt64>(0)
+        func now() -> UInt64 { value.withLock { $0 } }
+        func advance(_ by: UInt64) { value.withLock { $0 += by } }
     }
 
     func testTheMultiLocaleRecognizerPicksTheConfidentLanguageAndCancelsTheOther() async throws {
@@ -263,11 +264,10 @@ final class DictationLanguageTests: XCTestCase {
         XCTAssertTrue(DictationSettingsDelta.between(DictationSettings(), settings).pasting)
     }
 
-    final class UpdateLog: @unchecked Sendable {
-        let lock = NSLock()
-        var items: [DictationTranscriptUpdate] = []
-        func append(_ update: DictationTranscriptUpdate) { lock.withLock { items.append(update) } }
-        var all: [DictationTranscriptUpdate] { lock.withLock { items } }
+    final class UpdateLog: Sendable {
+        private let items = Mutex<[DictationTranscriptUpdate]>([])
+        func append(_ update: DictationTranscriptUpdate) { items.withLock { $0.append(update) } }
+        var all: [DictationTranscriptUpdate] { items.withLock { $0 } }
     }
 }
 

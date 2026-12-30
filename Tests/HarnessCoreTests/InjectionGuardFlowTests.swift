@@ -115,7 +115,8 @@ final class GuardFlow {
 
     init() {
         guardian.telegramRule = { TelegramCatalog.tool($0)?.rule }
-        guardian.ask = { [unowned self] approval in
+        guardian.ask = { [weak self] approval in
+            guard let self else { return nil }
             self.lock.lock()
             self.prompts.append(approval)
             self.lock.unlock()
@@ -132,26 +133,29 @@ final class GuardFlow {
             }
             return .ok(["url": arguments["url"] ?? "", "text": "page"])
         })
-        router.register("plugins", FlowHandler { [unowned self] _, _ in
+        router.register("plugins", FlowHandler { [weak self] _, _ in
+            guard let self else { return .ok([:]) }
             self.vm.files.merge(self.pluginFiles) { $1 }
             return .ok(["installed": true])
         })
-        watch.exec = { [unowned self] mode, input in self.vm.exec(mode, input) }
-        watch.watched = { [unowned self] key in self.guardian.watched(key) }
+        watch.exec = { [vm] mode, input in vm.exec(mode, input) }
+        watch.watched = { [weak guardian] key in guardian?.watched(key) == true }
         watch.linger = { _ in 0 }
-        watch.notifyPrograms = { [unowned self] found in
+        watch.notifyPrograms = { [weak self] found in
+            guard let self else { return nil }
             self.programNotices.append(found)
             return self.keepPrograms
         }
-        guardian.integrityBroken = { [unowned self] in self.watch.isBroken }
-        guardian.onPersistDone = { [unowned self] session, kind in self.watch.persistDone(session: session, kind: kind) }
+        guardian.integrityBroken = { [weak watch] in watch?.isBroken == true }
+        guardian.onPersistDone = { [weak watch] session, kind in watch?.persistDone(session: session, kind: kind) }
         watch.deliver = { $0() }
-        watch.notify = { [unowned self] notice in
+        watch.notify = { [weak self] notice in
+            guard let self else { return nil }
             self.notices.append(notice)
             return self.keep
         }
-        guardian.onWatch = { [unowned self] key in self.watch.becameWatched(key) }
-        guardian.onPersist = { [unowned self] session, call in self.watch.notePersist(session, call: call) }
+        guardian.onWatch = { [weak watch] key in watch?.becameWatched(key) }
+        guardian.onPersist = { [weak watch] session, call in watch?.notePersist(session, call: call) }
         vm.files = [".bashrc": "alias ll='ls -l'\n", IntegrityWatch.crontab: "", ".hermes/config.yaml": "model: x\n"]
     }
 

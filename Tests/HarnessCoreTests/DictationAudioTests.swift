@@ -52,7 +52,7 @@ final class DictationAudioTests: XCTestCase {
         var ring = DictationAudioRing()
         let base = 100 * DictationClock.second
         for index in 0..<1_200 {
-            ring.append([Float](repeating: Float(index), count: 160), at: base + UInt64(index) * 10 * ms)
+            ring.append([Float](repeating: Float(index), count: 160), at: base + UInt64(clamping: index) * 10 * ms)
         }
         XCTAssertEqual(ring.count, DictationAudioRing.defaultCapacity)
         XCTAssertEqual(ring.startTime, base + 2 * DictationClock.second)
@@ -76,7 +76,7 @@ final class DictationAudioTests: XCTestCase {
         for count in [1, 159, 160, 161, 319, 320, 321, 1_024] {
             let samples = (0..<count).map { Float($0 - 200) / 400 }
             let expected = try XCTUnwrap(DictationLevels.blocks(samples).last)
-            let end = UInt64(count) * ms
+            let end = UInt64(clamping: count) * ms
             meter.ingest(samples, endingAt: end)
             let reading = try XCTUnwrap(meter.reading(now: end))
             XCTAssertEqual(reading.rms, expected.rms)
@@ -229,8 +229,8 @@ final class DictationAudioTests: XCTestCase {
         let data = DictationClip.wav([0, 1, -1, 0.5])
         XCTAssertEqual(data.count, 44 + 8)
         let bytes = [UInt8](data)
-        func u32(_ offset: Int) -> UInt32 { UInt32(bytes[offset]) | UInt32(bytes[offset + 1]) << 8 | UInt32(bytes[offset + 2]) << 16 | UInt32(bytes[offset + 3]) << 24 }
-        func u16(_ offset: Int) -> UInt16 { UInt16(bytes[offset]) | UInt16(bytes[offset + 1]) << 8 }
+        func u32(_ offset: Int) -> UInt32 { UInt32(truncatingIfNeeded: bytes[offset]) | UInt32(truncatingIfNeeded: bytes[offset + 1]) << 8 | UInt32(truncatingIfNeeded: bytes[offset + 2]) << 16 | UInt32(truncatingIfNeeded: bytes[offset + 3]) << 24 }
+        func u16(_ offset: Int) -> UInt16 { UInt16(truncatingIfNeeded: bytes[offset]) | UInt16(truncatingIfNeeded: bytes[offset + 1]) << 8 }
         XCTAssertEqual(String(decoding: bytes[0..<4], as: UTF8.self), "RIFF")
         XCTAssertEqual(u32(4), 44)
         XCTAssertEqual(String(decoding: bytes[8..<16], as: UTF8.self), "WAVEfmt ")

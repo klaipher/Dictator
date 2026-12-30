@@ -1,6 +1,8 @@
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
+// Sendable: only the script's thread uses `carry`; what the tests read is under the lock.
 private final class FakeTinyAsr: @unchecked Sendable {
     let fd: Int32
     private var carry = Data()
@@ -66,15 +68,14 @@ private final class FakeTinyAsr: @unchecked Sendable {
     }
 }
 
-private final class Updates: @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [DictationTranscriptUpdate] = []
+private final class Updates: Sendable {
+    private let values = Mutex<[DictationTranscriptUpdate]>([])
 
     func add(_ update: DictationTranscriptUpdate) {
-        lock.withLock { values.append(update) }
+        values.withLock { $0.append(update) }
     }
 
-    var all: [DictationTranscriptUpdate] { lock.withLock { values } }
+    var all: [DictationTranscriptUpdate] { values.withLock { $0 } }
 }
 
 final class TinyAsrTests: XCTestCase {

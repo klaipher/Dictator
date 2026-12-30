@@ -73,7 +73,7 @@ func exchange(_ raw: String, serve: @escaping (Int32) -> Void) -> (head: String,
 }
 
 final class ProxyServerTests: XCTestCase {
-    private let proxy: ProxyServer = {
+    private lazy var proxy: ProxyServer = {
         var config = HarnessConfig.default
         config.maxTokens = 100
         return ProxyServer(config: config, llmKey: "sk-or-real", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)

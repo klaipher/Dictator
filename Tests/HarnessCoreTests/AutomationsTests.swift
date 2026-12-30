@@ -20,10 +20,12 @@ final class AutomationsTests: XCTestCase {
     }
 
     private func makeAsync(url: URL? = nil) -> Automations {
-        return Automations(url: url, journal: Journal(url: nil), now: { [unowned self] in self.clock }, readMessages: { [unowned self] chat, account in
+        return Automations(url: url, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, readMessages: { [weak self] chat, account in
+            guard let self else { return .success(("Design Team", [])) }
             self.readAccounts.append(account)
             return .success(("Design Team", self.messages))
-        }, run: { [unowned self] _, prompt in
+        }, run: { [weak self] _, prompt in
+            guard let self else { return .success("") }
             self.prompts.append(prompt)
             if let current = self.current {
                 self.during?(current)
@@ -32,8 +34,8 @@ final class AutomationsTests: XCTestCase {
                 return .failure(failing)
             }
             return .success(self.reply)
-        }, deliver: { [unowned self] params in
-            guard self.accepting else { return false }
+        }, deliver: { [weak self] params in
+            guard let self, self.accepting else { return false }
             self.delivered.append(params)
             return true
         })
@@ -70,7 +72,7 @@ final class AutomationsTests: XCTestCase {
         defer { FileManager.default.removeIfPresent(at: url) }
         let journal = Journal(url: url)
         var ready = false
-        let automations = Automations(url: nil, journal: journal, now: { [unowned self] in self.clock }, isReady: { ready }, readMessages: { _, _ in .success(("Chat", [])) }, run: { _, _ in .success("") }, deliver: { _ in true })
+        let automations = Automations(url: nil, journal: journal, now: { [weak self] in self?.clock ?? Date() }, isReady: { ready }, readMessages: { _, _ in .success(("Chat", [])) }, run: { _, _ in .success("") }, deliver: { _ in true })
         automations.dispatch = { $0() }
         _ = try automations.watch(chat: "@team", instructions: "", everyMinutes: 1, reportTo: "1-1").get()
         automations.tick()
@@ -225,7 +227,7 @@ final class AutomationsTests: XCTestCase {
         let ran = expectation(description: "the watch ran")
         let lock = NSLock()
         var order: [String] = []
-        let automations = Automations(url: nil, journal: Journal(url: nil), now: { [unowned self] in self.clock }, readMessages: { _, _ in
+        let automations = Automations(url: nil, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, readMessages: { _, _ in
             .success(("Team", [["id": 1, "from": "Ann", "text": "hi"]]))
         }, run: { key, _ in
             if key.hasSuffix("-1") {

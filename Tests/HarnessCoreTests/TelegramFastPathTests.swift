@@ -269,7 +269,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(read["direct"] as? Bool, true)
         XCTAssertTrue((read["reply"] as? String ?? "").contains("the last 40 messages"))
         XCTAssertEqual(lock.withLock { routed }.count, 1, "one small model call")
-        XCTAssertTrue(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty, "and no agent turn")
+        XCTAssertFalse(hermes.requests.contains { $0.path == "/v1/chat/completions" }, "and no agent turn")
         XCTAssertTrue(calls().contains { $0["action"] as? String == "list_chats" && ($0["params"] as? [String: Any])?["_account"] as? String == "438078" }, "chat names come from the chat's own account")
 
         let write = try send("schreib Work, dass ich später komme")
@@ -375,7 +375,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(last["direct"] as? Bool, true)
         XCTAssertTrue((last["reply"] as? String ?? "").contains("the last 40 messages"))
         XCTAssertFalse(lines.contains { $0["progress"] != nil }, "the agent's own progress never reached the chat")
-        XCTAssertFalse(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty, "the agent had started")
+        XCTAssertTrue(hermes.requests.contains { $0.path == "/v1/chat/completions" }, "the agent had started")
         XCTAssertFalse(link.isBusy(chat: "438078-19"), "and was stopped")
         XCTAssertTrue(calls().filter { $0["action"] as? String == "read_messages" }.allSatisfy { ($0["params"] as? [String: Any])?["_quiet"] as? Bool == true }, "a read beside the agent asks Telegram not to show a confirmation; the agent's own read would ask")
     }
@@ -484,7 +484,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertNil(body["intent"] as? [String: Any], "the model pointed at a chat outside that list, so it isn't trusted")
         let none = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/telegram-route", json: ["text": "hello there", "chats": ["Work"]])
         XCTAssertEqual((try JSONSerialization.jsonObject(with: none.body) as? [String: Any])?["reason"] as? String, "names none of the chats and no Telegram words")
-        XCTAssertTrue(calls().filter { $0["action"] as? String == "read_messages" }.isEmpty, "a dry run reads nothing")
+        XCTAssertFalse(calls().contains { $0["action"] as? String == "read_messages" }, "a dry run reads nothing")
     }
 
     private func fakeTelegram(messages total: Int, cap: Int = 30, failing: String? = nil) -> (ActionBroker, FakeApp, () -> [[String: Any]]) {
@@ -561,7 +561,7 @@ final class TelegramFastPathTests: XCTestCase {
         let reads = calls().filter { $0["action"] as? String == "read_messages" }
         XCTAssertEqual(reads.count, 4)
         XCTAssertEqual((reads.first?["params"] as? [String: Any])?["_account"] as? String, "438078", "it reads from the account the chat belongs to")
-        XCTAssertTrue(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty, "no model call")
+        XCTAssertFalse(hermes.requests.contains { $0.path == "/v1/chat/completions" }, "no model call")
         XCTAssertLessThan(elapsed, 2, "measured: \(Int(elapsed * 1000)) ms")
         print("TELEGRAM-FAST-PATH last 100 messages: \(Int(elapsed * 1000)) ms, \(reads.count) Telegram reads, 0 model calls")
 
@@ -631,7 +631,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(second["direct"] as? Bool, true)
         XCTAssertTrue((second["reply"] as? String ?? "").contains("the last 15 messages"), second["reply"] as? String ?? "")
         XCTAssertEqual(lock.withLock { routed }.count, 1, "the same request with another count needs no model")
-        XCTAssertTrue(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty, "and no agent turn")
+        XCTAssertFalse(hermes.requests.contains { $0.path == "/v1/chat/completions" }, "and no agent turn")
         XCTAssertEqual(calls().filter { $0["action"] as? String == "read_messages" }.count, 3)
         print("PHRASEBOOK learned Russian request answered in \(Int(elapsed * 1000)) ms with 0 model calls")
     }
@@ -651,7 +651,7 @@ final class TelegramFastPathTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: response.body) as? [String: Any])
         XCTAssertEqual(body["direct"] as? Bool, true)
         XCTAssertTrue((body["reply"] as? String ?? "").contains("lunch?"))
-        XCTAssertTrue(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty, "no model call")
+        XCTAssertFalse(hermes.requests.contains { $0.path == "/v1/chat/completions" }, "no model call")
         XCTAssertLessThan(elapsed, 1, "measured: \(Int(elapsed * 1000)) ms")
         let goals = ChatGoals(url: nil, journal: Journal(url: nil))
         _ = goals.set(chat: "438078-20", key: "438078-20", agent: nil, condition: "the inbox is empty", turns: 5, seconds: 3600)
@@ -659,7 +659,7 @@ final class TelegramFastPathTests: XCTestCase {
         let inGoal = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-20", "text": "ungelesene Nachrichten"])
         let goalBody = try XCTUnwrap(JSONSerialization.jsonObject(with: inGoal.body) as? [String: Any])
         XCTAssertNil(goalBody["direct"], "a chat working toward a goal keeps every message for the agent")
-        XCTAssertFalse(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty)
+        XCTAssertTrue(hermes.requests.contains { $0.path == "/v1/chat/completions" })
     }
 
     func testADirectAnswerTelegramLeftBeforeGoesToTheChat() throws {
@@ -727,7 +727,7 @@ final class TelegramFastPathTests: XCTestCase {
         let reply = try XCTUnwrap(lines.last?["reply"] as? String)
         XCTAssertTrue(reply.contains("Work") && reply.contains("lunch?"), reply)
         XCTAssertEqual(lines.last?["direct"] as? Bool, true)
-        XCTAssertTrue(hermes.requests.filter { $0.path == "/v1/chat/completions" }.isEmpty)
+        XCTAssertFalse(hermes.requests.contains { $0.path == "/v1/chat/completions" })
     }
 
     func testAChatTelegramCantFindGoesToTheAgentAndTheSwitchTurnsItOff() throws {

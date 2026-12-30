@@ -30,34 +30,40 @@ final class ChatGoalsTests: XCTestCase {
 
         func goals(url: URL? = nil) -> ChatGoals {
             let goals = ChatGoals(url: url, journal: Journal(url: nil))
-            goals.now = { [unowned self] in
+            goals.now = { [weak self] in
+                guard let self else { return Date() }
                 self.lock.lock()
                 defer { self.lock.unlock() }
                 return self.clock
             }
-            goals.evaluate = { [unowned self] _, user in
+            goals.evaluate = { [weak self] _, user in
+                guard let self else { return .success("") }
                 self.lock.lock()
                 defer { self.lock.unlock() }
                 self.evaluations.append(user)
                 return .success(self.verdicts.isEmpty ? "{\"verdict\":\"not_met\",\"reason\":\"more\"}" : self.verdicts.removeFirst())
             }
-            goals.runTurn = { [unowned self] _, text in
+            goals.runTurn = { [weak self] _, text in
+                guard let self else { return .success(ChatGoals.TurnResult(reply: "", tools: [])) }
                 self.lock.lock()
                 defer { self.lock.unlock() }
                 self.prompts.append(text)
                 return self.turns.isEmpty ? .success(ChatGoals.TurnResult(reply: "worked", tools: ["bash"])) : self.turns.removeFirst()
             }
-            goals.post = { [unowned self] _, text in
+            goals.post = { [weak self] _, text in
+                guard let self else { return }
                 self.lock.lock()
                 self.posts.append(text)
                 self.lock.unlock()
             }
-            goals.schedule = { [unowned self] delay, work in
+            goals.schedule = { [weak self] delay, work in
+                guard let self else { return }
                 self.lock.lock()
                 self.scheduled.append((delay, work))
                 self.lock.unlock()
             }
-            goals.isBusy = { [unowned self] _ in
+            goals.isBusy = { [weak self] _ in
+                guard let self else { return false }
                 self.lock.lock()
                 defer { self.lock.unlock() }
                 return self.busy

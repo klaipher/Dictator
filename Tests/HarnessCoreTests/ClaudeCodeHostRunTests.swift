@@ -23,7 +23,8 @@ final class ClaudeCodeHostRunTests: XCTestCase {
         try script.write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
         servers.claudeCode.binaryPath = { fake.path }
-        servers.confirm = { [unowned self] confirmation in
+        servers.confirm = { [weak self] confirmation in
+            guard let self else { return false }
             lock.lock()
             defer { lock.unlock() }
             prompts.append(confirmation)
@@ -33,7 +34,10 @@ final class ClaudeCodeHostRunTests: XCTestCase {
             return answer
         }
         router.guardian = guardian
-        router.attribute = { [unowned self] _ in ActiveCaller(session: session, chat: session, exact: true) }
+        router.attribute = { [weak self] _ in
+            let session = self?.session ?? ""
+            return ActiveCaller(session: session, chat: session, exact: true)
+        }
         router.register("macmcp", MacMCPToolHandler(servers: servers))
     }
 

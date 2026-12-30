@@ -789,7 +789,7 @@ final class TelegramBotHarnessTests: XCTestCase {
 
     func testPostsForTheBotChatGoToTheBotNeverToTelegram() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-harness-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.telegram-bot.\(getpid())"))
         harness.tasks.post(chat: TelegramBotRunner.chat, text: "report for the phone")
         harness.tasks.post(chat: "42", text: "report for Telegram")
@@ -815,10 +815,10 @@ final class TelegramBotStreamTests: XCTestCase {
     }
 
     func makeStream(limit: Int = TelegramBotReply.limit) -> TelegramBotReplyStream {
-        return TelegramBotReplyStream(api: TelegramBotAPI(transport: transport, token: token), chat: 42, journal: Journal(url: nil), now: { [unowned self] in self.clock }, sleep: { [unowned self] seconds in
-            self.slept.append(seconds)
-            self.advance(seconds)
-        }, limit: limit, allowed: { [unowned self] in self.allowed })
+        return TelegramBotReplyStream(api: TelegramBotAPI(transport: transport, token: token), chat: 42, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, sleep: { [weak self] seconds in
+            self?.slept.append(seconds)
+            self?.advance(seconds)
+        }, limit: limit, allowed: { [weak self] in self?.allowed == true })
     }
 
     func advance(_ seconds: TimeInterval) {
@@ -1692,7 +1692,7 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
     }
 
     func makeStream(limit: Int = TelegramBotReply.limit, thinking: Bool = false, rich: Bool = false) -> TelegramBotReplyStream {
-        return TelegramBotReplyStream(api: TelegramBotAPI(transport: transport, token: token), chat: 42, journal: Journal(url: nil), now: { [unowned self] in self.clock }, sleep: { [unowned self] in self.clock = self.clock.addingTimeInterval($0) }, limit: limit, thinking: thinking, rich: rich)
+        return TelegramBotReplyStream(api: TelegramBotAPI(transport: transport, token: token), chat: 42, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, sleep: { [weak self] in self?.clock.addTimeInterval($0) }, limit: limit, thinking: thinking, rich: rich)
     }
 
     func entities(_ call: FakeBotTransport.Call) -> [[String: Any]] {
@@ -1779,7 +1779,7 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         let draftId = first.parameters["draft_id"] as? Int64
         XCTAssertNotNil(draftId)
         XCTAssertNotEqual(draftId, 0)
-        XCTAssertTrue(transport.snapshot().filter { $0.method == "sendMessageDraft" }.isEmpty)
+        XCTAssertFalse(transport.snapshot().contains { $0.method == "sendMessageDraft" })
         stream.pump()
         XCTAssertEqual(drafts().count, 1, "no draft again inside the interval")
         stream.note("🔍 Searching the web")
@@ -1848,7 +1848,7 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         transport.script("sendRichMessageDraft", .failure(.network("offline")))
         let stream = makeStream(thinking: true)
         stream.pump()
-        XCTAssertTrue(transport.snapshot().filter { $0.method == "sendMessageDraft" }.isEmpty)
+        XCTAssertFalse(transport.snapshot().contains { $0.method == "sendMessageDraft" })
         clock = clock.addingTimeInterval(TelegramBotReplyStream.draftRefresh + 1)
         stream.pump()
         XCTAssertEqual(transport.snapshot().filter { $0.method == "sendRichMessageDraft" }.count, 2)

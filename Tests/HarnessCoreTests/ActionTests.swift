@@ -647,7 +647,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap {
-            try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
+            return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
         }
     }
 
@@ -677,7 +677,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         XCTAssertEqual((replies[3]["error"] as? [String: Any])?["code"] as? Int, -32601)
     }
 
-    func testProjectsAreSentThroughGuestMCPByIdWithoutSource() async throws {
+    func testProjectsAreSentThroughGuestMCPByIdWithoutSource() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root.appendingPathComponent("widgets"), withIntermediateDirectories: true)
@@ -710,7 +710,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         XCTAssertEqual(sent.count, 2)
     }
 
-    func testSavedWidgetSendAndResendThroughGuestMCP() async throws {
+    func testSavedWidgetSendAndResendThroughGuestMCP() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { FileManager.default.removeIfPresent(at: root) }
         let folder = root.appendingPathComponent("widgets/calculator")

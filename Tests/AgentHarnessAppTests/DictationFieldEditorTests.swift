@@ -3,6 +3,7 @@ import XCTest
 import HarnessCore
 @testable import AgentHarnessApp
 
+// Sendable: the text and the selection change only under the lock; a test sets how the field behaves while no edit runs.
 final class FakeTextField: DictationEditableField, @unchecked Sendable {
     let lock = NSLock()
     var content: NSMutableString

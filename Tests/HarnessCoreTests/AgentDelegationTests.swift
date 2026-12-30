@@ -144,9 +144,9 @@ final class AgentDelegationTests: XCTestCase {
         hermes.hang = true
         let (link, tasks, _) = try running(hermes)
         let ended = "background-task-99-1700000000"
-        Thread.detachNewThread { _ = try? link.message(chat: ended, text: "a job nobody runs any more", remember: false) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: ended, text: "a job nobody runs any more", remember: false) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: ended) })
-        Thread.detachNewThread { _ = try? link.message(chat: "42", text: "hi") }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "42", text: "hi") } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") })
         addTeardownBlock {
             _ = link.cancel(chat: ended)
@@ -169,7 +169,9 @@ final class AgentDelegationTests: XCTestCase {
             own = tasks.start(title: "Mine", prompt: "a task of the chat's own")
         }
         XCTAssertEqual(try own?.get().chat, "42")
-        _ = (try? own?.get()).map { tasks.stop(id: $0.id) }
+        if case let .success(task)? = own {
+            _ = tasks.stop(id: task.id)
+        }
     }
 
     func testAChatWithAJobOfItsOwnCanStartAnotherWhenNoStepSaysWhoCalled() throws {
@@ -178,7 +180,7 @@ final class AgentDelegationTests: XCTestCase {
         let (link, tasks, _) = try running(hermes)
         let first = try tasks.start(title: "One", prompt: "the first job", chat: "42").get()
         XCTAssertTrue(waitFor { link.isRunning(chat: BackgroundTasks.runKey(first)) })
-        Thread.detachNewThread { _ = try? link.message(chat: "42", text: "hi") }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "42", text: "hi") } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") })
         addTeardownBlock {
             _ = link.cancel(chat: "42")
@@ -189,7 +191,9 @@ final class AgentDelegationTests: XCTestCase {
             second = tasks.start(title: "Two", prompt: "the second job")
         }
         XCTAssertEqual(try second?.get().chat, "42", "the chat and its own job are one caller, with or without a step")
-        _ = (try? second?.get()).map { tasks.stop(id: $0.id) }
+        if case let .success(task)? = second {
+            _ = tasks.stop(id: task.id)
+        }
     }
 
     func testTheAgentWaitingForAJobIsNotHandedWorkBack() throws {

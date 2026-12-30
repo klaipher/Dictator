@@ -67,6 +67,7 @@ final class CLISignInTests: XCTestCase {
         }
     }
 
+    // Sendable: `run` works under the lock; a test sets the other values before the sign-in starts and reads them after it ended, and `cliInstalled` changes on the thread that runs the commands.
     private final class FakeVM: @unchecked Sendable {
         var tokenExitCode = 0
         let lock = NSLock()

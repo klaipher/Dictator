@@ -104,7 +104,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testFramerRefusesOversizedAndUnknownMessages() {
         var oversized = DuckWire.Framer()
-        var length = UInt32(DuckWire.maximumPayload + 1).littleEndian
+        var length = UInt32(clamping: DuckWire.maximumPayload + 1).littleEndian
         withUnsafeBytes(of: &length) { oversized.feed($0) }
         XCTAssertNil(oversized.next())
         XCTAssertTrue(oversized.broken)
@@ -115,7 +115,7 @@ final class DuckRenderHostTests: XCTestCase {
         var trailing = DuckWire.encode(.rendered(DuckWire.Rendered(sequence: 1, slot: 0, status: .ok)))
         trailing.append(0)
         trailing.withUnsafeMutableBytes { raw in
-            raw.storeBytes(of: UInt32(raw.count - 4).littleEndian, as: UInt32.self)
+            raw.storeBytes(of: UInt32(clamping: raw.count - 4).littleEndian, as: UInt32.self)
         }
         var extra = DuckWire.Framer()
         trailing.withUnsafeBytes { extra.feed($0) }
@@ -273,7 +273,7 @@ final class DuckRenderHostTests: XCTestCase {
     }
 
     static func openDescriptors() -> Set<Int32> {
-        return Set((0 ..< 4096).filter { fcntl(Int32($0), F_GETFD) != -1 }.map { Int32($0) })
+        return Set((0 ..< Int32(4096)).filter { fcntl($0, F_GETFD) != -1 })
     }
 
     static func sendDescriptors(_ socket: Int32, _ data: Data, _ descriptors: [Int32], separate: Bool) -> Bool {
@@ -285,7 +285,7 @@ final class DuckRenderHostTests: XCTestCase {
         memset(control, 0, space)
         var offset = 0
         for group in groups {
-            control.storeBytes(of: UInt32(header + group.count * 4), toByteOffset: offset, as: UInt32.self)
+            control.storeBytes(of: UInt32(clamping: header + group.count * 4), toByteOffset: offset, as: UInt32.self)
             control.storeBytes(of: SOL_SOCKET, toByteOffset: offset + 4, as: Int32.self)
             control.storeBytes(of: SCM_RIGHTS, toByteOffset: offset + 8, as: Int32.self)
             for (index, descriptor) in group.enumerated() {
@@ -405,8 +405,8 @@ final class DuckRenderHostTests: XCTestCase {
             return reply.status
         }
         XCTAssertEqual(render(1), .noModel)
-        for sequence in 2 ... 20 {
-            XCTAssertEqual(render(UInt32(sequence)), .noModel)
+        for sequence in UInt32(2) ... 20 {
+            XCTAssertEqual(render(sequence), .noModel)
         }
         XCTAssertEqual(loads, 1)
         clock += DuckRenderHost.firstLoadRetry + 0.1

@@ -9,7 +9,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     let group = LocalAgentChat(id: "-100", title: "Team", kind: .group, username: "team", unread: 0)
     let bot = LocalAgentChat(id: "7", title: "GIF", kind: .bot, username: "gif", unread: 0)
     let channel = LocalAgentChat(id: "-1001234", title: "Private", kind: .channel, username: nil, unread: 0)
-    var stored: [LocalAgentMessage] = (1 ... 30).map { LocalAgentMessage(id: Int32($0), date: 0, from: "Alice", outgoing: false, text: "message \($0)") }
+    var stored: [LocalAgentMessage] = (1 ... 30).map { LocalAgentMessage(id: Int32(clamping: $0), date: 0, from: "Alice", outgoing: false, text: "message \($0)") }
     var calls: [String] = []
     var confirmations: [LocalAgentConfirmation] = []
     var approve = true
@@ -459,7 +459,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func createQuickReply(shortcut: String, text: String) -> Result<LocalAgentQuickReply, LocalAgentActionError> {
-        let reply = LocalAgentQuickReply(id: Int32(replies.count + 10), shortcut: shortcut, preview: text, messages: 1)
+        let reply = LocalAgentQuickReply(id: Int32(clamping: replies.count + 10), shortcut: shortcut, preview: text, messages: 1)
         replies.append(reply)
         calls.append("create /\(shortcut) \(text)")
         return .success(reply)
@@ -742,7 +742,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func nameColor(of chat: LocalAgentChat?) -> LocalAgentNameColor? {
-        return LocalAgentNameColor(color: 5, profileColor: nil, nameOptions: (0...8).map { LocalAgentColorOption(id: Int32($0), colors: ["#FF0000"]) }, profileOptions: [LocalAgentColorOption(id: 2, colors: ["#00FF00"])])
+        return LocalAgentNameColor(color: 5, profileColor: nil, nameOptions: (0...8).map { LocalAgentColorOption(id: Int32(clamping: $0), colors: ["#FF0000"]) }, profileOptions: [LocalAgentColorOption(id: 2, colors: ["#00FF00"])])
     }
 
     func setNameColor(of chat: LocalAgentChat?, color: Int32, profileColor: Int32?) -> String? {
@@ -1098,7 +1098,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
 }
 
 final class LocalAgentEngineActionTests: LocalAgentTestCase {
-    private let environment = EngineEnvironment()
+    private lazy var environment = EngineEnvironment()
     private lazy var dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
 
     func testAmbiguousChatListsOnlyPermittedCandidatesAndReadsNothing() throws {
@@ -1146,12 +1146,12 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
     }
 
     func testFilteredHistoryUsesRangeTypeAndSenderBeforeLimit() throws {
-        let base: Int32 = 1_790_812_800
+        let base = 1_790_812_800
         environment.history = (1 ... 240).map { id in
             var details = LocalAgentMessageDetails()
             details.authorId = id % 2 == 0 ? 9 : 5
             details.types = id % 5 == 0 ? [.photo] : [.voice]
-            return LocalAgentMessage(id: Int32(id), date: base + Int32(id), from: "same name", outgoing: id % 2 == 0, text: "", details: details)
+            return LocalAgentMessage(id: Int32(clamping: id), date: Int32(clamping: base + id), from: "same name", outgoing: id % 2 == 0, text: "", details: details)
         }
         func ids(_ tool: String, _ extra: [String: Any]) throws -> [Int] {
             var params: [String: Any] = ["chat": "@team", "types": ["photo"], "from": "others", "limit": 2, "since": "2026-10-01", "until": "2026-10-01T00:01:05Z"]
@@ -1178,7 +1178,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
 
     func testNarrowHistoryFilterStopsAtTheScanCapAndCanResume() throws {
         environment.history = (1 ... 504).map { id in
-            LocalAgentMessage(id: Int32(id), date: Int32(id), from: "A", outgoing: id == 4, text: "message")
+            LocalAgentMessage(id: Int32(clamping: id), date: Int32(clamping: id), from: "A", outgoing: id == 4, text: "message")
         }
         var params: [String: Any] = ["chat": "@team", "limit": 1, "from": "me"]
         let first = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: params).get() as? [String: Any])
@@ -1195,7 +1195,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         environment.history = (1 ... 12).map { id in
             var details = LocalAgentMessageDetails()
             details.forwardOrigins = [1: [-1001234], 0: [5, 77]][id % 3]
-            return LocalAgentMessage(id: Int32(id), date: Int32(id), from: "A", outgoing: false, text: "message \(id)", details: details)
+            return LocalAgentMessage(id: Int32(clamping: id), date: Int32(clamping: id), from: "A", outgoing: false, text: "message \(id)", details: details)
         }
         func ids(_ tool: String, _ extra: [String: Any], permissions: LocalAgentPermissions = LocalAgentPermissions(fullAccess: true)) throws -> [Int] {
             let params = extra.merging(["chat": "@team", "limit": 20]) { first, _ in first }
@@ -2084,9 +2084,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
         environment.exportDirectory = directory
         environment.history = (1 ... 250).map { (index: Int) -> LocalAgentMessage in
-            let id = Int32(index)
-            let date: Int32 = 1_700_000_000 + id * 60
-            return LocalAgentMessage(id: id, date: date, from: index % 2 == 0 ? "Bob" : "You", outgoing: index % 2 == 1, text: "line \(index)\nsecond")
+            return LocalAgentMessage(id: Int32(clamping: index), date: Int32(clamping: 1_700_000_000 + index * 60), from: index % 2 == 0 ? "Bob" : "You", outgoing: index % 2 == 1, text: "line \(index)\nsecond")
         }
         let exported = try XCTUnwrap(dispatcher.perform(action: "export_chat", params: ["chat": "-100", "limit": 230]).get() as? [String: Any])
         XCTAssertEqual(exported["messages"] as? Int, 230)
@@ -2100,14 +2098,14 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertEqual((object["messages"] as? [[String: Any]])?.count, 5)
         XCTAssertNotNil(dispatcher.perform(action: "export_chat", params: ["chat": "-100", "format": "pdf"]).failureValue)
         XCTAssertEqual(environment.calls.filter { $0.hasPrefix("page") }, ["page 100 -", "page 100 151", "page 30 51", "page 5 -"])
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
     }
 
     func testAnExportThatCouldNotReadTheChatSaysSoInsteadOfCallingItEmptyOrWhole() throws {
         LocalAgentActionDispatcher.historyRetryDelay = 0
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
         environment.exportDirectory = directory
-        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000 + Int32($0) * 60, from: "Bob", outgoing: false, text: "line \($0)") }
+        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: 1_700_000_000 + $0 * 60), from: "Bob", outgoing: false, text: "line \($0)") }
         let notLoaded = LocalAgentActionError.failed(TelegramAgentEnvironment.historyNotLoaded)
         environment.pageProblems = ["-": notLoaded]
         XCTAssertEqual(dispatcher.perform(action: "export_chat", params: ["chat": "-100"]).failureValue, notLoaded, "a chat that didn't load has messages; it just wasn't read")
@@ -2125,14 +2123,14 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let short = try XCTUnwrap(dispatcher.perform(action: "export_chat", params: ["chat": "-100", "limit": 400]).get() as? [String: Any])
         XCTAssertEqual(short["messages"] as? Int, 250)
         XCTAssertNil(short["incomplete"], "a chat that simply has fewer messages is whole")
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
     }
 
     func testAnExportCutByMessagesThatDidNotLoadSaysSo() throws {
         LocalAgentActionDispatcher.historyRetryDelay = 0
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
         environment.exportDirectory = directory
-        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000 + Int32($0) * 60, from: "Bob", outgoing: false, text: "line \($0)") }
+        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: 1_700_000_000 + $0 * 60), from: "Bob", outgoing: false, text: "line \($0)") }
         environment.cutPages = ["151": 0]
         let part = try XCTUnwrap(dispatcher.perform(action: "export_chat", params: ["chat": "-100", "limit": 230]).get() as? [String: Any])
         XCTAssertEqual(part["messages"] as? Int, 100)
@@ -2150,14 +2148,14 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertNil(reached["incomplete"], "everything that was asked for is in the file")
         environment.cutPages = ["-": 0]
         XCTAssertEqual(dispatcher.perform(action: "export_chat", params: ["chat": "-100"]).failureValue, .failed(TelegramAgentEnvironment.historyNotLoaded), "nothing stored and nothing loaded is not a chat with no messages")
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
     }
 
     func testAnUnsentMessageDoesNotCutAnExportShort() throws {
         LocalAgentActionDispatcher.historyRetryDelay = 0
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
         environment.exportDirectory = directory
-        let sent = (101 ... 350).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000 + Int32($0) * 60, from: "Bob", outgoing: false, text: "line \($0)") }
+        let sent = (101 ... 350).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: 1_700_000_000 + $0 * 60), from: "Bob", outgoing: false, text: "line \($0)") }
         let unsent = LocalAgentMessage(id: 3, date: 1_700_000_000 + 400 * 60, from: "Me", outgoing: true, text: "never sent", details: LocalAgentMessageDetails(sending: true))
         environment.history = sent + [unsent]
         let exported = try XCTUnwrap(dispatcher.perform(action: "export_chat", params: ["chat": "-100", "limit": 400, "format": "json"]).get() as? [String: Any])
@@ -2169,11 +2167,11 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertEqual(texts.last, "never sent", "it is the newest by time, whatever its number")
         XCTAssertEqual(texts.filter { $0 == "never sent" }.count, 1)
         XCTAssertEqual(exported["to"] as? Int, Int(unsent.date))
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
     }
 
     func testTheFirstMessagesOfAChatTakeOneCallAndReadForward() throws {
-        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000 + Int32($0) * 60, from: "Bob", outgoing: false, text: "line \($0)") }
+        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: 1_700_000_000 + $0 * 60), from: "Bob", outgoing: false, text: "line \($0)") }
         let first = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: ["chat": "-100", "oldest": true, "limit": 3]).get() as? [String: Any])
         XCTAssertEqual((first["messages"] as? [[String: Any]])?.compactMap { $0["text"] as? String }, ["line 1", "line 2", "line 3"])
         XCTAssertEqual(first["first"] as? Bool, true)
@@ -2189,7 +2187,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
     }
 
     func testReadingForwardNeverGoesOnFromAnUnsentMessage() throws {
-        let sent = (101 ... 110).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000 + Int32($0) * 60, from: "Bob", outgoing: false, text: "line \($0)") }
+        let sent = (101 ... 110).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: 1_700_000_000 + $0 * 60), from: "Bob", outgoing: false, text: "line \($0)") }
         environment.history = sent + [LocalAgentMessage(id: 3, date: 1_700_000_000 + 200 * 60, from: "Me", outgoing: true, text: "never sent", details: LocalAgentMessageDetails(sending: true))]
         let all = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: ["chat": "-100", "oldest": true, "limit": 11]).get() as? [String: Any])
         XCTAssertEqual((all["messages"] as? [[String: Any]])?.count, 11)
@@ -2198,8 +2196,8 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
 
     func testADayInATopicIsFoundByReadingTheTopicBack() throws {
         let start: Int32 = 1_700_000_000
-        environment.history = (1 ... 50).map { LocalAgentMessage(id: Int32($0), date: start + 20 * 86400 + Int32($0), from: "Bob", outgoing: false, text: "main \($0)") }
-        let topic = (1 ... 250).map { LocalAgentMessage(id: Int32(1000 + $0), date: start + Int32($0) * 3600, from: "Bob", outgoing: false, text: "topic \($0)") }
+        environment.history = (1 ... 50).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: Int(start) + 20 * 86400 + $0), from: "Bob", outgoing: false, text: "main \($0)") }
+        let topic = (1 ... 250).map { LocalAgentMessage(id: Int32(clamping: 1000 + $0), date: Int32(clamping: Int(start) + $0 * 3600), from: "Bob", outgoing: false, text: "topic \($0)") }
         environment.topicHistory = [9: topic]
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(start + 100 * 3600)))
         let day = try String(format: "%04d-%02d-%02d", XCTUnwrap(parts.year), XCTUnwrap(parts.month), XCTUnwrap(parts.day))
@@ -2212,7 +2210,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
 
     func testAFullPageThatEndsWithAnUnsentMessageStillSaysWhereToGoOn() throws {
         let start: Int32 = 1_700_000_000
-        let sent = (1 ... 60).map { LocalAgentMessage(id: Int32(100 + $0), date: start + Int32($0), from: "Bob", outgoing: false, text: "line \($0)") }
+        let sent = (1 ... 60).map { LocalAgentMessage(id: Int32(clamping: 100 + $0), date: Int32(clamping: Int(start) + $0), from: "Bob", outgoing: false, text: "line \($0)") }
         let unsent = LocalAgentMessage(id: 3, date: start + 3 * 86400, from: "Me", outgoing: true, text: "never sent", details: LocalAgentMessageDetails(sending: true))
         environment.history = sent + [unsent]
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(start)))
@@ -2224,7 +2222,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
 
     func testADayIsFoundByReadingBackWhenTelegramCannotJumpToIt() throws {
         let start: Int32 = 1_700_000_000
-        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32($0), date: start + Int32($0) * 3600, from: "Bob", outgoing: false, text: "line \($0)") }
+        environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32(clamping: $0), date: Int32(clamping: Int(start) + $0 * 3600), from: "Bob", outgoing: false, text: "line \($0)") }
         func day(_ timestamp: Int32) throws -> String {
             let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
             return try String(format: "%04d-%02d-%02d", XCTUnwrap(parts.year), XCTUnwrap(parts.month), XCTUnwrap(parts.day))
@@ -2447,7 +2445,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let alice = LocalAgentChat(id: "5", title: "Alice", kind: .user, username: "alice", unread: nil)
         let bob = LocalAgentChat(id: "8", title: "=HYPERLINK(\"x\")", kind: .user, username: nil, unread: nil)
         return (0 ..< count).map { index in
-            let date = Int32(newest.timeIntervalSince1970) - Int32(index) * 3600
+            let date = Int32(saturating: newest.timeIntervalSince1970 - Double(index) * 3600)
             var item = LocalAgentStarsTransaction(id: "t\(index)", date: date, nanos: (index % 2 == 0 ? 10 : -3) * LocalAgentStarsTransaction.nanosPerUnit, counterparty: index % 3 == 0 ? bob : alice, title: index == 1 ? "Pro plan, \"yearly\"" : nil, kind: index % 2 == 0 ? "payment" : "refund", messageId: index == 1 ? 77 : nil)
             if index == 4 {
                 item.counterparty = nil
@@ -2533,7 +2531,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("stars-\(UUID().uuidString)")
         defer {
             LocalAgentActionDispatcher.starsExportBudget = saved
-            try? FileManager.default.removeItem(at: directory)
+            FileManager.default.removeIfPresent(at: directory)
         }
         environment.exportDirectory = directory
         LocalAgentActionDispatcher.starsExportBudget = 2
@@ -2554,7 +2552,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("stars-\(UUID().uuidString)")
         environment.exportDirectory = directory
         defer {
-            try? FileManager.default.removeItem(at: directory)
+            FileManager.default.removeIfPresent(at: directory)
         }
         let exported = try XCTUnwrap(dispatcher.perform(action: "export_stars_history", params: ["chat": "@gif"]).get() as? [String: Any])
         XCTAssertEqual(environment.confirmations.count, 1)

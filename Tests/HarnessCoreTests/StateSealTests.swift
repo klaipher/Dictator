@@ -7,13 +7,14 @@ final class FakeSealStore {
     var failWrites = false
 
     func seal(directory: URL) -> StateSeal {
-        return StateSeal(directory: directory, journal: nil, load: { [unowned self] _ in
+        return StateSeal(directory: directory, journal: nil, load: { [weak self] _ in
+            guard let self else { return .missing }
             if self.locked {
                 return .unavailable(errSecInteractionNotAllowed)
             }
             return self.value.map { .value($0) } ?? .missing
-        }, store: { [unowned self] value in
-            guard !self.locked, !self.failWrites else { return false }
+        }, store: { [weak self] value in
+            guard let self, !self.locked, !self.failWrites else { return false }
             self.value = value
             return true
         })

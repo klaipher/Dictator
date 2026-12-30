@@ -775,7 +775,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
 
     func testAfterARestartTaintComesFromWhatWasSavedNotFromAGracePeriod() {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("exposures-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let before = InjectionGuard()
         before.exposuresURL = file
         before.noteOutside("background-task-4-1", privateData: true, because: "telegram/read_messages")
@@ -1017,7 +1017,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
     func testPendingDeletesSurviveARestartAndLeftoverSingleUseSessionsAreSwept() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("deletes-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let url = folder.appendingPathComponent("sessions.json")
         let before = AgentSessions(url: url, generation: "g1")
         before.register(id: "dictator-pending", for: "-26827000000000009")
@@ -1050,7 +1050,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
     func testTheHermesIdMapSurvivesARestart() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ids-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let url = folder.appendingPathComponent("sessions.json")
         let first = AgentSessions(url: url, generation: "g1")
         first.register(id: "dictator-1", for: "42")
@@ -1079,7 +1079,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
     func testTheGuardPluginFailsClosedForAnythingNotReadOnly() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("guard-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let plugin = folder.appendingPathComponent("plugin.py")
         try GuestGuardPlugin.initModule.write(to: plugin, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")
@@ -1354,14 +1354,15 @@ final class TelegramBotSingleReplyTests: XCTestCase {
     var overflowed: [String] = []
 
     func makeReply() -> TelegramBotSingleReply {
-        let surface = TelegramBotSingleReply.Surface(edit: { [unowned self] content, markup in
-            edits.append((content, markup))
+        let surface = TelegramBotSingleReply.Surface(edit: { [weak self] content, markup in
+            self?.edits.append((content, markup))
             return .success(())
-        }, rich: { [unowned self] markdown, _ in
+        }, rich: { [weak self] markdown, _ in
+            guard let self else { return .success(()) }
             riches.append(markdown)
             return richResult
         })
-        return TelegramBotSingleReply(surface: surface, journal: Journal(url: nil), now: { [unowned self] in clock }, sleep: { _ in }, allowed: { true }, overflow: { [unowned self] in overflowed.append($0) })
+        return TelegramBotSingleReply(surface: surface, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, sleep: { _ in }, allowed: { true }, overflow: { [weak self] in self?.overflowed.append($0) })
     }
 
     func testStreamingEditsTheOneMessageAtMostOncePerIntervalAndEndsWithTheAnswerAndButtons() {
@@ -1569,7 +1570,8 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
             XCTFail("sending an answer never goes through the model")
             return .success("")
         }
-        runner.sendToChat = { [unowned self] chat, text in
+        runner.sendToChat = { [weak self] chat, text in
+            guard let self else { return .success(()) }
             lock.lock()
             sent.append((chat, text))
             lock.unlock()
@@ -2697,7 +2699,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
 final class TelegramBotSendGlueTests: XCTestCase {
     func testSendToChatCallsTelegramsSendMessageAsTheBotChatAndStopsInLockdown() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-send-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.telegram-bot-send.\(getpid())"))
         let lock = NSLock()
         var taken: [(action: String, params: [String: Any])] = []

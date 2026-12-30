@@ -72,7 +72,7 @@ final class LocalAgentHookDeliveryTests: LocalAgentTestCase {
     func testCatchUpSendsEveryIncomingMessageAfterTheCursorOnce() {
         let now = Date()
         let watch = LocalAgentHookWatch(id: 2, event: "message_received", chats: [42], since: now.addingTimeInterval(-3600))
-        let date = Int32(now.timeIntervalSince1970) - 60
+        let date = Int32(saturating: now.timeIntervalSince1970 - 60)
         let candidates = [candidate(9, date: date), candidate(10, date: date), candidate(11, date: date, events: []), candidate(12, date: date)]
         let planned = LocalAgentHookCatchUp.plan(chat: 42, kind: "group", title: "Telegram macOS", candidates: candidates, watches: [watch], cursor: 9, top: 12, now: now)
         XCTAssertEqual(planned.deliveries.map(\.id), ["message_received:42:10-12"])
@@ -86,13 +86,13 @@ final class LocalAgentHookDeliveryTests: LocalAgentTestCase {
         let now = Date()
         let created = now.addingTimeInterval(-1800)
         let watch = LocalAgentHookWatch(id: 2, event: "message_received", chats: [42], since: created)
-        let before = Int32(created.timeIntervalSince1970) - 10
-        let after = Int32(created.timeIntervalSince1970) + 10
+        let before = Int32(saturating: created.timeIntervalSince1970 - 10)
+        let after = Int32(saturating: created.timeIntervalSince1970 + 10)
         let planned = LocalAgentHookCatchUp.plan(chat: 42, kind: "group", title: "Team", candidates: [candidate(5, date: before), candidate(6, date: after)], watches: [watch], cursor: nil, top: 6, now: now)
         XCTAssertEqual(planned.deliveries.first?.messageList.compactMap { $0["id"] as? Int }, [6])
         XCTAssertEqual(planned.cursor, 6)
         let ancient = LocalAgentHookWatch(id: 3, event: "message_received", chats: [42], since: now.addingTimeInterval(-5 * 24 * 3600))
-        let old = Int32(now.timeIntervalSince1970 - LocalAgentHookCatchUp.maximumAge) - 100
+        let old = Int32(saturating: now.timeIntervalSince1970 - LocalAgentHookCatchUp.maximumAge - 100)
         XCTAssertTrue(LocalAgentHookCatchUp.plan(chat: 42, kind: "group", title: "Team", candidates: [candidate(7, date: old)], watches: [ancient], cursor: nil, top: 7, now: now).deliveries.isEmpty)
         let empty = LocalAgentHookCatchUp.plan(chat: 42, kind: "group", title: "Team", candidates: [], watches: [watch], cursor: nil, top: 30, now: now)
         XCTAssertEqual(empty.cursor, 30)
@@ -102,10 +102,10 @@ final class LocalAgentHookDeliveryTests: LocalAgentTestCase {
 
     func testEventsGoOnlyToHooksThatCoverThemAndBatchesStayBounded() {
         let now = Date()
-        let date = Int32(now.timeIntervalSince1970) - 60
+        let date = Int32(saturating: now.timeIntervalSince1970 - 60)
         let mentions = LocalAgentHookWatch(id: 1, event: "mention_received", chats: [42], since: now.addingTimeInterval(-60))
         let privateOnly = LocalAgentHookWatch(id: 4, event: "message_received", chats: nil, since: now.addingTimeInterval(-60))
-        let group = (1 ... 45).map { candidate(Int32($0), date: date, events: $0 == 3 ? [.messageReceived, .mentionReceived] : [.messageReceived]) }
+        let group = (1 ... 45).map { candidate(Int32(clamping: $0), date: date, events: $0 == 3 ? [.messageReceived, .mentionReceived] : [.messageReceived]) }
         let planned = LocalAgentHookCatchUp.plan(chat: 42, kind: "group", title: "Team", candidates: group, watches: [mentions, privateOnly], cursor: 0, top: 45, now: now)
         XCTAssertEqual(planned.deliveries.map(\.id), ["mention_received:42:3-3"])
         let direct = LocalAgentHookCatchUp.plan(chat: 7, kind: "private", title: "Ann", candidates: group, watches: [mentions, privateOnly], cursor: 0, top: 45, now: now)

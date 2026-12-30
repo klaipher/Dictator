@@ -96,7 +96,7 @@ final class VMStorageTests: XCTestCase {
         try Data().write(to: paths.disk)
         let handle = try FileHandle(forWritingTo: paths.disk)
         let disk: Int64 = 16 << 30
-        try handle.truncate(atOffset: UInt64(disk))
+        try handle.truncate(atOffset: UInt64(clamping: disk))
         try handle.close()
         func volume(_ sparse: Bool, free: Int64) -> VMStorage.Volume {
             VMStorage.Volume(format: sparse ? "apfs" : "exfat", sparse: sparse, maximumFileSize: .max, caseSensitive: false, writable: true, freeBytes: free)

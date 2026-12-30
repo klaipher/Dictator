@@ -44,20 +44,20 @@ final class DictationLiveTextTests: XCTestCase {
         let updates = DictationLanguageTests.UpdateLog()
         let seen = expectation(description: "transcript")
         seen.assertForOverFulfill = false
-        final class Talker: DictationRecognizer, @unchecked Sendable {
+        final class Talker: DictationRecognizer, Sendable {
             let kind = DictationEngineKind.dictationTranscriber
             let relay = DictationUpdateRelay()
             var onUpdate: DictationUpdateHandler? {
                 get { relay.value }
                 set { relay.value = newValue }
             }
-            func prepare(locale: Locale) async throws {}
+            func prepare(locale: Locale) {}
             func begin() {}
             func append(_ samples: [Float]) {
                 relay.send(DictationTranscriptUpdate(committed: "Привет", volatile: "как", language: "ru"))
             }
-            func finish() async throws -> String { "Привет как" }
-            func cancel() async {}
+            func finish() -> String { "Привет как" }
+            func cancel() {}
         }
         var dependencies = DictationSessionDependencies(
             now: { self.t0 },

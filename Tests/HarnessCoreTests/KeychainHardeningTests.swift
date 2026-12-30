@@ -42,7 +42,7 @@ final class KeychainPinningTests: XCTestCase {
         let before = searchList()
         let path = folder.appendingPathComponent(name + ".keychain-db").path
         var keychain: SecKeychain?
-        XCTAssertEqual(SecKeychainCreate(path, UInt32(password.utf8.count), password, false, nil, &keychain), errSecSuccess)
+        XCTAssertEqual(SecKeychainCreate(path, UInt32(clamping: password.utf8.count), password, false, nil, &keychain), errSecSuccess)
         let created = try XCTUnwrap(keychain)
         keychains.append(created)
         if searchList() != before {
@@ -53,7 +53,7 @@ final class KeychainPinningTests: XCTestCase {
             SecKeychainSetSearchList(original as CFArray)
         }
         XCTAssertEqual(searchList(), before, "the tests leave the user's keychain search list as it was")
-        XCTAssertEqual(SecKeychainUnlock(created, UInt32(password.utf8.count), password, true), errSecSuccess)
+        XCTAssertEqual(SecKeychainUnlock(created, UInt32(clamping: password.utf8.count), password, true), errSecSuccess)
         return path
     }
 

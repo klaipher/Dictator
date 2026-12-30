@@ -1,25 +1,31 @@
 import Darwin
 import Foundation
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
 final class FlakyDownloadProtocol: URLProtocol {
-    nonisolated(unsafe) static var failuresLeft = 0
-    nonisolated(unsafe) static var requests = 0
-    nonisolated(unsafe) static var status = 200
+    /// The requests that still fail, the requests so far and the status of an answer. A test sets them, the loading thread uses them.
+    static let state = Mutex((failuresLeft: 0, requests: 0, status: 200))
     static let body = Data(repeating: 7, count: 4096)
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        FlakyDownloadProtocol.requests += 1
-        if FlakyDownloadProtocol.failuresLeft > 0 {
-            FlakyDownloadProtocol.failuresLeft -= 1
+        let (fails, status) = FlakyDownloadProtocol.state.withLock { state in
+            state.requests += 1
+            let fails = state.failuresLeft > 0
+            if fails {
+                state.failuresLeft -= 1
+            }
+            return (fails, state.status)
+        }
+        if fails {
             client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
             return
         }
-        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: FlakyDownloadProtocol.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "\(FlakyDownloadProtocol.body.count)"]) else {
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "\(FlakyDownloadProtocol.body.count)"]) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
@@ -35,8 +41,7 @@ final class ImageDownloadTests: XCTestCase {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
     override func setUpWithError() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        FlakyDownloadProtocol.requests = 0
-        FlakyDownloadProtocol.status = 200
+        FlakyDownloadProtocol.state.withLock { $0 = (failuresLeft: 0, requests: 0, status: 200) }
     }
 
     override func tearDownWithError() throws {
@@ -54,7 +59,7 @@ final class ImageDownloadTests: XCTestCase {
     }
 
     func testADroppedConnectionIsRetriedInsteadOfFailingSetup() throws {
-        FlakyDownloadProtocol.failuresLeft = 2
+        FlakyDownloadProtocol.state.withLock { $0.failuresLeft = 2 }
         var store = try store()
         var waited: [Int] = []
         store.retryDelay = { attempt in
@@ -64,21 +69,19 @@ final class ImageDownloadTests: XCTestCase {
         let destination = root.appendingPathComponent("image.tar.xz")
         try store.download(URL(string: "https://cloud.example/image.tar.xz")!, to: destination)
         XCTAssertEqual(try Data(contentsOf: destination), FlakyDownloadProtocol.body)
-        XCTAssertEqual(FlakyDownloadProtocol.requests, 3)
+        XCTAssertEqual(FlakyDownloadProtocol.state.withLock { $0.requests }, 3)
         XCTAssertEqual(waited, [1, 2])
     }
 
     func testItGivesUpAfterItsAttemptsAndAtOnceOnAMissingFile() throws {
-        FlakyDownloadProtocol.failuresLeft = 10
+        FlakyDownloadProtocol.state.withLock { $0.failuresLeft = 10 }
         var store = try store()
         store.retryDelay = { _ in 0 }
         XCTAssertThrowsError(try store.download(URL(string: "https://cloud.example/image.tar.xz")!, to: root.appendingPathComponent("a")))
-        XCTAssertEqual(FlakyDownloadProtocol.requests, ImageStore.downloadAttempts)
-        FlakyDownloadProtocol.failuresLeft = 0
-        FlakyDownloadProtocol.requests = 0
-        FlakyDownloadProtocol.status = 404
+        XCTAssertEqual(FlakyDownloadProtocol.state.withLock { $0.requests }, ImageStore.downloadAttempts)
+        FlakyDownloadProtocol.state.withLock { $0 = (failuresLeft: 0, requests: 0, status: 404) }
         XCTAssertThrowsError(try store.download(URL(string: "https://cloud.example/missing.tar.xz")!, to: root.appendingPathComponent("b")))
-        XCTAssertEqual(FlakyDownloadProtocol.requests, 1, "a 404 isn't retried")
+        XCTAssertEqual(FlakyDownloadProtocol.state.withLock { $0.requests }, 1, "a 404 isn't retried")
     }
 }
 
@@ -122,7 +125,7 @@ final class RebuildBackupTests: XCTestCase {
         try Data().write(to: paths.baseDisk)
         try working.write(to: paths.disk)
         try previous.write(to: paths.diskBackup)
-        try XCTSkipUnless(chflags(paths.disk.path, UInt32(UF_IMMUTABLE)) == 0)
+        try XCTSkipUnless(chflags(paths.disk.path, UInt32(clamping: UF_IMMUTABLE)) == 0)
         defer { _ = chflags(paths.disk.path, 0) }
         XCTAssertTrue(paths.isProvisioned)
         XCTAssertTrue(manager.fileExists(atPath: paths.disk.path))

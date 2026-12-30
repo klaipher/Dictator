@@ -1,38 +1,38 @@
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
 final class DictationSessionDriverTests: XCTestCase {
-    final class FakeRecognizer: DictationRecognizer, @unchecked Sendable {
+    final class FakeRecognizer: DictationRecognizer, Sendable {
         let kind: DictationEngineKind
         let reply: Result<String, DictationRecognitionError>
-        let lock = NSLock()
-        var received: [Float] = []
-        var began = false
+        private let samples = Mutex<[Float]>([])
+        var received: [Float] { samples.withLock { $0 } }
 
         init(kind: DictationEngineKind, reply: Result<String, DictationRecognitionError>) {
             self.kind = kind
             self.reply = reply
         }
 
-        func prepare(locale: Locale) async throws {
+        func prepare(locale: Locale) {
         }
 
         func begin() {
-            lock.withLock { began = true }
         }
 
         func append(_ samples: [Float]) {
-            lock.withLock { received += samples }
+            self.samples.withLock { $0 += samples }
         }
 
-        func finish() async throws -> String {
+        func finish() throws -> String {
             try reply.get()
         }
 
-        func cancel() async {
+        func cancel() {
         }
     }
 
+    // Sendable: every value is read and written under the lock.
     final class Box: @unchecked Sendable {
         let lock = NSLock()
         var timers: [(UInt64, () -> Void)] = []
@@ -102,20 +102,20 @@ final class DictationSessionDriverTests: XCTestCase {
         let box = Box()
         let pasted = expectation(description: "paste")
         var text: String?
-        final class Chatty: DictationRecognizer, @unchecked Sendable {
+        final class Chatty: DictationRecognizer, Sendable {
             let kind = DictationEngineKind.tinyasr
             let relay = DictationUpdateRelay()
             var onUpdate: DictationUpdateHandler? {
                 get { relay.value }
                 set { relay.value = newValue }
             }
-            func prepare(locale: Locale) async throws {}
+            func prepare(locale: Locale) {}
             func begin() {}
             func append(_ samples: [Float]) {
                 relay.send(DictationTranscriptUpdate(committed: "one two three four five six", volatile: "", language: "ru"))
             }
-            func finish() async throws -> String { throw DictationRecognitionError.failed("busy") }
-            func cancel() async {}
+            func finish() throws -> String { throw DictationRecognitionError.failed("busy") }
+            func cancel() {}
         }
         let dependencies = DictationSessionDependencies(
             now: { t0 + 3 * DictationClock.second },

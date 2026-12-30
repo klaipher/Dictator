@@ -6,16 +6,17 @@ final class DictationReviewRegressionTests: XCTestCase {
     let ms = DictationClock.millisecond
     let t0: UInt64 = 20 * DictationClock.second
 
-    final class Recognizer: DictationRecognizer, @unchecked Sendable {
+    final class Recognizer: DictationRecognizer, Sendable {
         let kind: DictationEngineKind
         init(kind: DictationEngineKind) { self.kind = kind }
-        func prepare(locale: Locale) async throws {}
+        func prepare(locale: Locale) {}
         func begin() {}
         func append(_ samples: [Float]) {}
-        func finish() async throws -> String { "hello" }
-        func cancel() async {}
+        func finish() -> String { "hello" }
+        func cancel() {}
     }
 
+    // Sendable: every value is read and written under the lock.
     final class Box: @unchecked Sendable {
         let lock = NSLock()
         var timers: [(UInt64, () -> Void)] = []
@@ -105,17 +106,17 @@ final class DictationReviewRegressionTests: XCTestCase {
         XCTAssertTrue(recorder.activeIDs.isEmpty)
     }
 
-    final class Hanging: DictationRecognizer, @unchecked Sendable {
+    final class Hanging: DictationRecognizer, Sendable {
         let kind: DictationEngineKind
         init(kind: DictationEngineKind) { self.kind = kind }
-        func prepare(locale: Locale) async throws {}
+        func prepare(locale: Locale) {}
         func begin() {}
         func append(_ samples: [Float]) {}
         func finish() async throws -> String {
             try await Task.sleep(nanoseconds: 3_600_000_000_000)
             return "late"
         }
-        func cancel() async {}
+        func cancel() {}
     }
 
     func testAHungRecognizerTimesOutSoLaterJobsStillPaste() {

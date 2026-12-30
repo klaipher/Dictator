@@ -88,8 +88,9 @@ final class GroupTurnTests: XCTestCase {
     func testEveryoneAnswersAtOnceWithSilentAndFailingMembers() throws {
         let hermes = FakeHermes()
         var agents: [CustomAgent] = []
-        hermes.failing = { [unowned self] request in self.who(request, agents)?.name == "Leo" }
-        hermes.answer = { [unowned self] text, request in
+        hermes.failing = { [weak self] request in self?.who(request, agents)?.name == "Leo" }
+        hermes.answer = { [weak self] text, request in
+            guard let self else { return "" }
             GroupGates.until { Set(hermes.requests.compactMap { self.who($0, agents)?.id }).count == agents.count }
             switch self.who(request, agents)?.name {
             case "Mia": return "NO_REPLY"
@@ -104,7 +105,7 @@ final class GroupTurnTests: XCTestCase {
         let stream = lines(response.body)
         let kinds = stream.map { line -> String in
             let agent = (line["agent"] as? Int).map(String.init) ?? "-"
-            return agent + ":" + (line.keys.filter { $0 != "agent" && $0 != "round" }.sorted().first ?? "")
+            return agent + ":" + (line.keys.filter { $0 != "agent" && $0 != "round" }.min() ?? "")
         }
         let firstReply = try XCTUnwrap(kinds.firstIndex { $0.hasSuffix(":reply") || $0.hasSuffix(":silent") || $0.hasSuffix(":error") }, "\(kinds)")
         XCTAssertEqual(Set(kinds[..<firstReply].filter { $0.hasSuffix(":start") }), Set(members.map { "\($0.id):start" }), "all members start before anyone answers: \(kinds)")
@@ -134,7 +135,8 @@ final class GroupTurnTests: XCTestCase {
         let hermes = FakeHermes()
         var agents: [CustomAgent] = []
         let discussing = { (request: HTTPRequest) in self.content(request).contains("Here is what the others answered") }
-        hermes.answer = { [unowned self] text, request in
+        hermes.answer = { [weak self] text, request in
+            guard let self else { return "" }
             let name = self.who(request, agents)?.name ?? "?"
             if text.contains("Combine these answers") {
                 return "Summary by \(name)"
@@ -183,7 +185,7 @@ final class GroupTurnTests: XCTestCase {
     func testOneMemberCanBeStoppedWhileTheOthersFinish() throws {
         let hermes = FakeHermes()
         var agents: [CustomAgent] = []
-        hermes.hangs = { [unowned self] request in self.who(request, agents)?.name == "Mia" }
+        hermes.hangs = { [weak self] request in self?.who(request, agents)?.name == "Mia" }
         hermes.answer = { _, _ in "done" }
         let (server, link, members, group) = try setUp(hermes, names: ["Kai", "Mia"])
         agents = members
@@ -270,7 +272,8 @@ final class GroupTurnTests: XCTestCase {
         let hermes = FakeHermes()
         let gates = GroupGates()
         var agents: [CustomAgent] = []
-        hermes.answer = { [unowned self] _, request in
+        hermes.answer = { [weak self] _, request in
+            guard let self else { return "" }
             let name = self.who(request, agents)?.name ?? ""
             gates.wait(name)
             return "\(name) done"

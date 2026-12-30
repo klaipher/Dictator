@@ -148,7 +148,7 @@ final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
         _environment = FakeEnvironment()
         permissions = LocalAgentPermissions()
         permissions.lockdown = false
-        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [unowned self] in self.permissions })
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
     }
 
     func testAChatScopedAskOffersAlwaysAllowNamedForThatChat() throws {
@@ -283,7 +283,7 @@ final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
         try environment.chats[0] = LocalAgentChat(id: "1", title: "Mom", kind: .user, username: nil, unread: 2)
         permissions = LocalAgentPermissions()
         permissions.lockdown = false
-        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [unowned self] in self.permissions })
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
     }
 
     func testReadingSavedMessagesAsksByDefaultWithItsOwnAlwaysAllow() throws {

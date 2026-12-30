@@ -48,14 +48,13 @@ final class DictationRaceSettleTests: XCTestCase {
         XCTAssertTrue(lock.withLock { lines }.contains { $0.contains("race → en") })
     }
 
-    final class FinishingRecognizer: DictationRecognizer, @unchecked Sendable {
+    final class FinishingRecognizer: DictationRecognizer, Sendable {
         let kind = DictationEngineKind.dictationTranscriber
         let relay = DictationUpdateRelay()
         let burst: [DictationTranscriptUpdate]
         let final: String
         let delay: UInt64
-        let lock = NSLock()
-        var cancelled = false
+        private let cancelled = Mutex(false)
 
         init(burst: [DictationTranscriptUpdate], final: String, delay: UInt64) {
             self.burst = burst
@@ -68,7 +67,7 @@ final class DictationRaceSettleTests: XCTestCase {
             set { relay.value = newValue }
         }
 
-        func prepare(locale: Locale) async throws {
+        func prepare(locale: Locale) {
         }
 
         func begin() {
@@ -78,19 +77,19 @@ final class DictationRaceSettleTests: XCTestCase {
         }
 
         func finish() async throws -> String {
-            try? await Task.sleep(nanoseconds: delay)
+            try await Task.sleep(nanoseconds: delay)
             for update in burst {
                 relay.send(update)
             }
-            try? await Task.sleep(nanoseconds: delay)
-            if lock.withLock({ cancelled }) {
+            try await Task.sleep(nanoseconds: delay)
+            if cancelled.withLock({ $0 }) {
                 throw DictationRecognitionError.failed("cancelled")
             }
             return final
         }
 
-        func cancel() async {
-            lock.withLock { cancelled = true }
+        func cancel() {
+            cancelled.withLock { $0 = true }
         }
     }
 
@@ -140,7 +139,11 @@ final class DictationRaceSettleTests: XCTestCase {
         try await recognizer.prepare(locale: Locale(identifier: "ru-RU"))
         recognizer.begin()
         recognizer.append([0])
-        _ = try? await recognizer.finish()
+        do {
+            _ = try await recognizer.finish()
+        } catch {
+            logFailure("end a race that heard nothing", error)
+        }
         XCTAssertNil(recognizer.detectedLanguage)
     }
 }

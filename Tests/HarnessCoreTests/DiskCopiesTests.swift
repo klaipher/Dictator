@@ -57,7 +57,7 @@ final class DiskCopiesTests: XCTestCase {
         XCTAssertEqual(slots.count, Harness.resetCopyLimit)
         XCTAssertEqual(slots.first, paths.diskBackup)
         for (index, slot) in slots.enumerated() {
-            try disk(UInt8(index + 1)).write(to: paths.disk)
+            try disk(UInt8(clamping: index + 1)).write(to: paths.disk)
             XCTAssertEqual(try Harness.keepAsResetCopy(paths, now: now.addingTimeInterval(TimeInterval(index) * 3600)), slot)
         }
         XCTAssertEqual(try slots.map { try Data(contentsOf: $0) }, [disk(1), disk(2), disk(3)], "a second reset doesn't replace the disk the first one kept")

@@ -132,7 +132,7 @@ final class DotScopeRenderTests: XCTestCase {
                 let source = [bgra[i + 2], bgra[i + 1], bgra[i]]
                 for c in 0..<3 {
                     let v = Float(source[c]) / 255 + under[c] * (1 - a)
-                    rgba[i + c] = UInt8(max(min((v * 255).rounded(), 255), 0))
+                    rgba[i + c] = UInt8(clamping: Int(saturating: (v * 255).rounded()))
                 }
             }
         }

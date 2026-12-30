@@ -202,7 +202,7 @@ final class AgentAskStopTests: XCTestCase {
         }
         XCTAssertTrue(waitFor { link.isRunning(chat: researcher.chatKey) })
         func turns() -> [String] {
-            return hermes.requests.filter { $0.body.count > 0 && String(decoding: $0.body, as: UTF8.self).contains("price?") }.map(\.path)
+            return hermes.requests.filter { !$0.body.isEmpty && String(decoding: $0.body, as: UTF8.self).contains("price?") }.map(\.path)
         }
         var result: Result<String, HarnessFailure>?
         let asked = expectation(description: "ask")

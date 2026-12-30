@@ -85,7 +85,7 @@ final class LocalAgentDispatcherTests: LocalAgentTestCase {
         _environment = FakeEnvironment()
         permissions = LocalAgentPermissions()
         permissions.savedMessages = .allow
-        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [unowned self] in self.permissions })
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
     }
 
     private func error(_ result: Result<Any, LocalAgentActionError>) -> LocalAgentActionError? {
@@ -333,7 +333,7 @@ final class LocalAgentDispatcherTests: LocalAgentTestCase {
         let handed = try XCTUnwrap(environment.handOffs.first?.draft)
         let record = AIAssistantRecord.Draft(chat: handed.chat, action: "Schedule", state: .pending, peer: handed.peer, direct: true, tool: handed.tool, params: handed.params)
         let stored = try XCTUnwrap(LocalAgentActionDispatcher.storedDraft(record, file: nil))
-        let press = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 1), permissions: { [unowned self] in self.permissions })
+        let press = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 1), permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
         let result = try XCTUnwrap(press.perform(action: stored.action, params: stored.params).get() as? [String: Any])
         XCTAssertNotNil(result["scheduled_for"])
         XCTAssertEqual(try environment.sent.map { $0.0 }, ["1"])
@@ -344,7 +344,7 @@ final class LocalAgentDispatcherTests: LocalAgentTestCase {
         XCTAssertEqual(try environment.sent.count, 1)
         permissions.fullAccess = false
         permissions.actions["send_message"] = .deny
-        let denied = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 1), permissions: { [unowned self] in self.permissions })
+        let denied = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 1), permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
         XCTAssertEqual(error(denied.perform(action: stored.action, params: stored.params)), .notAllowed("send_message"))
     }
 
@@ -357,9 +357,9 @@ final class LocalAgentDispatcherTests: LocalAgentTestCase {
         XCTAssertNil(LocalAgentActionDispatcher.storedDraft(draft("send_message", 9, .pending), file: nil))
         XCTAssertNil(LocalAgentActionDispatcher.storedDraft(draft("send_message", 1, .sent), file: nil))
         XCTAssertNil(LocalAgentActionDispatcher.storedDraft(draft("send_file", 1, .pending), file: nil))
-        let secret = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 2), permissions: { [unowned self] in self.permissions })
+        let secret = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 2), permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
         XCTAssertEqual(error(secret.perform(action: "send_message", params: ["chat": "2", "text": "x"])), .neverAvailable("Secret with Bob"))
-        let service = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 777000), permissions: { [unowned self] in self.permissions })
+        let service = LocalAgentActionDispatcher(environment: try environment, approval: LocalAgentDraftApproval(peer: 777000), permissions: { [weak self] in self?.permissions ?? LocalAgentPermissions() })
         XCTAssertEqual(error(service.perform(action: "send_message", params: ["chat": "777000", "text": "x"])), .neverAvailable("Telegram"))
         XCTAssertTrue(try environment.sent.isEmpty)
     }

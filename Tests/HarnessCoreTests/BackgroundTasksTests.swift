@@ -771,7 +771,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         Thread.sleep(forTimeInterval: 0.2)
         healthy = false
         silent.forEach { close($0) }
-        XCTAssertTrue(waitFor { tasks.all.filter { $0.status == .running }.isEmpty }, "with the agent still answering /health, a dropped connection is a real failure")
+        XCTAssertTrue(waitFor { !tasks.all.contains { $0.status == .running } }, "with the agent still answering /health, a dropped connection is a real failure")
         XCTAssertEqual(tasks.all.first?.status, .stopped)
         XCTAssertTrue(tasks.remove(id: 1))
         XCTAssertFalse(tasks.all.contains { $0.id == 1 })

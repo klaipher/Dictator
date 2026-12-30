@@ -52,15 +52,16 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
     override func setUpWithError() throws {
         stored = cloudToken
         let access = TelegramBotMiniAppAccess(api: TelegramBotAPI(transport: MiniAppBotTransport(), token: botToken), owner: owner, username: "shop_admin_bot")
-        proxy.token = { [unowned self] in self.stored }
+        proxy.token = { [weak self] in self?.stored }
         proxy.access = { access }
-        proxy.consented = { [unowned self] _ in self.consented }
+        proxy.consented = { [weak self] _ in self?.consented == true }
         proxy.secrets = { ["OTHER_KEY": "sk-other-plugin-secret-value"] }
-        proxy.confirm = { [unowned self] title, text in
+        proxy.confirm = { [weak self] title, text in
+            guard let self else { return false }
             self.confirmations.append((title, text))
             return self.answer
         }
-        proxy.afterDeploy = { [unowned self] in self.deploys += 1 }
+        proxy.afterDeploy = { [weak self] in self?.deploys += 1 }
         let upstream = upstream
         proxy.send = { upstream.send($0, $1, $2, $3) }
     }

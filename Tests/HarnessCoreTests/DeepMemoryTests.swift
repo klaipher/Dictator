@@ -166,7 +166,7 @@ final class DeepMemoryTests: XCTestCase {
         let deep = makeDeep(server)
         let memory = makeMemory(turns: [("1:100", Date())])
         _ = deep.sync(memory: memory, usage: nil, force: false)
-        XCTAssertTrue(server.calls.filter { $0.path.hasSuffix("/memories") }.isEmpty)
+        XCTAssertFalse(server.calls.contains { $0.path.hasSuffix("/memories") })
         _ = deep.sync(memory: memory, usage: nil, force: true)
         XCTAssertEqual(server.calls.filter { $0.path.hasSuffix("/memories") }.count, 1)
     }
@@ -474,7 +474,7 @@ final class UsageLogTests: XCTestCase {
     }()
 
     private func makeLog() -> UsageLog {
-        return UsageLog(url: nil, journal: Journal(url: nil), calendar: calendar, now: { [unowned self] in self.clock })
+        return UsageLog(url: nil, journal: Journal(url: nil), calendar: calendar, now: { [weak self] in self?.clock ?? Date() })
     }
 
     func testDisabledLogKeepsNothing() {

@@ -139,7 +139,7 @@ final class DictationIndicatorTests: XCTestCase {
     }
 
     func lit(_ frame: DotFrame) -> UInt64 {
-        frame.dots.reduce(0) { $0 + UInt64($1.x) }
+        frame.dots.reduce(0) { $0 + UInt64(clamping: $1.x) }
     }
 
     func testAnIslandSpreadsTheFieldAcrossItAtTheSameSpacing() {

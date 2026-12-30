@@ -5,7 +5,7 @@ final class UserMemoryTests: XCTestCase {
     private var clock = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func make(_ url: URL? = nil) -> UserMemory {
-        return UserMemory(url: url, journal: Journal(url: nil), now: { [unowned self] in self.clock })
+        return UserMemory(url: url, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() })
     }
 
     func testMarkersNeverEnterRollingMemoryAndLegacyTurnsAreScrubbedOnce() throws {

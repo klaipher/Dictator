@@ -123,7 +123,7 @@ private final class GuestEnd {
     func readHead() -> (head: String, rest: Data) {
         var collected = Data()
         let separator = Data("\r\n\r\n".utf8)
-        while collected.range(of: separator) == nil {
+        while !collected.contains(separator) {
             let chunk = read()
             if chunk.isEmpty {
                 break

@@ -62,7 +62,7 @@ final class TaskBridgeTests: XCTestCase {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap {
-            try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
+            return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
         }
     }
 
@@ -114,7 +114,7 @@ final class TaskBridgeTests: XCTestCase {
             }
             collected.append(chunk)
             replies = String(decoding: collected, as: UTF8.self).split(separator: "\n").compactMap {
-                try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
+                return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]
             }
             if replies.contains(where: { $0["id"] as? Int == 2 }) {
                 semaphore.signal()

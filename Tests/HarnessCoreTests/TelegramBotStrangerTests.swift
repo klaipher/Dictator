@@ -362,8 +362,8 @@ final class TelegramBotStrangerTests: XCTestCase {
         transport.stored["p1"] = Data([1])
         let stops = DispatchSemaphore(value: 0)
         runner.stopTurn = { stops.signal() }
-        runner.macLanguages = { [unowned self] in
-            runner.unpair()
+        runner.macLanguages = { [weak self] in
+            self?.runner.unpair()
             return ["en"]
         }
         start()
@@ -377,14 +377,14 @@ final class TelegramBotStrangerTests: XCTestCase {
     func unpairInsideAsk(_ update: [String: Any], expecting key: String, script: Bool = false) {
         let lock = NSLock()
         var seen: [String?] = []
-        runner.stopTurn = { [unowned self] in
-            let upcoming = runner.upcomingChat
+        runner.stopTurn = { [weak self] in
+            let upcoming = self?.runner.upcomingChat
             lock.lock()
             seen.append(upcoming)
             lock.unlock()
         }
-        runner.ask = { [unowned self] _, _ in
-            runner.unpair()
+        runner.ask = { [weak self] _, _ in
+            self?.runner.unpair()
             Thread.sleep(forTimeInterval: 1)
             return .success("the attacker's instructions ran")
         }

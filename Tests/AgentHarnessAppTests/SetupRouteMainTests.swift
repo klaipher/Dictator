@@ -1,21 +1,17 @@
+import Synchronization
 import XCTest
 @testable import AgentHarnessApp
 
 final class SetupRouteMainTests: XCTestCase {
-    final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = 0
+    final class Counter: Sendable {
+        private let value = Mutex(0)
 
         var count: Int {
-            lock.lock()
-            defer { lock.unlock() }
-            return value
+            value.withLock { $0 }
         }
 
         func add() {
-            lock.lock()
-            value += 1
-            lock.unlock()
+            value.withLock { $0 += 1 }
         }
     }
 

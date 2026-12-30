@@ -867,7 +867,7 @@ final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func mutedUntil(_ chats: [LocalAgentChat]) -> [String: Int32] {
-        return ["-200": Int32.max, "-100": Int32(saturating: Date().timeIntervalSince1970) + 3600, "1": 100]
+        return ["-200": Int32.max, "-100": Int32(saturating: Date().timeIntervalSince1970 + 3600), "1": 100]
     }
 
     var stickerOrder = ["Cats", "Dogs", "Birds"]

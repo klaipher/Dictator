@@ -98,7 +98,7 @@ final class MediaToolsTests: XCTestCase {
     static func crc32(_ bytes: [UInt8]) -> UInt32 {
         var crc: UInt32 = 0xFFFF_FFFF
         for byte in bytes {
-            crc ^= UInt32(byte)
+            crc ^= UInt32(truncatingIfNeeded: byte)
             for _ in 0 ..< 8 {
                 crc = crc & 1 == 1 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1
             }
@@ -108,14 +108,14 @@ final class MediaToolsTests: XCTestCase {
 
     static func pngHeader(width: UInt32, height: UInt32) -> Data {
         func be(_ value: UInt32) -> [UInt8] {
-            return [UInt8(value >> 24), UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
+            return [24, 16, 8, 0].map { (shift: UInt32) in UInt8(truncatingIfNeeded: value >> shift) }
         }
         let ihdr: [UInt8] = Array("IHDR".utf8) + be(width) + be(height) + [8, 2, 0, 0, 0]
         let idat: [UInt8] = Array("IDAT".utf8) + [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]
         let iend: [UInt8] = Array("IEND".utf8)
         var bytes: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
         for chunk in [ihdr, idat, iend] {
-            bytes += be(UInt32(chunk.count - 4)) + chunk + be(crc32(chunk))
+            bytes += be(UInt32(clamping: chunk.count - 4)) + chunk + be(crc32(chunk))
         }
         return Data(bytes)
     }

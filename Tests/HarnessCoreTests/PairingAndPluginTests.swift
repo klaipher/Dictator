@@ -1161,7 +1161,7 @@ final class VMServerTests: XCTestCase {
         start.actions["send_message"] = "confirm"
         try start.save(to: telegram)
         var macStart = MacPermissions()
-        let script = try XCTUnwrap(macStart.scripts.keys.sorted().first)
+        let script = try XCTUnwrap(macStart.scripts.keys.min())
         macStart.scripts[script] = "deny"
         try macStart.save(to: mac)
         let asking = DispatchSemaphore(value: 0)

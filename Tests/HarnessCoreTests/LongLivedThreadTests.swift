@@ -3,6 +3,7 @@ import XCTest
 @testable import HarnessCore
 
 final class LongLivedThreadTests: XCTestCase {
+    // Sendable: the weak reference is read and written under the lock, the semaphore never changes.
     private final class Probe: @unchecked Sendable {
         private let lock = NSLock()
         private weak var object: NSObject?

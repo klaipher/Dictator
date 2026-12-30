@@ -1,5 +1,6 @@
 import AVFoundation
 import Speech
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
@@ -39,7 +40,11 @@ final class DictationLanguageEngineTests: XCTestCase {
         for locale in locales {
             let module = AppleAnalyzerRecognizer.module(.dictationTranscriber, locale: locale)
             if await AssetInventory.status(forModules: [module]) == .supported, onDisk.contains(locale.identifier(.bcp47)) {
-                try? await DictationAssets.shared.install(.dictationTranscriber, locale: locale) { _ in }
+                do {
+                    try await DictationAssets.shared.install(.dictationTranscriber, locale: locale) { _ in }
+                } catch {
+                    logFailure("install the speech model", error)
+                }
                 reserved.append(locale)
             }
             guard await AssetInventory.status(forModules: [module]) == .installed else {
@@ -93,10 +98,9 @@ final class DictationLanguageEngineTests: XCTestCase {
         XCTAssertGreaterThan(result.updates, 1)
     }
 
-    final class Counter: @unchecked Sendable {
-        let lock = NSLock()
-        var count = 0
-        func bump() { lock.withLock { count += 1 } }
-        var value: Int { lock.withLock { count } }
+    final class Counter: Sendable {
+        private let count = Mutex(0)
+        func bump() { count.withLock { $0 += 1 } }
+        var value: Int { count.withLock { $0 } }
     }
 }

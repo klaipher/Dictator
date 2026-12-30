@@ -79,7 +79,7 @@ final class FakeRemoteGateway {
             guard listener >= 0 else {
                 return
             }
-            var probe = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
+            var probe = pollfd(fd: listener, events: Int16(truncatingIfNeeded: POLLIN), revents: 0)
             guard poll(&probe, 1, 100) > 0 else {
                 continue
             }
