@@ -39,6 +39,15 @@ enum DictatorLoomCatalog {
         return document
     }
 
+    /// For the parts the app cannot run without. They are in the bundle: a build that lost them stops here and names the screen.
+    static func requiredDocument(id: String) -> Document {
+        do {
+            return try document(id: id)
+        } catch {
+            preconditionFailure("the screen \(id) is missing or broken in this build: \(error)")
+        }
+    }
+
     static func clearCache() {
         cachedPrelude = nil
         cachedDocuments.removeAll()

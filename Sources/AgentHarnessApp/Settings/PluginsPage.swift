@@ -332,7 +332,12 @@ extension HarnessController {
             queuedAddons.append(plugin.id)
             Task { @MainActor in
                 while self.installingPlugin != nil || self.waitingToInstall != nil {
-                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    do {
+                        try await Task.sleep(nanoseconds: 2_000_000_000)
+                    } catch {
+                        self.queuedAddons.removeAll { $0 == plugin.id }
+                        return
+                    }
                 }
                 self.queuedAddons.removeAll { $0 == plugin.id }
                 self.install(plugin)

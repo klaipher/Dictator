@@ -82,11 +82,11 @@ final class DictationHUD: NSObject {
         let panel = DictationHUDPanel()
         let scope = DotScopeMetalView(frame: NSRect(origin: .zero, size: HUDContent.window))
         scope.autoresizingMask = [.width, .height]
-        scope.step = { [unowned self] now, dt in
-            self.frame(now: now, dt: dt)
+        scope.step = { [weak self] now, dt in
+            self?.frame(now: now, dt: dt)
         }
-        scope.idle = { [unowned self] in
-            self.hide()
+        scope.idle = { [weak self] in
+            self?.hide()
         }
         panel.contentView = scope
         self.panel = panel
@@ -371,7 +371,7 @@ final class DictationHUD: NSObject {
     }
 
     func snapshot(to url: URL) -> [String: Any]? {
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         var scopeImage: CGImage?
         if let draw = lastDraw, panel?.isVisible == true, let scope, let renderer = scope.renderer {
             let scale = scope.window?.backingScaleFactor ?? 2

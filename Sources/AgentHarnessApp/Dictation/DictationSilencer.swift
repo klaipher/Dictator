@@ -3,6 +3,7 @@ import CoreAudio
 import Foundation
 import HarnessCore
 
+// Sendable: the state is used on `queue` only; `enabled` and `log` are set before the first `begin`.
 final class DictationSilencer: @unchecked Sendable {
     static let shared = DictationSilencer()
 
@@ -87,7 +88,7 @@ final class DictationSilencer: @unchecked Sendable {
     static func defaultOutput() -> AudioObjectID? {
         var address = address(kAudioHardwarePropertyDefaultOutputDevice)
         var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var size = UInt32(clamping: MemoryLayout<AudioObjectID>.size)
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr, device != kAudioObjectUnknown else {
             return nil
         }
@@ -97,7 +98,7 @@ final class DictationSilencer: @unchecked Sendable {
     static func uid(_ device: AudioObjectID) -> String? {
         var address = address(kAudioDevicePropertyDeviceUID)
         var value: Unmanaged<CFString>?
-        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var size = UInt32(clamping: MemoryLayout<Unmanaged<CFString>?>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr, let value else {
             return nil
         }
@@ -107,10 +108,10 @@ final class DictationSilencer: @unchecked Sendable {
     static func device(uid: String) -> AudioObjectID? {
         var address = address(kAudioHardwarePropertyTranslateUIDToDevice)
         var device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var size = UInt32(clamping: MemoryLayout<AudioObjectID>.size)
         var name = uid as CFString
         let status = withUnsafeMutablePointer(to: &name) { pointer in
-            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<CFString>.size), pointer, &size, &device)
+            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(clamping: MemoryLayout<CFString>.size), pointer, &size, &device)
         }
         guard status == noErr, device != kAudioObjectUnknown else {
             return nil
@@ -129,7 +130,7 @@ final class DictationSilencer: @unchecked Sendable {
         guard settable(device, kAudioDevicePropertyMute) else { return nil }
         var address = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
         var value: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
+        var size = UInt32(clamping: MemoryLayout<UInt32>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
         return value != 0
     }
@@ -137,14 +138,14 @@ final class DictationSilencer: @unchecked Sendable {
     static func setMuted(_ device: AudioObjectID, _ muted: Bool) -> Bool {
         var address = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
         var value: UInt32 = muted ? 1 : 0
-        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
+        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(clamping: MemoryLayout<UInt32>.size), &value) == noErr
     }
 
     static func volume(_ device: AudioObjectID) -> Float? {
         guard settable(device, kAudioHardwareServiceDeviceProperty_VirtualMainVolume) else { return nil }
         var address = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput)
         var value: Float32 = 0
-        var size = UInt32(MemoryLayout<Float32>.size)
+        var size = UInt32(clamping: MemoryLayout<Float32>.size)
         guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
         return value
     }
@@ -152,6 +153,6 @@ final class DictationSilencer: @unchecked Sendable {
     static func setVolume(_ device: AudioObjectID, _ volume: Float) -> Bool {
         var address = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput)
         var value = Float32(volume)
-        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value) == noErr
+        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(clamping: MemoryLayout<Float32>.size), &value) == noErr
     }
 }

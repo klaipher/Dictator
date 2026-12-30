@@ -92,9 +92,10 @@ public struct DictatorSocket: DictatorTransport {
         head += "\r\n"
         let request = Data(head.utf8) + body
         try request.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
             var offset = 0
             while offset < raw.count {
-                let written = write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                let written = write(fd, base.advanced(by: offset), raw.count - offset)
                 guard written > 0 else {
                     throw DictatorClientError.transport("write failed")
                 }

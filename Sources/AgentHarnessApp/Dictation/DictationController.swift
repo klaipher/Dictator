@@ -5,21 +5,21 @@ import Speech
 import Virtualization
 import Combine
 import os
+import Synchronization
 
-final class DictationDesktopFocus: @unchecked Sendable {
+final class DictationDesktopFocus: Sendable {
     static let shared = DictationDesktopFocus()
 
-    private let lock = NSLock()
-    private var key = false
+    private let key = Mutex(false)
 
     var isKey: Bool {
-        lock.withLock { key }
+        key.withLock { $0 }
     }
 
     @MainActor
     func refresh() {
         let value = NSApp.isActive && NSApp.keyWindow?.firstResponder is VZVirtualMachineView
-        lock.withLock { key = value }
+        key.withLock { $0 = value }
     }
 }
 
@@ -39,6 +39,8 @@ struct DictationLastSession {
     var count = 0
 }
 
+// Sendable: `lock` guards the `…Value`s, the targets and the recognizers; the tracks and what was published are used on the
+// queue of `driver`, the pause of the clean-up on `cleaning`; `harness`, `journal` and `driver` are set before the microphone opens.
 final class DictationLink: @unchecked Sendable {
     let timers = DispatchQueue(label: "org.telegram.agent-harness.dictation.timers", qos: .userInitiated)
     private let cleaning = DispatchQueue(label: "org.telegram.agent-harness.dictation.cleaning", qos: .userInitiated)
@@ -347,7 +349,7 @@ final class DictationLink: @unchecked Sendable {
             let reason = error.message.contains(text.prefix(16)) ? "the model failed" : error.message
             let slow = elapsed >= DictationCleanup.slowFailure
             if slow {
-                cleanUpPausedUntil = DictationClock.now() + UInt64(DictationCleanup.pauseAfterSlowFailure) * DictationClock.second
+                cleanUpPausedUntil = DictationClock.now() + UInt64(clamping: Int(DictationCleanup.pauseAfterSlowFailure)) * DictationClock.second
             }
             log("clean-up skipped after \(String(format: "%.1f", elapsed)) s: \(reason)\(slow ? "; paused for a minute" : "")")
             return text

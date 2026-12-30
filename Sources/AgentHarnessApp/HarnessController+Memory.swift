@@ -65,7 +65,11 @@ extension HarnessController {
         harness.deepMemory.scheduleSync(memory: harness.memory, usage: harness.appUsage, force: true)
         message = L10n.tr("harnessController.Memory.sending.everything.new.to.deep.memory")
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+            } catch {
+                return
+            }
             self.refreshMemory()
         }
     }

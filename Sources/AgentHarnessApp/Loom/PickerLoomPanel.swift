@@ -106,6 +106,7 @@ final class PickerLoomPanel: NSObject, NSWindowDelegate {
     private let choose: (String) -> Void
     private(set) var panel: NSPanel?
     private weak var parentWindow: NSWindow?
+    // Sendable: the main actor sets it; `deinit` reads it when nobody else holds the object.
     nonisolated(unsafe) private var keyMonitor: Any?
     private var presentedAsSheet = false
 
@@ -158,7 +159,7 @@ final class PickerLoomPanel: NSObject, NSWindowDelegate {
         hostView.layer?.borderWidth = 1
         self.hostView = hostView
 
-        let document = try! DictatorLoomCatalog.document(id: "picker")
+        let document = DictatorLoomCatalog.requiredDocument(id: "picker")
         let context = DictatorLoomTheme.context()
         self.loomView = LoomView(
             document: document,

@@ -98,7 +98,11 @@ final class DictationHUDDemo {
 
     private func after(_ delay: Double, _ run: Int, _ action: @escaping @MainActor (DictationHUDDemo) -> Void) {
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
             guard let self, self.generation == run else { return }
             action(self)
         }

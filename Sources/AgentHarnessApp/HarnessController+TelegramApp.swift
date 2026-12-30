@@ -62,7 +62,11 @@ extension HarnessController {
         instances.forEach { $0.terminate() }
         Task { @MainActor [weak self] in
             for _ in 0 ..< 60 where instances.contains(where: { !$0.isTerminated }) {
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: 250_000_000)
+                } catch {
+                    return
+                }
             }
             guard let self else {
                 return

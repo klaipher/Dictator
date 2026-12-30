@@ -13,6 +13,7 @@ struct DictationFocus: Equatable, Sendable {
     }
 }
 
+// Sendable: the locks guard the values; an Accessibility element may be used on any thread.
 final class DictationPressTarget: @unchecked Sendable {
     let app: DictationPasteApp?
     fileprivate let inspected = DispatchGroup()
@@ -53,6 +54,7 @@ final class DictationPressTarget: @unchecked Sendable {
     }
 }
 
+// Sendable: a value; a font never changes.
 struct DictationCaret: @unchecked Sendable {
     let rect: CGRect
     let font: NSFont?
@@ -77,6 +79,7 @@ struct DictationPasterEnvironment: Sendable {
     var fly: @Sendable ([String], DictationCaret?) -> [Double] = { _, _ in [] }
 }
 
+// Sendable: the lock guards the key, the main actor the observer.
 final class DictationKeyLayoutCache: @unchecked Sendable {
     static let shared = DictationKeyLayoutCache()
 
@@ -112,7 +115,7 @@ final class DictationKeyLayoutCache: @unchecked Sendable {
         guard let data = current.flatMap(layoutData) ?? asciiData else {
             return DictationKeyLayout()
         }
-        return DictationKeyLayout.build(layoutData: data, asciiCapableData: asciiData, keyboardType: UInt32(LMGetKbdType()))
+        return DictationKeyLayout.build(layoutData: data, asciiCapableData: asciiData, keyboardType: UInt32(clamping: LMGetKbdType()))
     }
 
     static func layoutData(_ source: TISInputSource) -> Data? {
@@ -123,6 +126,7 @@ final class DictationKeyLayoutCache: @unchecked Sendable {
     }
 }
 
+// Sendable: the state is used on `queue` only; `typingLock` guards what `typist` takes; the environment and the last text have locks.
 final class DictationPaster: @unchecked Sendable {
     static let shared = DictationPaster()
     static let focusTimeout: TimeInterval = 0.25

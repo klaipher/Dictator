@@ -157,6 +157,13 @@ final class DictationFlightOverlay {
             embers.append(Self.color(tone(0.45 + heat * 0.4)))
             glows.append(NSNumber(value: Float(min(heat * 1.1, 1))))
         }
+        // The word stays where it landed until the animation ends.
+        if let position = positions.last, let transform = transforms.last, let color = colors.last, let ember = embers.last {
+            positions.append(position)
+            transforms.append(transform)
+            colors.append(color)
+            embers.append(ember)
+        }
         let total = path.duration + Self.handoff
         let landing = path.duration / total
         let layers = [(0.0, Float(1))] + Self.smear.map { ($0.delay, $0.opacity) }
@@ -181,13 +188,13 @@ final class DictationFlightOverlay {
             root.addSublayer(layer)
             CATransaction.commit()
             let move = CAKeyframeAnimation(keyPath: "position")
-            move.values = positions + [positions.last!]
+            move.values = positions
             move.keyTimes = Self.times(steps, landing: landing)
             let turn = CAKeyframeAnimation(keyPath: "transform")
-            turn.values = transforms + [transforms.last!]
+            turn.values = transforms
             turn.keyTimes = move.keyTimes
             let tint = CAKeyframeAnimation(keyPath: "foregroundColor")
-            tint.values = offset == 0 ? colors + [colors.last!] : embers + [embers.last!]
+            tint.values = offset == 0 ? colors : embers
             tint.keyTimes = move.keyTimes
             let fade = CAKeyframeAnimation(keyPath: "opacity")
             if offset == 0 {
@@ -394,11 +401,11 @@ final class DictationFlightOverlay {
     }
 
     func snapshot(to url: URL) -> Bool {
-        guard isFlying, let panel, let root = panel.contentView?.layer, let presented = root.presentation() else { return false }
+        guard isFlying, let panel, let root = panel.contentView?.layer, let presented = root.presentation(), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return false }
         let scale = panel.backingScaleFactor
         let width = Int(panel.frame.width * scale)
         let height = Int(panel.frame.height * scale)
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
         context.scaleBy(x: scale, y: scale)
         presented.render(in: context)
         guard let image = context.makeImage(), let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return false }

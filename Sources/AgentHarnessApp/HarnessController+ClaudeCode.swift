@@ -35,7 +35,11 @@ extension HarnessController {
         }
         Task { @MainActor in
             for _ in 0 ..< 60 {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: 3_000_000_000)
+                } catch {
+                    return
+                }
                 let status = await Task.detached { ClaudeCodeRunner.status() }.value
                 self.claudeCodeStatus = status
                 if status.loggedIn {

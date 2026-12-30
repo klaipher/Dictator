@@ -69,10 +69,10 @@ final class SettingsAlertController: DictatorModalController {
     }
 
     override func makeView() -> NSView {
-        SettingsAlertHostView(frame: NSRect(origin: .zero, size: frame.size))
+        hostView
     }
 
-    private var hostView: SettingsAlertHostView { view as! SettingsAlertHostView }
+    private lazy var hostView = SettingsAlertHostView(frame: NSRect(origin: .zero, size: frame.size))
 
     override var containerBackground: NSColor {
         SettingsTheme.palette.background

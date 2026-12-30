@@ -169,10 +169,10 @@ final class SettingsAboutController: DictatorModalController {
     }
 
     override func makeView() -> NSView {
-        SettingsAboutHostView(frame: NSRect(origin: .zero, size: frame.size))
+        hostView
     }
 
-    private var hostView: SettingsAboutHostView { view as! SettingsAboutHostView }
+    private lazy var hostView = SettingsAboutHostView(frame: NSRect(origin: .zero, size: frame.size))
 
     override var containerBackground: NSColor {
         return SettingsTheme.palette.listBackground

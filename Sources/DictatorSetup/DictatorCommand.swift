@@ -207,10 +207,10 @@ public enum DictatorCLI {
                 }
                 var flags: [String: Bool] = [:]
                 for (flag, value) in values {
-                    guard let on = onOff(value) else {
+                    guard let name = preferenceFlags[flag], let on = onOff(value) else {
                         return .failure(DictatorUsageError("\(flag) takes on or off"))
                     }
-                    flags[preferenceFlags[flag]!] = on
+                    flags[name] = on
                 }
                 return .success(SetupCall(setupBase + "preferences", flags: flags))
             }

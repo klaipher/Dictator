@@ -8,6 +8,7 @@ import Virtualization
 @Observable
 final class HarnessController {
     static let shared = HarnessController()
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
     private(set) var phase: HarnessPhase = .stopped
     private(set) var detail = ""
@@ -377,15 +378,15 @@ final class HarnessController {
             Task { @MainActor in self?.working = AgentLink.working }
         }
         for name in [NSApplication.didBecomeActiveNotification, .EKEventStoreChanged] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.refreshMacCalendar() }
-            }
+            })
         }
         refreshMacCalendar()
         for name in [NSWindow.didChangeOcclusionStateNotification, NSApplication.didBecomeActiveNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.refreshNow() }
-            }
+            })
         }
         refreshNow()
         setUpInBackground()
@@ -822,7 +823,11 @@ final class HarnessController {
         let delay = bootRetries.failed()
         harness.journal.log("app", "agent failed to start, retrying in \(Int(delay))s (attempt \(bootRetries.failures))")
         bootRetry = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            do {
+                try await Task.sleep(for: .seconds(delay))
+            } catch {
+                return
+            }
             guard let self, !Task.isCancelled else { return }
             self.bootRetry = nil
             guard let harness = self.harness, BootRetry.shouldRetry(quitting: self.quitting, running: harness.isRunning, phase: self.phase) else { return }
@@ -864,7 +869,11 @@ final class HarnessController {
         stopWaiters.append(done)
         harness.stop()
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 30_000_000_000)
+            } catch {
+                logFailure("wait for the VM to stop", error)
+            }
             self?.finishStopping()
         }
     }
@@ -1006,7 +1015,12 @@ final class HarnessController {
             message = L10n.tr("harnessController.installs.as.soon.as.the.agent.finishes.what", L10n.argument(plugin.localizedName))
             Task { @MainActor [weak self] in
                 while harness.isRunning && !harness.isIdle && !harness.isPluginInstallCancelled {
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    do {
+                        try await Task.sleep(nanoseconds: 1_000_000_000)
+                    } catch {
+                        self?.waitingToInstall = nil
+                        return
+                    }
                 }
                 guard let self else { return }
                 self.waitingToInstall = nil
@@ -2072,6 +2086,7 @@ final class ConfirmationPrompt: NSObject {
     }
 }
 
+// Sendable: `lock` guards the value; the prompt in it belongs to the main actor, the other values never change.
 private final class Locked<Value>: @unchecked Sendable {
     private var value: Value
     private let lock = NSLock()

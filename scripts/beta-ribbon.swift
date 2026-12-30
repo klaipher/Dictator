@@ -63,10 +63,15 @@ func svgPath(_ path: CGPath) -> String {
 func labelPath() -> CGPath {
     let metrics = labelMetrics()
     let path = CGMutablePath()
-    for run in CTLineGetGlyphRuns(labelLine(fontSize: metrics.fontSize)) as! [CTRun] {
+    for item in CTLineGetGlyphRuns(labelLine(fontSize: metrics.fontSize)) as NSArray {
+        let item = item as AnyObject
+        precondition(CFGetTypeID(item) == CTRunGetTypeID(), "the label has something that is not a run of glyphs")
+        let run = unsafeDowncast(item, to: CTRun.self)
         let count = CTRunGetGlyphCount(run)
-        let attributes = CTRunGetAttributes(run) as! [CFString: Any]
-        let font = attributes[kCTFontAttributeName] as! CTFont
+        guard let value = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as AnyObject?, CFGetTypeID(value) == CTFontGetTypeID() else {
+            preconditionFailure("a run of the label has no font")
+        }
+        let font = unsafeDowncast(value, to: CTFont.self)
         var glyphs = [CGGlyph](repeating: 0, count: count)
         var positions = [CGPoint](repeating: .zero, count: count)
         CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
@@ -81,7 +86,9 @@ func labelPath() -> CGPath {
 }
 
 func hex(_ color: CGColor) -> String {
-    let components = color.components!
+    guard let components = color.components, components.count >= 3 else {
+        preconditionFailure("the colour is not red, green and blue")
+    }
     return String(format: "#%02X%02X%02X", Int((components[0] * 255).rounded()), Int((components[1] * 255).rounded()), Int((components[2] * 255).rounded()))
 }
 

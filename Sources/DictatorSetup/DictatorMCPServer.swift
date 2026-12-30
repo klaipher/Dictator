@@ -1,7 +1,8 @@
 public import Foundation
 
 public final class DictatorMCPServer {
-    public static let protocolVersions = ["2024-11-05", "2025-03-26", "2025-06-18"]
+    public static let protocolVersions = ["2024-11-05", "2025-03-26", latestProtocolVersion]
+    static let latestProtocolVersion = "2025-06-18"
     public static let guideURI = "dictator://guide"
     public static let guidePrompt = "dictator_setup_guide"
 
@@ -100,7 +101,7 @@ public final class DictatorMCPServer {
         switch method {
         case "initialize":
             let asked = params["protocolVersion"] as? String ?? ""
-            let chosen = DictatorMCPServer.protocolVersions.contains(asked) ? asked : DictatorMCPServer.protocolVersions.last!
+            let chosen = DictatorMCPServer.protocolVersions.contains(asked) ? asked : DictatorMCPServer.latestProtocolVersion
             return reply(id, [
                 "protocolVersion": chosen,
                 "capabilities": ["tools": ["listChanged": false], "prompts": ["listChanged": false], "resources": ["listChanged": false, "subscribe": false]],

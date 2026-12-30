@@ -309,6 +309,10 @@ enum SettingsDust {
 
     private static let live = NSHashTable<SettingsDustView>.weakObjects()
 
+    private static func cellCount(_ length: CGFloat, _ cell: CGFloat) -> UInt32 {
+        return UInt32(exactly: max(1, (length / cell).rounded())) ?? 1
+    }
+
     @discardableResult
     static func dissolve(_ views: [NSView]) -> SettingsDustView? {
         guard SettingsMotion.enabled, let renderer = SettingsDustRenderer.shared, let window = views.first(where: { $0.window != nil })?.window, let content = window.contentView, window.isVisible, window.occlusionState.contains(.visible) else {
@@ -355,7 +359,7 @@ enum SettingsDust {
         for (index, part) in parts.enumerated() {
             guard let texture = renderer.texture(part.context) else { continue }
             let rect = SIMD4<Float>(Float((part.rect.minX - area.minX) / area.width), Float((part.rect.minY - area.minY) / area.height), Float(part.rect.width / area.width), Float(part.rect.height / area.height))
-            let cells = SIMD2<UInt32>(UInt32(max(1, (part.rect.width / cell).rounded())), UInt32(max(1, (part.rect.height / cell).rounded())))
+            let cells = SIMD2<UInt32>(cellCount(part.rect.width, cell), cellCount(part.rect.height, cell))
             pieces.append(SettingsDustPiece(rect: rect, size: SIMD2(Float(part.rect.width), Float(part.rect.height)), cells: cells, seed: UInt32(truncatingIfNeeded: index &* 7919 &+ Int(CACurrentMediaTime() * 1000)), texture: texture))
         }
         guard !pieces.isEmpty else { return nil }

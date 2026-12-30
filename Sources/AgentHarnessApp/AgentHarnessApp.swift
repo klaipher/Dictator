@@ -4,6 +4,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var terminationSources: [any DispatchSourceSignal] = []
+    private var screenObserver: (any NSObjectProtocol)?
     static let forcedQuitDelay: TimeInterval = 45
 
     static func terminateFromRunLoop() {
@@ -27,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppPresence.noteLaunch()
             SettingsTheme.updateScale(NSScreen.main?.backingScaleFactor)
         }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 SettingsWindow.screensChanged()
             }

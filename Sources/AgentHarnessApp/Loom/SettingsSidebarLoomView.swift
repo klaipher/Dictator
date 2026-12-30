@@ -151,7 +151,7 @@ final class SettingsSidebarLoomView: NSView {
     }
 
     override init(frame frameRect: NSRect = NSMakeRect(0, 0, 220, 600)) {
-        let document = try! DictatorLoomCatalog.document(id: "settings_sidebar")
+        let document = DictatorLoomCatalog.requiredDocument(id: "settings_sidebar")
         let initialContext = DictatorLoomTheme.context()
         self.loomView = LoomView(
             document: document,

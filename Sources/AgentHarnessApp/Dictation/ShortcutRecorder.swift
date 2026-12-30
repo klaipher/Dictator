@@ -84,7 +84,7 @@ final class ShortcutRecorderModel: ObservableObject {
     }
 
     private func handle(_ event: NSEvent) {
-        let flags = UInt64(event.modifierFlags.rawValue)
+        let flags = UInt64(clamping: event.modifierFlags.rawValue)
         let result: ShortcutCaptureEvent?
         switch event.type {
         case .keyDown:

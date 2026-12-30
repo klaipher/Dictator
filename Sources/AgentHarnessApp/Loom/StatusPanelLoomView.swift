@@ -175,7 +175,7 @@ final class StatusPanelLoomView: NSView {
         let brainView = StatusPanelBrainView(frame: NSMakeRect(0, 0, 68, 68))
         self.brainView = brainView
 
-        let document = try! DictatorLoomCatalog.document(id: "status_panel")
+        let document = DictatorLoomCatalog.requiredDocument(id: "status_panel")
         let initialContext = DictatorLoomTheme.context()
         self.loomView = LoomView(
             document: document,

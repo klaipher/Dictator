@@ -718,7 +718,7 @@ final class ComputerLoomPage: DictatorLoomPage {
             let maxGB = max(2, Int(limits.memoryMB / 1024))
             let next = min(maxGB, max(2, current + direction))
             guard next != current else { return false }
-            state.resources.memoryMB = UInt64(next) * 1024
+            state.resources.memoryMB = UInt64(clamping: next) * 1024
             return true
         case "disk":
             let current = Int(state.resources.diskGB)
@@ -726,7 +726,7 @@ final class ComputerLoomPage: DictatorLoomPage {
             let maxGB = max(512, minGB)
             let next = min(maxGB, max(minGB, current + direction * 8))
             guard next != current else { return false }
-            state.resources.diskGB = UInt64(next)
+            state.resources.diskGB = UInt64(clamping: next)
             return true
         default:
             return false
@@ -744,14 +744,14 @@ final class ComputerLoomPage: DictatorLoomPage {
         case "memory":
             let maxGB = max(2, Int(limits.memoryMB / 1024))
             let next = min(maxGB, max(2, value))
-            let nextMB = UInt64(next) * 1024
+            let nextMB = UInt64(clamping: next) * 1024
             guard nextMB != state.resources.memoryMB else { return false }
             state.resources.memoryMB = nextMB
             return true
         case "disk":
             let minGB = Int(controller.resources.diskGB)
             let maxGB = max(512, minGB)
-            let next = UInt64(min(maxGB, max(minGB, value)))
+            let next = UInt64(clamping: min(maxGB, max(minGB, value)))
             guard next != state.resources.diskGB else { return false }
             state.resources.diskGB = next
             return true

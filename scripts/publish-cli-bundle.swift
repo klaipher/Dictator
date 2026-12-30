@@ -11,7 +11,7 @@ let destination = CommandLine.arguments[2]
 if rename(staged, destination) != 0 {
     let failure = errno
     let occupied = failure == EEXIST || failure == ENOTEMPTY
-    guard occupied, renamex_np(staged, destination, UInt32(RENAME_SWAP)) == 0 else {
+    guard occupied, renamex_np(staged, destination, UInt32(clamping: RENAME_SWAP)) == 0 else {
         let code = occupied ? errno : failure
         let detail = POSIXErrorCode(rawValue: code).map { POSIXError($0).localizedDescription } ?? "error \(code)"
         FileHandle.standardError.write(Data("couldn't publish CLI bundle: \(detail)\n".utf8))

@@ -3,6 +3,7 @@ import AVFoundation
 import HarnessCore
 import Speech
 
+// Sendable: `lock` guards the state; the one who sets the value keeps nothing of it.
 final class SetupReply<T>: @unchecked Sendable {
     enum Stage {
         case waiting

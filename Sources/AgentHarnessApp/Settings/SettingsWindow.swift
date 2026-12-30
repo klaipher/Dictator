@@ -385,8 +385,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     static func show(_ section: Section? = nil, focus: String? = nil, from source: NSRect? = nil) {
         SettingsTheme.apply()
-        let settings = shared ?? SettingsWindow(controller: HarnessController.shared)
-        shared = settings
+        let settings = current()
         settings.scaleChanged()
         if let section {
             settings.open(section, focus: focus)
@@ -415,7 +414,13 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if shared?.window.isVisible != true || shared?.window.isMiniaturized == true {
             show()
         }
-        return shared!.window
+        return current().window
+    }
+
+    private static func current() -> SettingsWindow {
+        let settings = shared ?? SettingsWindow(controller: HarnessController.shared)
+        shared = settings
+        return settings
     }
 
     static func route(_ value: String) {

@@ -2,10 +2,10 @@ import Foundation
 import CoreGraphics
 import HarnessCore
 import os
+import Synchronization
 
 enum DictationRouteHandler {
-    static let feedLock = NSLock()
-    nonisolated(unsafe) static var feeding = false
+    static let feeding = Mutex(false)
 
     static func onMain<T>(_ work: @MainActor () -> T) -> T {
         if Thread.isMainThread {
@@ -178,7 +178,7 @@ enum DictationRouteHandler {
         case .failure(let error):
             return (error.status, error.json)
         }
-        let claimed = feedLock.withLock { () -> Bool in
+        let claimed = feeding.withLock { feeding -> Bool in
             guard !feeding else { return false }
             feeding = true
             return true
@@ -186,7 +186,7 @@ enum DictationRouteHandler {
         guard claimed else {
             return (409, ["error": "another feed is running"])
         }
-        defer { feedLock.withLock { feeding = false } }
+        defer { feeding.withLock { $0 = false } }
         let ready = onMain { DictationController.shared.canStart && !DictationController.shared.isBusy }
         guard ready else {
             return (409, ["error": "dictation can't start now", "readiness": readiness()])

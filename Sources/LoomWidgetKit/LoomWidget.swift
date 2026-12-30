@@ -191,7 +191,8 @@ public enum LoomWidget {
                                            frame: NSRect(x: 0, y: 0, width: w, height: h))
             }
             view.setPlaybackActive(true)
-            view.onEmit = { [unowned view] name, values in
+            view.onEmit = { [weak view] name, values in
+                guard let view else { return }
                 let redactor = view.runtime.redactor()
                 events.append(["event": name, "args": values.map { redactor.value($0).jsonObject }])
             }

@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import HarnessCore
 
+// Sendable: the state is used on `queue` only.
 final class DictationSoundPlayer: @unchecked Sendable {
     static let shared = DictationSoundPlayer()
 

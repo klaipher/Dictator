@@ -9,6 +9,7 @@ protocol DictationEditableField: Sendable {
     func insert(_ text: String) -> Bool
 }
 
+// Sendable: only `let`; the Accessibility calls may come from any thread.
 struct DictationField: DictationEditableField, @unchecked Sendable {
     static let timeout: Float = 0.3
     static let roles: Set<String> = [kAXTextAreaRole as String, kAXTextFieldRole as String, kAXComboBoxRole as String]
@@ -105,6 +106,7 @@ struct DictationField: DictationEditableField, @unchecked Sendable {
     }
 }
 
+// Sendable: `lock` guards the state; the field is Sendable.
 final class DictationFieldEditor: @unchecked Sendable {
     let field: any DictationEditableField
     private let lock = NSLock()

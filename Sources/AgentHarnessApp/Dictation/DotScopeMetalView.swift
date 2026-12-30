@@ -10,6 +10,7 @@ struct DotScopeDraw {
     var dark: Bool
 }
 
+// Sendable: the renderer is made on one thread and then given to the main actor for good.
 final class DotScopeRendererBox: @unchecked Sendable {
     let renderer: DotScopeRenderer?
 

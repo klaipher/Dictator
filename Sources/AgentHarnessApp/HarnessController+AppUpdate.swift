@@ -104,7 +104,11 @@ extension HarnessController {
         appUpdateChecking = true
         updates.requestCheck()
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: 60_000_000_000)
+            } catch {
+                logFailure("wait for the check", error)
+            }
             self?.appUpdateChecking = false
         }
     }

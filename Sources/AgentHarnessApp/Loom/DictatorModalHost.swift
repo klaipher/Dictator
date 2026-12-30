@@ -67,6 +67,7 @@ class DictatorModalController: NSObject, NSWindowDelegate {
     private var backingView: NSView?
     private(set) var isViewLoaded = false
     private var presentedAsSheet = false
+    // Sendable: the main actor sets it; `deinit` reads it when nobody else holds the object.
     nonisolated(unsafe) private var keyMonitor: Any?
 
     var view: NSView {
