@@ -39,6 +39,7 @@ let package = Package(
                 "LocalAgent",
                 .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramContext", package: "TelegramContext"),
+                .product(name: "TelegramLinks", package: "TelegramLinks"),
                 .product(name: "ImageDecodeServer", package: "ImageDecodeXPC"),
             ],
             path: "Tests/LocalAgentTests"),
