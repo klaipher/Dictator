@@ -69,7 +69,8 @@ public struct TelegramBotStatus: Equatable {
     public init() {}
 }
 
-public final class TelegramBotRunner {
+// `@unchecked Sendable`: `condition` guards the state; the hooks but `onChange` are set before the object is shared.
+public final class TelegramBotRunner: @unchecked Sendable {
     public static let chat = "-268268"
     public static let inlineChat = "-268269"
     public static let chats: Set<String> = [chat, inlineChat]
@@ -232,7 +233,7 @@ public final class TelegramBotRunner {
     public var designHistory: ((_ action: String, _ screen: String) -> Result<[String: Any], HarnessFailure>)?
     private var designCards: [String: TelegramBotDesignCard] = [:]
     public var macLanguages: () -> [String] = TelegramBotLanguages.mac
-    public var onChange: (() -> Void)?
+    @LockGuarded public var onChange: (() -> Void)?
     private(set) var loops = 0
 
     public init(secrets: any TelegramBotSecrets, transport: any TelegramBotTransport, url: URL?, journal: Journal, now: @escaping () -> Date = Date.init, backoff: TelegramBotBackoff = TelegramBotBackoff(), pollTimeout: Int = TelegramBotRunner.pollTimeout, albumWait: TimeInterval = TelegramBotRunner.albumWait) {

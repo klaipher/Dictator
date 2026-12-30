@@ -362,7 +362,8 @@ public final class MCPStdioClient: MCPConnection {
     }
 }
 
-public final class MacMCPServers {
+// `@unchecked Sendable`: `lock` guards the state; the hooks but `onChange` are set before the object is shared.
+public final class MacMCPServers: @unchecked Sendable {
     public static let rules = ["allow", "confirm", "deny"]
     public static let maximumServers = 20
     public static let onByDefault = ["mac-apps"]
@@ -442,7 +443,7 @@ public final class MacMCPServers {
     public let files = MacFileGate()
     public let renderer: MacRenderer
     public let claudeCode: ClaudeCodeRunner
-    public var onChange: (() -> Void)? {
+    @LockGuarded public var onChange: (() -> Void)? {
         didSet {
             claudeCode.onChange = onChange
         }

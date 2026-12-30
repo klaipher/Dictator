@@ -46,7 +46,8 @@ public struct ConversationTurn: Codable, Equatable {
     }
 }
 
-public final class UserMemory {
+// `@unchecked Sendable`: `lock` guards the state; `index` is set before the object is shared.
+public final class UserMemory: @unchecked Sendable {
     public static let maxItems = 400
     public static let maxTextLength = 500
     public static let cardLimit = 1200
@@ -68,7 +69,7 @@ public final class UserMemory {
     private var saveScheduled = false
     private let now: () -> Date
     private var stored = Stored(items: [], turns: [], lastReflection: nil, historyMarkersCleaned: true, nextId: 1)
-    public var onChange: (() -> Void)?
+    @LockGuarded public var onChange: (() -> Void)?
     public var index: MemoryIndex?
 
     public init(url: URL?, journal: Journal, now: @escaping () -> Date = Date.init) {

@@ -336,7 +336,8 @@ public struct DeepMemoryStatus {
     }
 }
 
-public final class DeepMemory {
+// `@unchecked Sendable`: `lock` guards the state; the hooks are set before the object is shared.
+public final class DeepMemory: @unchecked Sendable {
     public static let bank = "telegram-user"
     public static let contextTimeout: TimeInterval = 1.5
     public static let recallTimeout: TimeInterval = 15
@@ -393,7 +394,7 @@ public final class DeepMemory {
     public var redact: (String) -> String = { $0 }
     public var isEnabled: () -> Bool = { true }
     public var readLog: (Int) -> Result<String, HarnessFailure> = { _ in .failure(HarnessFailure("the log is not available")) }
-    public var onChange: (() -> Void)?
+    @LockGuarded public var onChange: (() -> Void)?
 
     public init(stateURL: URL?, journal: Journal, connect: @escaping () throws -> Int32) {
         self.stateURL = stateURL

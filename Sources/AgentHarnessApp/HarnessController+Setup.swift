@@ -1,6 +1,6 @@
 import AppKit
 import AVFoundation
-@preconcurrency import HarnessCore
+import HarnessCore
 import Speech
 
 final class SetupReply<T>: @unchecked Sendable {

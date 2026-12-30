@@ -12,7 +12,9 @@ public enum HarnessPhase: String {
     case failed
 }
 
-public final class Harness {
+// `@unchecked Sendable`: every `var` is behind `stateLock`, `configLock` or `clientServersLock`, behind its own lock
+// (`@LockGuarded`), or set in `init` and never again. The objects it owns have locks of their own.
+public final class Harness: @unchecked Sendable {
     public let paths: HarnessPaths
     public let journal: Journal
     public let incidents: HarnessIncidents
@@ -38,7 +40,11 @@ public final class Harness {
     public private(set) var appHooks: AppHooks!
     public let dictationRoutes = DictationRouteHook()
     public let setupRoutes = SetupRouteHook()
-    lazy var pairingKeys = SealKey(secrets: secrets, account: PairingSeal.keyAccount)
+    private let pairingKeysValue = LockGuardedLazy<SealKey>()
+    var pairingKeys: SealKey {
+        get { pairingKeysValue.get { SealKey(secrets: secrets, account: PairingSeal.keyAccount) } }
+        set { pairingKeysValue.set(newValue) }
+    }
     var activeSealValue: StateSeal?
     var deferredPairingMigrationValue = false
     var pairingRenewalValue = false
@@ -54,18 +60,18 @@ public final class Harness {
     public private(set) var macMCP: MacMCPServers!
     public private(set) var telegramBot: TelegramBotRunner!
     let stateLock = NSLock()
-    var machine: HarnessVirtualMachine?
-    var currentMachine: HarnessVirtualMachine?
-    var currentLink: AgentLink?
+    @LockGuarded var machine: HarnessVirtualMachine?
+    @LockGuarded var currentMachine: HarnessVirtualMachine?
+    @LockGuarded var currentLink: AgentLink?
     var pendingRestart: [String]?
     var lockdownValue: Bool?
     var defaultPluginFailures = PluginFailures(url: nil)
-    var pendingDiskPlugins = PendingDiskPlugins(url: nil)
-    var defaultBatchFailed = false
-    var currentProxy: ProxyServer?
+    @LockGuarded var pendingDiskPlugins = PendingDiskPlugins(url: nil)
+    @LockGuarded var defaultBatchFailed = false
+    @LockGuarded var currentProxy: ProxyServer?
     var remoteListener: RemoteProxyListener?
     var remoteTunnel: SSHTunnelSupervisor?
-    var remoteAgentSocketOverride: String?
+    @LockGuarded var remoteAgentSocketOverride: String?
     var remoteStopCompletion: ((Result<Void, any Error>) -> Void)?
     var remoteBooted = false
     var phaseValue: HarnessPhase
@@ -87,30 +93,50 @@ public final class Harness {
     private var sharedControlStarted = false
     private var sharedControlDesired = false
     private var sharedControlFailed = false
-    private var signalSources: [any DispatchSourceSignal] = []
-    public var handlesSignals = true
-    public var confirmMacScript: (MacConfirmation) -> Bool = { _ in false }
+    @LockGuarded private var signalSources: [any DispatchSourceSignal] = []
+    @LockGuarded public var handlesSignals = true
+    @LockGuarded public var confirmMacScript: (MacConfirmation) -> Bool = { _ in false }
     public let injectionGuard = InjectionGuard()
     public let integrity = IntegrityWatch()
     public let guardianRunner: ActionBroker
-    public var onCredentialsChanged: (() -> Void)?
-    public var onTelegramPermissionsChanged: (() -> Void)?
-    public var onPhaseChange: (() -> Void)?
-    public var onPluginInstallProgress: ((PluginInstallProgress?) -> Void)?
-    public var onPairingChanged: (() -> Void)?
-    public var onUnresponsive: (() -> Void)?
-    public var onShowWindow: ((String) -> Void)?
-    public var onRestartRequested: (() -> Void)?
-    public var keyValidator = LLMKeyValidator()
+    @LockGuarded public var onCredentialsChanged: (() -> Void)?
+    @LockGuarded public var onTelegramPermissionsChanged: (() -> Void)?
+    @LockGuarded public var onPhaseChange: (() -> Void)?
+    @LockGuarded public var onPluginInstallProgress: ((PluginInstallProgress?) -> Void)?
+    @LockGuarded public var onPairingChanged: (() -> Void)?
+    @LockGuarded public var onUnresponsive: (() -> Void)?
+    @LockGuarded public var onShowWindow: ((String) -> Void)?
+    @LockGuarded public var onRestartRequested: (() -> Void)?
+    @LockGuarded public var keyValidator = LLMKeyValidator()
     public let modelEffortStore = ModelEffortStore()
-    public lazy var remoteCredentials = RemoteCredentials(secrets: secrets)
+    private let remoteCredentialsValue = LockGuardedLazy<RemoteCredentials>()
+    public var remoteCredentials: RemoteCredentials {
+        get { remoteCredentialsValue.get { RemoteCredentials(secrets: secrets) } }
+        set { remoteCredentialsValue.set(newValue) }
+    }
     public let designModels = DesignModelChoice()
     public let designChanges = DesignChanges()
-    public lazy var designSheets = DesignCheatSheets(url: paths.root.appendingPathComponent("design-cheatsheet.json"))
-    public lazy var chatGPT: ChatGPTAccount = watching(ChatGPTAccount(store: KeychainChatGPTStore(secrets: secrets), journal: journal))
-    public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
+    private let designSheetsValue = LockGuardedLazy<DesignCheatSheets>()
+    public var designSheets: DesignCheatSheets {
+        get { designSheetsValue.get { DesignCheatSheets(url: paths.root.appendingPathComponent("design-cheatsheet.json")) } }
+        set { designSheetsValue.set(newValue) }
+    }
+    private let chatGPTValue = LockGuardedLazy<ChatGPTAccount>()
+    public var chatGPT: ChatGPTAccount {
+        get { chatGPTValue.get { watching(ChatGPTAccount(store: KeychainChatGPTStore(secrets: secrets), journal: journal)) } }
+        set { chatGPTValue.set(newValue) }
+    }
+    private let chatGPTSignInValue = LockGuardedLazy<ChatGPTSignIn>()
+    public var chatGPTSignIn: ChatGPTSignIn {
+        get { chatGPTSignInValue.get { ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) } } }
+        set { chatGPTSignInValue.set(newValue) }
+    }
     public let gmail: GoogleAccount
-    public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
+    private let gmailSignInValue = LockGuardedLazy<GoogleSignIn>()
+    public var gmailSignIn: GoogleSignIn {
+        get { gmailSignInValue.get { GoogleSignIn(account: gmail) { url in Harness.open(url) } } }
+        set { gmailSignInValue.set(newValue) }
+    }
     private(set) var macApps: [MacAppPlugin: MacAppTools] = [:]
 
     public func macAppStatus(_ plugin: MacAppPlugin) -> MacAppStatus { macApps[plugin]?.status ?? .disconnected }
@@ -132,8 +158,16 @@ public final class Harness {
     public let googleCalendar: GoogleAccount
     public let calendarSignIn: GoogleSignIn
     public let telegramAssets = TelegramAssets()
-    public lazy var hermesReleases = HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json"))
-    public lazy var memoryModels = makeMemoryModelStore()
+    private let hermesReleasesValue = LockGuardedLazy<HermesReleases>()
+    public var hermesReleases: HermesReleases {
+        get { hermesReleasesValue.get { HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json")) } }
+        set { hermesReleasesValue.set(newValue) }
+    }
+    private let memoryModelsValue = LockGuardedLazy<MemoryModelStore>()
+    public var memoryModels: MemoryModelStore {
+        get { memoryModelsValue.get { makeMemoryModelStore() } }
+        set { memoryModelsValue.set(newValue) }
+    }
 
     func makeMemoryModelStore() -> MemoryModelStore {
         let shared = TelegramAssets.folder(TelegramAssets.sharedFolder(paths), name: MemoryModels.assetName, fingerprint: MemoryModels.fingerprint)
@@ -175,11 +209,15 @@ public final class Harness {
     var configCache: (stamp: String, config: HarnessConfig)?
     private var pluginsCache: (stamp: String, store: PluginStore)?
     private(set) var configReads = 0
-    var storageVolume = VMStorage.Volume.inspect
+    @LockGuarded var storageVolume = VMStorage.Volume.inspect
     var storageMoving = false
-    public var onAgentBehind: ((HermesRelease) -> Void)?
-    public var onGoogleChanged: (() -> Void)?
-    public lazy var phoneCalls = PhoneCalls(providers: [BlandProvider(), SpekoProvider()], secrets: secrets, url: paths.root.appendingPathComponent("phone.json"), journal: journal)
+    @LockGuarded public var onAgentBehind: ((HermesRelease) -> Void)?
+    @LockGuarded public var onGoogleChanged: (() -> Void)?
+    private let phoneCallsValue = LockGuardedLazy<PhoneCalls>()
+    public var phoneCalls: PhoneCalls {
+        get { phoneCallsValue.get { PhoneCalls(providers: [BlandProvider(), SpekoProvider()], secrets: secrets, url: paths.root.appendingPathComponent("phone.json"), journal: journal) } }
+        set { phoneCallsValue.set(newValue) }
+    }
 
     public static let provisionStallTimeout: TimeInterval = 600
     public static let provisionAttempts = 3

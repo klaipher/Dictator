@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import EventKit
-@preconcurrency import HarnessCore
+import HarnessCore
 import Virtualization
 
 @MainActor
@@ -2235,14 +2235,14 @@ extension HarnessController {
     func runAgentUpdate(to target: HermesRelease, trigger: AgentUpdateTrigger) {
         guard let harness, agentUpdateStep == nil, harness.beginUpdate() else { return }
         agentUpdateStep = .waitingForIdle
-        let driver = HarnessUpdateDriver(harness: harness, stop: { [weak self] in
-            self?.stopForUpdate(harness) ?? .failure(HarnessFailure(CoreL10n.message("lifecycle.app.closing")))
-        }, start: { [weak self] in
-            self?.startForUpdate(harness) ?? .failure(HarnessFailure(CoreL10n.message("lifecycle.app.closing")))
-        })
         harness.journal.log("update", "Hermes \(target.tag) update started (\(trigger.reason))")
         let channel = (try? harness.loadConfig().hermesChannel) ?? "stable"
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let driver = HarnessUpdateDriver(harness: harness, stop: { [weak self] in
+                self?.stopForUpdate(harness) ?? .failure(HarnessFailure(CoreL10n.message("lifecycle.app.closing")))
+            }, start: { [weak self] in
+                self?.startForUpdate(harness) ?? .failure(HarnessFailure(CoreL10n.message("lifecycle.app.closing")))
+            })
             let report = AgentUpdater(driver: driver).runReport(target: target, channel: channel) { step in
                 DispatchQueue.main.async { self?.agentUpdateStep = step }
             }

@@ -18,13 +18,13 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
     var pluginInstallLog: URL?
     private let display: Bool
     let statsSessionID = UUID()
-    public private(set) var machine: VZVirtualMachine?
+    @LockGuarded public private(set) var machine: VZVirtualMachine?
     private let listener = VZVirtioSocketListener()
     private var consoleHandle: FileHandle?
-    public var onStop: ((any Error?) -> Void)?
-    public var stopRequested = false
-    public var stopFailure: String?
-    public private(set) var neverStarted = false
+    @LockGuarded public var onStop: ((any Error?) -> Void)?
+    @LockGuarded public var stopRequested = false
+    @LockGuarded public var stopFailure: String?
+    @LockGuarded public private(set) var neverStarted = false
 
     public init(paths: HarnessPaths, config: HarnessConfig, mode: Mode, proxy: ProxyServer, journal: Journal, disk: URL? = nil, display: Bool = false) {
         self.paths = paths
@@ -117,7 +117,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
         }
     }
 
-    public private(set) var wasForced = false
+    @LockGuarded public private(set) var wasForced = false
 
     private var startDescription: String {
         switch mode {

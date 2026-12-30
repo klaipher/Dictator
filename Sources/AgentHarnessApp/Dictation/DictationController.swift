@@ -1,6 +1,6 @@
 import AppKit
 import AVFoundation
-@preconcurrency import HarnessCore
+import HarnessCore
 import Speech
 import Virtualization
 import Combine
