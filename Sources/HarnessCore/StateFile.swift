@@ -33,11 +33,11 @@ final class IdCounter {
     }
 
     func take(after ids: [Int]) -> Int {
-        let saved = last ?? url.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
+        let saved = last ?? url.flatMap { return try? String(contentsOf: $0, encoding: .utf8) }.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 0
         let id = max(saved, ids.max() ?? 0) + 1
         last = id
         if let url {
-            try? String(id).write(to: url, atomically: true, encoding: .utf8)
+            attempt("write a file") { try String(id).write(to: url, atomically: true, encoding: .utf8) }
         }
         return id
     }

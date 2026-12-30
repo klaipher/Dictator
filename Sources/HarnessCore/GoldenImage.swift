@@ -62,7 +62,7 @@ struct GoldenImage {
 
     static func digest(_ url: URL) throws -> String {
         let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
+        defer { attempt("close a file") { try file.close() } }
         var hash = SHA256()
         try TelegramAssets.readChunks(file, size: 4 << 20) { bytes in
             hash.update(data: bytes)
@@ -74,7 +74,7 @@ struct GoldenImage {
     static func read<T: Decodable>(_ type: T.Type, from file: URL) throws -> T {
         guard try size(file) <= 128 * 1024 else { throw HarnessFailure("Golden manifest is too large") }
         let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let data = try handle.read(upToCount: 128 * 1024 + 1) ?? Data()
         guard data.count <= 128 * 1024 else { throw HarnessFailure("Golden manifest is too large") }
         return try JSONDecoder().decode(type, from: data)
@@ -106,7 +106,7 @@ struct GoldenImage {
         let saved = cache.appendingPathComponent(Self.manifestName)
         if let local = try? load(saved) { return local }
         let temporary = cache.appendingPathComponent(UUID().uuidString)
-        defer { try? manager.removeItem(at: temporary) }
+        defer { manager.removeIfPresent(at: temporary) }
         let task = try curl(source, to: temporary, options: ["--max-time", "12", "--max-filesize", "131072"])
         task.waitUntilExit()
         guard task.terminationStatus == 0 else { throw HarnessFailure("Golden catalog unavailable for build \(build)") }
@@ -136,7 +136,7 @@ struct GoldenImage {
         if verified(archive) { return (layer, archive) }
         func importArchive(_ source: URL) -> Bool {
             let temporary = archive.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
-            defer { try? manager.removeItem(at: temporary) }
+            defer { manager.removeIfPresent(at: temporary) }
             do {
                 guard TelegramAssets.regularFileSize(source) == layer.archive.bytes else { return false }
                 try manager.copyItem(at: source, to: temporary)
@@ -176,7 +176,7 @@ struct GoldenImage {
             let partial = folder.appendingPathComponent(layer.archive.sha256 + ".part")
             try download(source.appendingPathComponent(layer.archive.name), to: partial, bytes: layer.archive.bytes)
             guard verified(partial) else {
-                try? manager.removeItem(at: partial)
+                manager.removeIfPresent(at: partial)
                 throw HarnessFailure("Invalid \(name) SHA-256")
             }
             try Harness.replace(archive, with: partial)
@@ -215,7 +215,7 @@ struct GoldenImage {
                 return
             }
             if task.terminationStatus == 33 || task.terminationStatus == 22 || previous >= bytes {
-                try? FileManager.default.removeItem(at: partial)
+                FileManager.default.removeIfPresent(at: partial)
             }
             if attempt == 1 { journal.log("golden", "download interrupted at \(previous) bytes (curl \(task.terminationStatus)); retrying") }
         }
@@ -239,7 +239,7 @@ struct GoldenImage {
         stage(.unpacking(0))
         let output = paths.vm.appendingPathComponent("golden-working.raw.partial")
         if manager.fileExists(atPath: output.path) { try manager.removeItem(at: output) }
-        defer { try? manager.removeItem(at: output) }
+        defer { manager.removeIfPresent(at: output) }
         let script = #"set -o pipefail; ulimit -f "$1" && /usr/bin/tar -xOf "$4" dictator-arm64.raw.zst | "$2" -q -d --long=27 --sparse -o "$3""#
         let errors = Pipe()
         let task = try Self.process(URL(fileURLWithPath: "/bin/bash"), ["-c", script, "golden", String((rawBytes + 1023) / 1024), decoder.path, output.path, archive.path], errors: errors)
@@ -267,7 +267,7 @@ struct GoldenImage {
         if diskBytes > rawBytes {
             do {
                 let file = try FileHandle(forWritingTo: output)
-                defer { try? file.close() }
+                defer { attempt("close a file") { try file.close() } }
                 try file.truncate(atOffset: UInt64(diskBytes))
             } catch {
                 let size = VMStorage.sizeMessage(output, expected: diskBytes, actual: TelegramAssets.regularFileSize(output), format: volume.name)

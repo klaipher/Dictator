@@ -444,7 +444,7 @@ public final class DeepMemory: @unchecked Sendable {
         var limit = timeval(tv_sec: seconds, tv_usec: Int32((timeout - Double(seconds)) * 1_000_000))
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
-        let payload = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
+        let payload = body.flatMap { return try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
         var head = "\(method) \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(HarnessPlugins.memoryPort)\r\nAccept: application/json\r\nConnection: close\r\n"
         if body != nil {
             head += "Content-Type: application/json\r\n"
@@ -1045,8 +1045,8 @@ public final class DeepMemory: @unchecked Sendable {
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try? FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(state).write(to: stateURL, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stateURL.path)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try encoder.encode(state).write(to: stateURL, options: .atomic) }
+        attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stateURL.path) }
     }
 }

@@ -45,7 +45,7 @@ public struct PluginFailures {
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try? encoder.encode(entries).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(entries).write(to: url, options: .atomic) }
     }
 }
 
@@ -86,6 +86,6 @@ public struct PendingDiskPlugins {
 
     private func save() {
         guard let url else { return }
-        try? JSONEncoder().encode(entries).write(to: url, options: .atomic)
+        attempt("write a file") { try JSONEncoder().encode(entries).write(to: url, options: .atomic) }
     }
 }

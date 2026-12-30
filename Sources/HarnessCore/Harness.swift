@@ -378,7 +378,7 @@ public final class Harness: @unchecked Sendable {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
             process.arguments = [url.absoluteString]
-            try? process.run()
+            attempt("start a process") { try process.run() }
         }
         macMCP.secrets = { [weak self] in self?.vault.values ?? [:] }
         macMCP.confirm = { [weak self] confirmation in self?.confirmMacScript(confirmation) ?? false }
@@ -1557,9 +1557,9 @@ public final class Harness: @unchecked Sendable {
     }
 
     func resetDisk() throws {
-        try? FileManager.default.removeItem(at: paths.disk)
-        try? FileManager.default.removeItem(at: paths.sessions)
-        try? FileManager.default.removeItem(at: paths.runningMarker)
+        FileManager.default.removeIfPresent(at: paths.disk)
+        FileManager.default.removeIfPresent(at: paths.sessions)
+        FileManager.default.removeIfPresent(at: paths.runningMarker)
     }
 
     public func status() throws -> String {

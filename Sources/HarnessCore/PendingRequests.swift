@@ -267,7 +267,7 @@ public final class PendingRequests {
         guard let url else {
             return
         }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(entries).write(to: url, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try JSONEncoder().encode(entries).write(to: url, options: .atomic) }
     }
 }

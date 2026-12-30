@@ -205,7 +205,7 @@ extension LocalAgentActionDispatcher {
                 }
                 let canProbe = self.lockdownCategory.map { LockdownMode.effectiveRule(for: $0, scope: .extended) == .allow } ?? true
                 let probe: Result<Any?, LocalAgentActionError> = canProbe ? self.environment.runInMiniApp(app.id, script: LocalAgentMiniAppScript.label, arguments: arguments, pageWorld: false) : .success(nil)
-                let found = (try? probe.get()).flatMap { ($0 as? String)?.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                let found = (try? probe.get()).flatMap { ($0 as? String)?.data(using: .utf8) }.flatMap { return try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                 let label = found?["label"] as? String ?? text ?? ""
                 let sensitive = LocalAgentActionDispatcher.isSensitiveMiniAppLabel(label)
                 let effective: LocalAgentRule = sensitive ? .confirm : rule
@@ -301,7 +301,7 @@ extension LocalAgentActionDispatcher {
                 return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.miniAppActions.runCodeInMiniAppQuestion, text: L.miniAppActions.runCodeConfirmation(app.title, preview), actionTitle: L.miniAppActions.run)).flatMap { () -> Result<Any, LocalAgentActionError> in
                     self.environment.runInMiniApp(app.id, script: LocalAgentMiniAppScript.custom(script), arguments: [:], pageWorld: true).map { value -> Any in
                         let text = value as? String ?? "null"
-                        let parsed = text.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.fragmentsAllowed]) }
+                        let parsed = text.data(using: .utf8).flatMap { return try? JSONSerialization.jsonObject(with: $0, options: [.fragmentsAllowed]) }
                         if text.count > 20000 {
                             return ["app": app.json, "result": String(text.prefix(20000)), "truncated": true]
                         }

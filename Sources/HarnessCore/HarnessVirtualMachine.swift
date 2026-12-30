@@ -108,7 +108,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
         }
         guard let machine else { return }
         if graceful, machine.canRequestStop {
-            try? machine.requestStop()
+            attempt("stop the virtual machine") { try machine.requestStop() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
                 self?.forceStop()
             }
@@ -190,8 +190,8 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
         configuration.storageDevices = storage
 
         if let size = (try? FileManager.default.attributesOfItem(atPath: paths.console.path))?[.size] as? Int, size > 0 {
-            try? FileManager.default.removeItem(at: paths.previousConsole)
-            try? FileManager.default.moveItem(at: paths.console, to: paths.previousConsole)
+            FileManager.default.removeIfPresent(at: paths.previousConsole)
+            attempt("move a file") { try FileManager.default.moveItem(at: paths.console, to: paths.previousConsole) }
         }
         FileManager.default.createFile(atPath: paths.console.path, contents: nil)
         let console = try FileHandle(forWritingTo: paths.console)

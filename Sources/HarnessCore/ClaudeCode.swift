@@ -102,7 +102,7 @@ public final class ClaudeCodeRunner {
         let value = stored
         condition.unlock()
         if let url, let data = try? JSONEncoder().encode(value) {
-            try? data.write(to: url, options: .atomic)
+            attempt("write a file") { try data.write(to: url, options: .atomic) }
         }
         onChange?()
     }

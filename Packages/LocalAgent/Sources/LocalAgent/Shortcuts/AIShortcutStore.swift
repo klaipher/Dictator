@@ -298,9 +298,9 @@ public final class AIShortcutStore {
         guard let file, !storageUnavailable else {
             return
         }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true) }
         if let data = try? JSONEncoder().encode(stored) {
-            try? AIAssistantEncryptedStorage.write(data, to: file)
+            attempt("write a file") { try AIAssistantEncryptedStorage.write(data, to: file) }
         }
     }
 }

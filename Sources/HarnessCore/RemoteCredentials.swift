@@ -39,7 +39,7 @@ public final class RemoteCredentials {
         do {
             try write(RemoteCredentials.proxyTokenAccount, fresh.1)
         } catch {
-            try? write(RemoteCredentials.agentKeyAccount, previousAgentKey ?? "")
+            attempt("save a value") { try write(RemoteCredentials.agentKeyAccount, previousAgentKey ?? "") }
             throw error
         }
         return fresh

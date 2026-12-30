@@ -129,7 +129,7 @@ public final class GoogleAccount {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        let value = read().flatMap { try? decoder.decode(GoogleCredentials.self, from: Data($0.utf8)) }
+        let value = read().flatMap { return try? decoder.decode(GoogleCredentials.self, from: Data($0.utf8)) }
         if let value {
             cached = .some(value)
             missingCheckedAt = nil
@@ -295,7 +295,7 @@ public final class GoogleAccount {
             if code == "invalid_grant" || code == "unauthorized_client" {
                 lock.lock()
                 if loadLocked()?.refreshToken == used {
-                    try? saveLocked(nil)
+                    attempt("save the state") { try saveLocked(nil) }
                     cached = .some(nil)
                 }
                 renewalFailedAt = nil
@@ -346,7 +346,7 @@ public final class GoogleAccount {
         credentials.accessToken = nil
         credentials.expiresAt = nil
         cached = .some(credentials)
-        try? saveLocked(credentials)
+        attempt("save the state") { try saveLocked(credentials) }
     }
 
     func endSignIn(rejected token: String) throws {

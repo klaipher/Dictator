@@ -101,7 +101,7 @@ public enum TelegramBotSecurityLog {
         if let size = (try? manager.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue, size + data.count > maxBytes, let existing = try? Data(contentsOf: url) {
             let keep = existing.suffix(maxBytes / 2)
             let start = keep.firstIndex(of: UInt8(ascii: "\n")).map { keep.index(after: $0) } ?? keep.startIndex
-            try? Data(keep[start...]).write(to: url, options: .atomic)
+            attempt("write a file") { try Data(keep[start...]).write(to: url, options: .atomic) }
         }
         if !manager.fileExists(atPath: url.path) {
             manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
@@ -109,8 +109,8 @@ public enum TelegramBotSecurityLog {
         guard let handle = try? FileHandle(forWritingTo: url) else {
             return
         }
-        defer { try? handle.close() }
-        _ = try? handle.seekToEnd()
-        try? handle.write(contentsOf: data)
+        defer { attempt("close a file") { try handle.close() } }
+        attempt("seek in a file") { _ = try handle.seekToEnd() }
+        attempt("write a file") { try handle.write(contentsOf: data) }
     }
 }

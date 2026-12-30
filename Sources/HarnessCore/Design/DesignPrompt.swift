@@ -166,7 +166,7 @@ public final class DesignCheatSheets {
         memory = nil
         lock.unlock()
         if let url {
-            try? FileManager.default.removeItem(at: url)
+            FileManager.default.removeIfPresent(at: url)
         }
     }
 
@@ -213,7 +213,7 @@ public final class DesignCheatSheets {
         memory = stored
         lock.unlock()
         if let url, let data = try? JSONEncoder().encode(stored) {
-            try? data.write(to: url, options: .atomic)
+            attempt("write a file") { try data.write(to: url, options: .atomic) }
         }
         return (text, false, key)
     }

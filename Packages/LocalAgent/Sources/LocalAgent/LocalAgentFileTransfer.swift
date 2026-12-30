@@ -292,7 +292,7 @@ public struct LocalAgentTransferFolder: Equatable, Sendable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var target = url
-        try? target.setResourceValues(values)
+        attempt("set file properties") { try target.setResourceValues(values) }
     }
 
     static func randomName() -> String? {

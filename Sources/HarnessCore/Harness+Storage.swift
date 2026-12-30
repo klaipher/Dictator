@@ -55,7 +55,7 @@ extension Harness {
             return .failure(HarnessFailure(CoreL10n.message("storage.the.vm.couldn.t.be.removed", error.localizedDescription)))
         }
         memoryModels = makeMemoryModelStore()
-        try? FileManager.default.removeItem(at: paths.sessions)
+        FileManager.default.removeIfPresent(at: paths.sessions)
         journal.log("reset", "the VM was removed from \(paths.storageRoot.path) (\(VMStorage.bytes(freed)) freed); settings, keys and memory are kept, Set Up VM builds a new one")
         setPhase(idlePhase)
         return .success(freed)
@@ -69,7 +69,7 @@ extension Harness {
             journal.log("storage", problem)
             setPhase(.failed, paths.localizedStorageProblem ?? problem)
         } else if phase == .failed, VMStorage.isMissingMessage(phaseDetail) {
-            try? paths.prepare()
+            attempt("create the folders") { try paths.prepare() }
             journal.log("storage", "the VM's drive is back")
             setPhase(idlePhase)
         }
@@ -212,7 +212,7 @@ extension Harness {
             paths.useStorage(folder == nil ? nil : target)
         } catch {
             for directory in created {
-                try? manager.removeItem(at: directory)
+                manager.removeIfPresent(at: directory)
             }
             for directory in saved {
                 let original = backup.appendingPathComponent(directory.lastPathComponent)
@@ -223,18 +223,18 @@ extension Harness {
                 }
             }
             if (try? manager.contentsOfDirectory(atPath: backup.path))?.isEmpty == true {
-                try? manager.removeItem(at: backup)
+                manager.removeIfPresent(at: backup)
             }
             journal.log("storage", "moving the VM failed: \(error)")
             return .failure(error as? HarnessFailure ?? HarnessFailure(error))
         }
         memoryModels = makeMemoryModelStore()
-        if !saved.isEmpty { try? manager.removeItem(at: backup) }
+        if !saved.isEmpty { manager.removeIfPresent(at: backup) }
         for directory in VMStorage.movedDirectories {
-            try? manager.removeItem(at: source.appendingPathComponent(directory, isDirectory: true))
+            manager.removeIfPresent(at: source.appendingPathComponent(directory, isDirectory: true))
         }
         if VMStorage.folderNames.contains(source.lastPathComponent), (try? manager.contentsOfDirectory(atPath: source.path))?.filter({ $0 != ".DS_Store" }).isEmpty ?? false {
-            try? manager.removeItem(at: source)
+            manager.removeIfPresent(at: source)
         }
         journal.log("storage", "the VM now lives in \(target.path)")
         return .success(target)

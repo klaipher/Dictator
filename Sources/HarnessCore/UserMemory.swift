@@ -760,7 +760,7 @@ public final class UserMemory: @unchecked Sendable {
             journal.log("memory", "could not save rolling memory: \(error.localizedDescription)")
             return false
         }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
         return true
     }
 }

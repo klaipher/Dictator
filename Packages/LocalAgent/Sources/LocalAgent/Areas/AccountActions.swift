@@ -396,7 +396,7 @@ extension TelegramAgentEnvironment {
         }
         defer {
             DispatchQueue.global().asyncAfter(deadline: .now() + 600) {
-                try? FileManager.default.removeItem(at: folder)
+                FileManager.default.removeIfPresent(at: folder)
             }
         }
         guard let signal = AppActions.perform(.localAgentSetPhoto, context, (peerId, url.path)) else {

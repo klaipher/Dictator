@@ -79,28 +79,28 @@ extension Harness {
             return .failure(error)
         }
         journal.log("guard", "the owner started the agent although the integrity check had blocked it")
-        _ = try? changeConfig { config in
+        attempt("save the config") { _ = try changeConfig { config in
             config.gatewayBlocked = false
             return config
-        }
+        } }
         return .success(())
     }
 
     public func recordAgentUpdate(_ release: HermesRelease) {
-        try? changeConfig { config in
+        attempt("save the config") { try changeConfig { config in
             config.agentVersion = release.tag
             config.agentCommit = release.commit ?? ""
             if let failed = AgentVersion(config.agentFailedVersion), let version = release.version, version < failed {
                 return
             }
             config.agentFailedVersion = ""
-        }
+        } }
     }
 
     public func recordAgentUpdateFailure(_ release: HermesRelease) {
-        try? changeConfig { config in
+        attempt("save the config") { try changeConfig { config in
             config.agentFailedVersion = release.tag
-        }
+        } }
     }
 
     public func updatesAutomatically(to release: HermesRelease) -> Bool {
@@ -161,7 +161,7 @@ extension Harness {
             return .failure(error)
         }
         let made = Date()
-        try? FileManager.default.setAttributes([.creationDate: made, .modificationDate: made], ofItemAtPath: target.path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.creationDate: made, .modificationDate: made], ofItemAtPath: target.path) }
         let marker = paths.updateInProgress.appendingPathExtension("tmp")
         defer { unlink(marker.path) }
         do {
@@ -239,7 +239,7 @@ extension Harness {
         if case let .failure(error) = finishAgentUpdate() {
             return .failure(error)
         }
-        try? FileManager.default.removeItem(at: paths.diskBeforeUpdate)
+        FileManager.default.removeIfPresent(at: paths.diskBeforeUpdate)
         journal.log("update", "the VM disk from before the update is back")
         return .success(())
     }
@@ -274,7 +274,7 @@ extension Harness {
         guard realTurn || now.timeIntervalSince(created) >= Harness.restorePointLifetime else {
             return
         }
-        try? FileManager.default.removeItem(at: paths.diskBeforeUpdate)
+        FileManager.default.removeIfPresent(at: paths.diskBeforeUpdate)
         journal.log("update", realTurn ? "the updated agent answered a real message; the restore point is removed" : "the restore point is a day old and removed")
     }
 

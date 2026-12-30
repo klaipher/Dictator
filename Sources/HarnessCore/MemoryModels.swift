@@ -159,7 +159,7 @@ public final class MemoryModelStore {
         }
         let manager = FileManager.default
         let staging = directory.appendingPathComponent(".telegram-\(UUID().uuidString)", isDirectory: true)
-        defer { try? manager.removeItem(at: staging) }
+        defer { manager.removeIfPresent(at: staging) }
         let volume = VMStorage.Volume.inspect(directory)
         func report(_ reason: String) {
             journal.log("memory", "unpacking \(archive.lastPathComponent) into \(directory.path) on \(volume.name ?? "unknown") failed. \(reason)")
@@ -202,7 +202,7 @@ public final class MemoryModelStore {
         let target = location(file)
         let staged = target.appendingPathExtension("part")
         let manager = FileManager.default
-        defer { try? manager.removeItem(at: staged) }
+        defer { manager.removeIfPresent(at: staged) }
         do {
             try manager.createEnterableDirectory(at: target.deletingLastPathComponent())
             if manager.fileExists(atPath: staged.path) { try manager.removeItem(at: staged) }
@@ -293,7 +293,7 @@ public final class MemoryModelStore {
 
     func fetch(_ file: MemoryModelFile, progress: @escaping (Int64) -> Void) -> Fetch {
         let target = location(file)
-        try? FileManager.default.createEnterableDirectory(at: target.deletingLastPathComponent())
+        attempt("create a folder") { try FileManager.default.createEnterableDirectory(at: target.deletingLastPathComponent()) }
         var problem = ""
         for source in sources(file) {
             let host = source.host ?? source.absoluteString
@@ -308,7 +308,7 @@ public final class MemoryModelStore {
                         journal.log("memory", "\(file.path) from \(host) verified")
                         return .success
                     }
-                    try? FileManager.default.removeItem(at: target)
+                    FileManager.default.removeIfPresent(at: target)
                     problem = "the file didn't match its checksum"
                 case let .interrupted(error, data, received):
                     if received > 0, let data, attempt < attemptsWithProgress {
@@ -339,7 +339,7 @@ public final class MemoryModelStore {
         var outcome = Download.interrupted("no answer", nil, 0)
         let delegate = ModelDownloadDelegate(progress: progress) { location, status, error, data, received in
             if let location, (200 ... 299).contains(status) {
-                try? FileManager.default.removeItem(at: target)
+                FileManager.default.removeIfPresent(at: target)
                 do {
                     try FileManager.default.moveItem(at: location, to: target)
                     outcome = .finished
@@ -386,7 +386,7 @@ public final class MemoryModelStore {
         guard TelegramAssets.regularFileSize(url) == file.bytes, let handle = try? FileHandle(forReadingFrom: url) else {
             return false
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         var hasher = SHA256()
         guard (try? TelegramAssets.readChunks(handle, size: 4 * 1024 * 1024, { chunk in
             hasher.update(data: chunk)

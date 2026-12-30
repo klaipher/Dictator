@@ -227,7 +227,7 @@ public struct MacPermissions: Equatable {
         guard let seal = StateSeal.current else {
             return permissions
         }
-        return seal.resolve(permissions, at: url) { try? $0.save(to: url) }
+        return seal.resolve(permissions, at: url) { value in attempt("save the permissions") { try value.save(to: url) } }
     }
 
     public static func loadUnsealed(from url: URL) throws -> MacPermissions {

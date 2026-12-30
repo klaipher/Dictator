@@ -33,7 +33,7 @@ struct AIAssistantLossyArray<Element: Decodable>: Decodable {
             }
             dropped += 1
             if (try? container.decode(Skipped.self)) == nil {
-                _ = try? container.decodeNil()
+                attempt("skip a value") { _ = try container.decodeNil() }
             }
             guard container.currentIndex > index else {
                 throw DecodingError.dataCorruptedError(in: container, debugDescription: "An element can't be skipped")

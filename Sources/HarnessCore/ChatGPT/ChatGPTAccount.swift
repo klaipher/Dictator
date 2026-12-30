@@ -111,7 +111,7 @@ public final class KeychainChatGPTStore: ChatGPTCredentialStore {
                     try set(spare, text)
                     return
                 }
-                try? remove(spare)
+                attempt("remove the item") { try remove(spare) }
             }
         )
     }
@@ -332,7 +332,7 @@ public final class ChatGPTAccount {
                     return token(margin: margin, retried: true)
                 }
                 if let current, current.refreshToken == refreshToken {
-                    try? store.save(current.ended)
+                    attempt("save the data") { try store.save(current.ended) }
                 }
                 renewalFailedAt = nil
                 lock.unlock()
@@ -380,7 +380,7 @@ public final class ChatGPTAccount {
         lock.lock()
         defer { lock.unlock() }
         if store.load() != nil {
-            try? store.save(ChatGPTCredentials())
+            attempt("save the data") { try store.save(ChatGPTCredentials()) }
         }
         journal?.log("chatgpt", "signed out; the next sign-in registers Dictator again and can pick any ChatGPT account")
     }

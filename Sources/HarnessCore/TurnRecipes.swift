@@ -395,7 +395,7 @@ public final class TurnRecipes {
         guard url != nil else { return }
         lock.lock()
         defer { lock.unlock() }
-        try? writeLocked(items.map(\.recipe))
+        attempt("save the state") { try writeLocked(items.map(\.recipe)) }
     }
 
     private func writeLocked(_ snapshot: [TurnRecipe]) throws {

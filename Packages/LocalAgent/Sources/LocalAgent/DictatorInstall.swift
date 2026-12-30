@@ -154,7 +154,7 @@ public enum DictatorInstall {
     public static func install(archive: URL, release: DictatorRelease, into folder: URL, name: String? = nil, unzip: (URL, URL) -> Bool = DictatorInstall.unzip, verify: (URL) -> Result<Void, DictatorInstallError> = DictatorInstall.verifyCode) -> Result<URL, DictatorInstallError> {
         let manager = FileManager.default
         let work = manager.temporaryDirectory.appendingPathComponent("dictator-install-\(UUID().uuidString)", isDirectory: true)
-        defer { try? manager.removeItem(at: work) }
+        defer { manager.removeIfPresent(at: work) }
         do {
             try manager.createDirectory(at: work, withIntermediateDirectories: true)
         } catch {

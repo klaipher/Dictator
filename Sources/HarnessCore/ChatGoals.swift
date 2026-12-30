@@ -865,6 +865,6 @@ public final class ChatGoals {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         let stored = Stored(goals: Array(goals.values), finished: Array(finished.values))
-        try? encoder.encode(stored).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(stored).write(to: url, options: .atomic) }
     }
 }

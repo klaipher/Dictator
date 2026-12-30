@@ -236,7 +236,7 @@ public final class FileTransfer {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var target = directory
-        try? target.setResourceValues(values)
+        attempt("set file properties") { try target.setResourceValues(values) }
     }
 
     static func randomName() -> String {

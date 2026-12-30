@@ -121,7 +121,7 @@ public enum MediaAnalyzer {
         }
         let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
         for request in requests {
-            try? handler.perform([request])
+            attempt("run the image request") { try handler.perform([request]) }
         }
         if options.text {
             let lines = (textRequest.results ?? []).compactMap { observation -> (CGRect, String)? in
@@ -378,7 +378,7 @@ public enum MediaAnalyzer {
         guard (try? upload.data.write(to: url)) != nil else {
             return nil
         }
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         guard case let .success(result) = video(url: url, frames: 3, options: .frame, timeout: 8) else {
             return nil
         }
@@ -532,7 +532,7 @@ final class MediaToolHandler: ToolHandler {
         self.journal = journal
         self.directory = directory
         self.sweepInterval = sweepInterval
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         if sweep() {
             startSweeping()
         }
@@ -610,7 +610,7 @@ final class MediaToolHandler: ToolHandler {
         let url = file(token)
         if offset == 0 {
             sweep()
-            try? FileManager.default.removeItem(at: url)
+            FileManager.default.removeIfPresent(at: url)
             if FileManager.default.createFile(atPath: url.path, contents: nil) {
                 startSweeping()
             }
@@ -618,7 +618,7 @@ final class MediaToolHandler: ToolHandler {
         guard let handle = try? FileHandle(forWritingTo: url) else {
             return .fail("upload \(token) was not started")
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         guard (try? handle.seekToEnd()) == UInt64(offset) else {
             return .fail("video chunk out of order")
         }
@@ -651,7 +651,7 @@ final class MediaToolHandler: ToolHandler {
         case let .failure(error):
             return .fail(error.message)
         }
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let started = Date()
         let result = OnDeviceAI.transcribe(url, language: arguments.optionalString("language"))
         journal.log("media", String(format: "transcribe_audio in %.1fs", Date().timeIntervalSince(started)))
@@ -667,7 +667,7 @@ final class MediaToolHandler: ToolHandler {
             return .fail(error.message)
         }
         let name = arguments.optionalString("name") ?? "video"
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let started = Date()
         let result = MediaAnalyzer.video(url: url, frames: arguments.int("frames") ?? 10, transcribe: arguments.bool("transcribe") ?? true, language: arguments.optionalString("language"))
         journal.log("media", String(format: "analyze_video: %@ in %.1fs", name, Date().timeIntervalSince(started)))
@@ -723,7 +723,7 @@ final class MediaToolHandler: ToolHandler {
         var total = kept.reduce(0) { $0 + $1.size }
         let settled = Date().addingTimeInterval(-600)
         for item in kept.sorted(by: { $0.date < $1.date }) where total > MediaToolHandler.folderLimit && item.date < settled {
-            try? FileManager.default.removeItem(at: item.url)
+            FileManager.default.removeIfPresent(at: item.url)
             total -= item.size
         }
         return hasPartial

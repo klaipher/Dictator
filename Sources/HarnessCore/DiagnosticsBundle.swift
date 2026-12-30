@@ -130,7 +130,7 @@ public struct DiagnosticsBundle {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
         }
         defer {
-            try? manager.removeItem(at: workspace)
+            manager.removeIfPresent(at: workspace)
         }
         let staging = workspace.appendingPathComponent((name as NSString).deletingPathExtension, isDirectory: true)
         try manager.createDirectory(at: staging.appendingPathComponent("reports", isDirectory: true), withIntermediateDirectories: true)

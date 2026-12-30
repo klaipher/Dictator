@@ -149,7 +149,7 @@ public enum AIAssistantEncryptedStorage {
             if let entries = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
                 for entry in entries {
                     guard let prefix = entry.lastPathComponent.split(separator: "-").first, let pid = Int32(prefix), pid > 0, pid != getpid() else { continue }
-                    if kill(pid, 0) != 0, errno == ESRCH { try? FileManager.default.removeItem(at: entry) }
+                    if kill(pid, 0) != 0, errno == ESRCH { FileManager.default.removeIfPresent(at: entry) }
                 }
             }
             terminationObserver = NotificationCenter.default.addObserver(forName: Notification.Name("NSApplicationWillTerminateNotification"), object: nil, queue: nil) { _ in
@@ -244,7 +244,7 @@ public enum AIAssistantEncryptedStorage {
         lock.lock()
         let preferences = legacyPreferences[root]
         lock.unlock()
-        if let preferences { try? migrateLegacyPreferences(preferences, rootDirectory: rootURL) }
+        if let preferences { attempt("move the old settings") { try migrateLegacyPreferences(preferences, rootDirectory: rootURL) } }
         migrateAccounts(in: rootURL)
         lock.lock()
         let token = rotationToken(root)
@@ -322,7 +322,7 @@ public enum AIAssistantEncryptedStorage {
     public static func removeItem(at url: URL) {
         lock.lock()
         defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: url)
+        FileManager.default.removeIfPresent(at: url)
     }
 
     private static func isMissing(_ error: any Error) -> Bool {
@@ -410,8 +410,8 @@ public enum AIAssistantEncryptedStorage {
     }
 
     private static func verifyRotation(_ root: String, token: Data) -> Bool {
-        try? FileManager.default.removeItem(atPath: root + "/" + resealingDirectoryName)
-        defer { try? FileManager.default.removeItem(atPath: root + "/" + resealingDirectoryName) }
+        FileManager.default.removeIfPresent(atPath: root + "/" + resealingDirectoryName)
+        defer { FileManager.default.removeIfPresent(atPath: root + "/" + resealingDirectoryName) }
         for round in 0 ..< 3 {
             guard let files = coveredFiles(root) else { return false }
             if round == 0 { rotationHook?("listed") }
@@ -481,7 +481,7 @@ public enum AIAssistantEncryptedStorage {
             _ = fsync(directory)
             close(directory)
         }
-        try? FileManager.default.setAttributes([.modificationDate: before.modificationDate], ofItemAtPath: path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.modificationDate: before.modificationDate], ofItemAtPath: path) }
         unflushedRoots.insert(context.root)
         if let after = stamp(path) { knownFiles[context.root, default: [:]][path] = after }
         return true
@@ -549,7 +549,7 @@ public enum AIAssistantEncryptedStorage {
         if FileManager.default.fileExists(atPath: file.path), !(try read(from: file)).isEmpty { throw Failure.unavailable }
         try write(Data(text.utf8), to: file)
         archived.removeValue(forKey: name)
-        try? write(JSONEncoder().encode(archived), to: archive)
+        attempt("save a value") { try write(JSONEncoder().encode(archived), to: archive) }
         return text
     }
 
@@ -584,7 +584,7 @@ public enum AIAssistantEncryptedStorage {
         let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
         guard (try? write(opened.data, to: file, legacySource: data)) != nil else { return false }
         if let modified {
-            try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: file.path)
+            attempt("set file attributes") { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: file.path) }
         }
         return true
     }
@@ -593,7 +593,7 @@ public enum AIAssistantEncryptedStorage {
         lock.lock()
         defer { lock.unlock() }
         if let cache {
-            try? FileManager.default.removeItem(at: cache)
+            FileManager.default.removeIfPresent(at: cache)
             self.cache = nil
         }
     }
@@ -610,9 +610,9 @@ public enum AIAssistantEncryptedStorage {
         guard let key = try? key(for: file) else { return }
         if let cache {
             let identifier = authenticate(Data(file.path.utf8), key: key).localAgentHex()
-            try? FileManager.default.removeItem(at: cache.appendingPathComponent(identifier))
+            FileManager.default.removeIfPresent(at: cache.appendingPathComponent(identifier))
         }
-        try? FileManager.default.removeItem(at: file)
+        FileManager.default.removeIfPresent(at: file)
     }
 
     private static func key(for file: URL) throws -> Data {
@@ -775,7 +775,7 @@ public enum AIAssistantEncryptedStorage {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
         let staged = directory.appendingPathComponent(stagingPrefix + UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: staged) }
+        defer { FileManager.default.removeIfPresent(at: staged) }
         guard FileManager.default.createFile(atPath: staged.path, contents: encrypted, attributes: [.posixPermissions: 0o600]) else { throw Failure.encryption }
         var version: UInt8 = 2
         guard unsafe setxattr(staged.path, encryptedAttribute, &version, 1, 0, XATTR_NOFOLLOW) == 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
@@ -810,7 +810,7 @@ public enum AIAssistantEncryptedStorage {
             let name = file.lastPathComponent
             if name.hasPrefix(".encrypted-") {
                 lock.lock()
-                try? FileManager.default.removeItem(at: file)
+                FileManager.default.removeIfPresent(at: file)
                 lock.unlock()
                 continue
             }

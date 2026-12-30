@@ -42,18 +42,18 @@ public final class Journal {
         guard let url else {
             return
         }
-        try? handle?.close()
+        attempt("close a file") { try handle?.close() }
         handle = nil
         let previous = Journal.previous(url)
-        try? FileManager.default.removeItem(at: previous)
-        try? FileManager.default.moveItem(at: url, to: previous)
+        FileManager.default.removeIfPresent(at: previous)
+        attempt("move a file") { try FileManager.default.moveItem(at: url, to: previous) }
         open()
     }
 
     public func log(_ channel: String, _ message: String) {
         let data = Data("\(formatter.string(from: Date())) [\(channel)] \(message)\n".utf8)
         queue.async { [weak self] in
-            try? FileHandle.standardOutput.write(contentsOf: data)
+            attempt("write a file") { try FileHandle.standardOutput.write(contentsOf: data) }
             guard let self, let handle = self.handle else {
                 return
             }

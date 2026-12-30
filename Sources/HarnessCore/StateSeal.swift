@@ -159,7 +159,7 @@ public final class StateSeal {
         }
         sealed = states
         pendingExtras = false
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         if !wasSealedBefore {
             FileManager.default.createFile(atPath: markerURL.path, contents: Data("1".utf8))
         }

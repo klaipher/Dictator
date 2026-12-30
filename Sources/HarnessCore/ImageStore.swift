@@ -31,14 +31,14 @@ public struct ImageStore {
             try download(URL(string: "\(ImageStore.imageDirectory)/\(ImageStore.archiveName)")!, to: paths.imageArchive)
             let actual = try sha512(of: paths.imageArchive)
             guard actual == expected else {
-                try? FileManager.default.removeItem(at: paths.imageArchive)
+                FileManager.default.removeIfPresent(at: paths.imageArchive)
                 throw HarnessError.download("checksum mismatch for \(ImageStore.archiveName)")
             }
             journal.log("image", "checksum verified")
         }
 
         let extractDirectory = paths.cache.appendingPathComponent("extract", isDirectory: true)
-        try? FileManager.default.removeItem(at: extractDirectory)
+        FileManager.default.removeIfPresent(at: extractDirectory)
         try FileManager.default.createEnterableDirectory(at: extractDirectory)
         journal.log("image", "extracting disk image")
         onStage?(.extracting)
@@ -48,9 +48,9 @@ public struct ImageStore {
             throw HarnessError.provisioning("disk.raw is missing from the image archive")
         }
         try keepPreviousDisk()
-        try? FileManager.default.removeItem(at: paths.disk)
+        FileManager.default.removeIfPresent(at: paths.disk)
         try FileManager.default.moveItem(at: raw, to: paths.disk)
-        try? FileManager.default.removeItem(at: extractDirectory)
+        FileManager.default.removeIfPresent(at: extractDirectory)
 
         let handle = try FileHandle(forWritingTo: paths.disk)
         let target = sizeGB * 1024 * 1024 * 1024
@@ -72,12 +72,12 @@ public struct ImageStore {
 
     public func makeSeed(userData: String, metaData: String) throws {
         let directory = paths.cache.appendingPathComponent("seed", isDirectory: true)
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
         try FileManager.default.createEnterableDirectory(at: directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         try userData.write(to: directory.appendingPathComponent("user-data"), atomically: true, encoding: .utf8)
         try metaData.write(to: directory.appendingPathComponent("meta-data"), atomically: true, encoding: .utf8)
-        try? FileManager.default.removeItem(at: paths.seed)
+        FileManager.default.removeIfPresent(at: paths.seed)
         try run("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "cidata", "-o", paths.seed.path, directory.path])
     }
 
@@ -87,8 +87,8 @@ public struct ImageStore {
         let data: Data
         do {
             data = try fetch(url)
-            try? FileManager.default.createDirectory(at: paths.cache, withIntermediateDirectories: true)
-            try? data.write(to: saved, options: .atomic)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: paths.cache, withIntermediateDirectories: true) }
+            attempt("write a file") { try data.write(to: saved, options: .atomic) }
         } catch {
             guard let cached = try? Data(contentsOf: saved), FileManager.default.fileExists(atPath: paths.imageArchive.path) else {
                 throw error
@@ -135,7 +135,7 @@ public struct ImageStore {
             var failure: any Error?
             let delegate = DownloadProgress(journal: journal, onProgress: onDownloadProgress) { location, error in
                 if let location {
-                    try? FileManager.default.removeItem(at: destination)
+                    FileManager.default.removeIfPresent(at: destination)
                     do {
                         try FileManager.default.moveItem(at: location, to: destination)
                     } catch {
@@ -177,7 +177,7 @@ public struct ImageStore {
 
     private func sha512(of url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         var hasher = SHA512()
         try TelegramAssets.readChunks(handle, size: 8 * 1024 * 1024) { chunk in
             hasher.update(data: chunk)

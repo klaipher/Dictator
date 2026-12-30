@@ -415,9 +415,9 @@ final class HarnessToolHandler: ToolHandler {
         guard let url = controls.journalURL, let handle = try? FileHandle(forReadingFrom: url) else {
             return .fail("the journal isn't available")
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > 400_000 ? size - 400_000 : 0)
+        attempt("seek in a file") { try handle.seek(toOffset: size > 400_000 ? size - 400_000 : 0) }
         let text = String(decoding: handle.readDataToEndOfFile(), as: UTF8.self)
         let filter = arguments.trimmed("filter")
         let lines = text.split(separator: "\n").map(String.init).filter { filter.isEmpty || $0.localizedCaseInsensitiveContains(filter) }

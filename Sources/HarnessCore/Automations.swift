@@ -526,6 +526,6 @@ public final class Automations {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(items).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(items).write(to: url, options: .atomic) }
     }
 }

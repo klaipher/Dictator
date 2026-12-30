@@ -366,9 +366,9 @@ extension Harness {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
             return ""
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > UInt64(consoleTailBytes) ? size - UInt64(consoleTailBytes) : 0)
+        attempt("seek in a file") { try handle.seek(toOffset: size > UInt64(consoleTailBytes) ? size - UInt64(consoleTailBytes) : 0) }
         return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
     }
 

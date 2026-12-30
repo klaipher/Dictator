@@ -1329,7 +1329,7 @@ public final class AIAssistantHistory {
             keptAside = nil
         }
         if !directoryReady {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
             directoryReady = true
         }
         saver.schedule(records)
@@ -1365,7 +1365,7 @@ struct AIAssistantWidgetPages {
         if !written.contains(name) {
             let url = directory.appendingPathComponent(name + ".html")
             if !FileManager.default.fileExists(atPath: url.path) {
-                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
                 guard (try? AIAssistantEncryptedStorage.write(Data(html.utf8), to: url)) != nil else {
                     return record
                 }

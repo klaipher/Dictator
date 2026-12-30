@@ -6,7 +6,7 @@ extension Harness {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = [url.absoluteString]
-        try? process.run()
+        attempt("start a process") { try process.run() }
     }
 
     public func modelEfforts(provider: String, model: String) -> ModelEfforts? {

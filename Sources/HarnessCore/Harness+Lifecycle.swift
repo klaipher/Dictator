@@ -126,13 +126,13 @@ extension Harness {
 
     func saveProvisionedSnapshot(installed: [HarnessPlugin], pending: [String]) throws {
         try Harness.replace(paths.baseDisk, with: paths.disk)
-        try? FileManager.default.removeItem(at: paths.plugins)
+        FileManager.default.removeIfPresent(at: paths.plugins)
         if !installed.isEmpty {
             var store = PluginStore()
             for plugin in installed {
                 store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
             }
-            try? store.save(to: paths.plugins)
+            attempt("save the data") { try store.save(to: paths.plugins) }
         }
         try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion]).write(to: paths.imageInfo)
         try finishPendingRecoveryAfterRebuild()
@@ -159,8 +159,8 @@ extension Harness {
         var watching: any DispatchSourceTimer?
         var limit: DispatchWorkItem?
         do {
-            try? FileManager.default.removeItem(at: paths.efiVariables)
-            try? FileManager.default.removeItem(at: paths.machineIdentifier)
+            FileManager.default.removeIfPresent(at: paths.efiVariables)
+            FileManager.default.removeIfPresent(at: paths.machineIdentifier)
 
             let proxy = ProxyServer(config: config, llmKey: nil, agentAPIKey: Harness.randomKey(), journal: journal, usageURL: nil)
             proxy.models = memoryModels
@@ -459,7 +459,7 @@ extension Harness {
             setPhase(.starting, CoreL10n.tr("setup.bootVM"))
             let agentAPIKey = Harness.randomKey()
             let macPermissionsURL = paths.macPermissions
-            let macScripts = MacScriptBroker(permissions: { try? MacPermissions.load(from: macPermissionsURL) }, journal: journal, calendar: macCalendar, createNote: { [weak self] title, text in
+            let macScripts = MacScriptBroker(permissions: { return try? MacPermissions.load(from: macPermissionsURL) }, journal: journal, calendar: macCalendar, createNote: { [weak self] title, text in
                 self?.macApps[.notes]?.call("notes_create", ToolArguments(["folder_id": "default", "title": title, "text": text])) ?? .fail(MacAppPlugin.notes.connectMessage)
             }) { [weak self] confirmation in
                 self?.confirmMacScript(confirmation) ?? false
@@ -525,7 +525,7 @@ extension Harness {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
                 process.arguments = [url.absoluteString]
-                try? process.run()
+                attempt("start a process") { try process.run() }
             }
             proxy.tools.register("harness", HarnessToolHandler(controls: controls(), journal: journal))
             proxy.tools.register("gmail", GmailToolHandler(account: gmail, api: GmailAPI(account: gmail), journal: journal) { [weak self] confirmation in
@@ -695,10 +695,10 @@ extension Harness {
             guardian.windowsURL = paths.root.appendingPathComponent("guard-windows.json")
             let runner = guardianRunner
             integrity.onGatewayBlocked = { [weak self] in
-                _ = try? self?.changeConfig { config in
+                attempt("save the config") { _ = try self?.changeConfig { config in
                     config.gatewayBlocked = true
                     return config
-                }
+                } }
             }
             integrity.onClean = { [weak self, weak runner] count in
                 guard let runner else { return }
@@ -795,7 +795,7 @@ extension Harness {
                 stopped?.chatGPTSockets.closeAll()
                 self.machine = nil
                 if error == nil, machine?.wasForced == false {
-                    try? FileManager.default.removeItem(at: self.paths.runningMarker)
+                    FileManager.default.removeIfPresent(at: self.paths.runningMarker)
                 }
                 if machine?.neverStarted == true {
                     restoreMarker?()
@@ -811,9 +811,9 @@ extension Harness {
             let previousMarker = resetsDisk ? nil : marker
             restoreMarker = { [paths] in
                 if let previousMarker {
-                    try? Data(previousMarker.utf8).write(to: paths.runningMarker)
+                    attempt("write a file") { try Data(previousMarker.utf8).write(to: paths.runningMarker) }
                 } else {
-                    try? FileManager.default.removeItem(at: paths.runningMarker)
+                    FileManager.default.removeIfPresent(at: paths.runningMarker)
                 }
             }
             integrity.forgetBaseline()
@@ -829,13 +829,13 @@ extension Harness {
                 if ready {
                     self.noteBootReady()
                     if (try? self.loadConfig())?.gatewayBlocked == true {
-                        _ = try? self.changeConfig { config in
+                        attempt("save the config") { _ = try self.changeConfig { config in
                             config.gatewayBlocked = false
                             return config
-                        }
+                        } }
                     }
                     link.sweepSessions(where: TelegramBotRunner.isSingleUse)
-                    try? Data(Harness.readyMarker.utf8).write(to: self.paths.runningMarker)
+                    attempt("write a file") { try Data(Harness.readyMarker.utf8).write(to: self.paths.runningMarker) }
                     journal.log("agent", "the agent is ready; open the AI Assistant in Telegram")
                     if self.phase == .starting {
                         self.setPhase(.ready)
@@ -849,7 +849,7 @@ extension Harness {
                     self.reclaimMemoryWhileIdle(link)
                     self.watch(link)
                 } else if (try? self.loadConfig())?.gatewayBlocked == true {
-                    try? Data(Harness.gatewayBlockedMarker.utf8).write(to: self.paths.runningMarker)
+                    attempt("write a file") { try Data(Harness.gatewayBlockedMarker.utf8).write(to: self.paths.runningMarker) }
                     journal.log("agent", "the agent's gateway stays off after the integrity check; the VM keeps its disk and keeps running; Rebuild VM starts it from a clean disk")
                     self.setPhase(.failed, CoreL10n.tr("agentUpdate.gateway.blocked"))
                 } else {
@@ -1169,9 +1169,9 @@ extension Harness {
         guard let handle = try? FileHandle(forReadingFrom: console) else {
             return nil
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > 65_536 ? size - 65_536 : 0)
+        attempt("seek in a file") { try handle.seek(toOffset: size > 65_536 ? size - 65_536 : 0) }
         return (try? handle.readToEnd()).map { String(decoding: $0, as: UTF8.self) }
     }
 
@@ -1376,7 +1376,7 @@ extension Harness {
     func keepMaintenanceLog(_ log: URL, target: URL) {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: log.path) else { return }
         if (attributes[.size] as? NSNumber)?.uint64Value == 0 {
-            try? FileManager.default.removeItem(at: log)
+            FileManager.default.removeIfPresent(at: log)
             return
         }
         let saved = paths.root.appendingPathComponent("plugin-install-\(target.deletingPathExtension().lastPathComponent).log")
@@ -1414,7 +1414,7 @@ extension Harness {
         }
         do {
             let config = HarnessResources.setup(try loadConfig(), plugins: plugins)
-            try? FileManager.default.removeItem(at: paths.maintenanceDisk)
+            FileManager.default.removeIfPresent(at: paths.maintenanceDisk)
             try FileManager.default.copyItem(at: target, to: paths.maintenanceDisk)
             let proxy = ProxyServer(config: config, llmKey: nil, agentAPIKey: Harness.randomKey(), journal: journal, usageURL: nil)
             proxy.models = memoryModels
@@ -1461,14 +1461,14 @@ extension Harness {
                     self.keepMaintenanceLog(log, target: target)
                 }
                 if let interrupted = Harness.maintenanceInterruption(succeeded: succeeded, stopRequested: stopRequested, cancelled: self.isPluginInstallCancelled) {
-                    try? FileManager.default.removeItem(at: self.paths.maintenanceDisk)
+                    FileManager.default.removeIfPresent(at: self.paths.maintenanceDisk)
                     completion(.failure(interrupted))
                     return
                 }
                 if succeeded {
                     do {
                         try Harness.replace(target, with: self.paths.maintenanceDisk)
-                        try? FileManager.default.removeItem(at: log)
+                        FileManager.default.removeIfPresent(at: log)
                     } catch {
                         self.keepMaintenanceLog(log, target: target)
                         completion(.failure(error))
@@ -1479,12 +1479,12 @@ extension Harness {
                     }
                     self.maintain(targets: targets, plugins: plugins, index: index + 1, completion: completion)
                 } else if target == self.paths.disk {
-                    try? FileManager.default.removeItem(at: self.paths.maintenanceDisk)
+                    FileManager.default.removeIfPresent(at: self.paths.maintenanceDisk)
                     self.pendingDiskPlugins.recordFailure(plugins.map(\.id))
                     self.journal.log("plugin", "\(names) couldn't be added to the agent's current disk (\(result ?? error.map { "\($0)" } ?? "no result")); it is in the clean snapshot, and adding it to the current disk is tried again before the next start")
                     self.maintain(targets: targets, plugins: plugins, index: index + 1, completion: completion)
                 } else {
-                    try? FileManager.default.removeItem(at: self.paths.maintenanceDisk)
+                    FileManager.default.removeIfPresent(at: self.paths.maintenanceDisk)
                     completion(.failure(error ?? HarnessError.provisioning(result ?? "the guest stopped without reporting a result; see \(self.paths.console.path)")))
                 }
             }
@@ -1498,7 +1498,7 @@ extension Harness {
             stopTimer?.cancel()
             abandonUnstarted(created)
             keepMaintenanceLog(log, target: target)
-            try? FileManager.default.removeItem(at: paths.maintenanceDisk)
+            FileManager.default.removeIfPresent(at: paths.maintenanceDisk)
             completion(.failure(error))
         }
     }
@@ -1757,7 +1757,7 @@ extension Harness {
         listener.stop()
         tunnel?.stop()
         if let agentSocket = tunnel?.agentSocket {
-            try? FileManager.default.removeItem(atPath: agentSocket)
+            FileManager.default.removeIfPresent(atPath: agentSocket)
         }
         journal.log("remote", "the remote session stopped; the link, the loopback listener and the tunnel are down")
         completion?(finish)

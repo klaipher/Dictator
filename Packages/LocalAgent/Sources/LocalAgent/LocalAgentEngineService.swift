@@ -463,7 +463,7 @@ extension TelegramAgentEnvironment {
         }
         let sent = wait(signal, timeout: 60) ?? false
         DispatchQueue.global().asyncAfter(deadline: .now() + 600) {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
         }
         return sent ? nil : "could not send the file"
     }

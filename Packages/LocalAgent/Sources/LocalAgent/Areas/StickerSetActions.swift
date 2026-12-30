@@ -162,7 +162,7 @@ extension TelegramAgentEnvironment {
             return .failure(.failed(L.stickerSetActions.stageImageFailed))
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + 600) {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
         }
         let mimeType = (file.name as NSString).pathExtension.lowercased() == "webp" ? "image/webp" : "image/png"
         let resource = LocalFileReferenceMediaResource(localFilePath: url.path, randomId: Int64.random(in: Int64.min ... Int64.max), size: Int64(file.data.count))

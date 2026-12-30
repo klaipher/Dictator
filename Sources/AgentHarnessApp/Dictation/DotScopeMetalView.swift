@@ -18,7 +18,7 @@ final class DotScopeRendererBox: @unchecked Sendable {
     }
 
     static func compile() -> DotScopeRendererBox {
-        DotScopeRendererBox(MTLCreateSystemDefaultDevice().flatMap { try? DotScopeRenderer(device: $0) })
+        DotScopeRendererBox(MTLCreateSystemDefaultDevice().flatMap { return try? DotScopeRenderer(device: $0) })
     }
 }
 

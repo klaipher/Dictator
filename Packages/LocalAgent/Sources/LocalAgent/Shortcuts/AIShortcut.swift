@@ -213,7 +213,7 @@ public enum AIShortcutScript {
             guard let tool = byName[LocalAgentActionDispatcher.actionName(action)] else {
                 return AIShortcutScriptError(line: line.number, message: L.aiShortcut.unknownAction(action))
             }
-            let object = (params.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+            let object = (params.data(using: .utf8).flatMap { return try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
             if let unknown = object.keys.sorted().first(where: { !tool.parameters.contains($0) }) {
                 return AIShortcutScriptError(line: line.number, message: L.aiShortcut.unknownParameter(action, unknown, tool.signature))
             }

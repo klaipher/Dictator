@@ -193,7 +193,7 @@ public enum EvalStore {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         try handle.write(contentsOf: line)
     }
 
@@ -203,12 +203,12 @@ public enum EvalStore {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return text.split(separator: "\n").compactMap { try? decoder.decode(EvalRun.self, from: Data($0.utf8)) }
+        return text.split(separator: "\n").compactMap { return try? decoder.decode(EvalRun.self, from: Data($0.utf8)) }
     }
 
     public static func latestComparison(at url: URL) -> (latest: EvalRun?, previous: EvalRun?) {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return (nil, nil) }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         var latest: EvalRun?
@@ -595,7 +595,7 @@ public final class EvalRunner {
             error = "\(failure)"
         }
         let seconds = Date().timeIntervalSince(started)
-        _ = try? UnixSocketClient.request(socket: socket, method: "POST", path: "/v1/reset", json: ["chat": chat], timeout: 10)
+        attempt("send a control request") { _ = try UnixSocketClient.request(socket: socket, method: "POST", path: "/v1/reset", json: ["chat": chat], timeout: 10) }
         let journal = journalText(from: offset)
         let usage = EvalRunner.usage(journal, chat: chat)
         let tools = Array(Set(steps.values)).sorted()
@@ -644,8 +644,8 @@ public final class EvalRunner {
         guard let handle = try? FileHandle(forReadingFrom: journalURL) else {
             return ""
         }
-        defer { try? handle.close() }
-        try? handle.seek(toOffset: offset)
+        defer { attempt("close a file") { try handle.close() } }
+        attempt("seek in a file") { try handle.seek(toOffset: offset) }
         return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
     }
 }

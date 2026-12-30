@@ -256,7 +256,7 @@ extension TelegramAgentEnvironment {
                 return L.soundsActions.stageImageFailed
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + 600) {
-                try? FileManager.default.removeItem(at: folder)
+                FileManager.default.removeIfPresent(at: folder)
             }
             path = url.path
         }

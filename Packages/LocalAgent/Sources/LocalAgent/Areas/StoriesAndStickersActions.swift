@@ -596,7 +596,7 @@ extension TelegramAgentEnvironment {
                 return .failure(.failed("could not stage the video"))
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + 3600) {
-                try? FileManager.default.removeItem(at: folder)
+                FileManager.default.removeIfPresent(at: folder)
             }
             guard let video = wait(Self.storyVideo(url), timeout: 30) ?? nil, video.duration > 0 else {
                 return .failure(.invalid("that file has no video Telegram can read"))

@@ -525,7 +525,7 @@ final class SSHTunnelSupervisor {
         if let pidFile {
             let record = SSHTunnelSupervisor.pidRecord(process.processIdentifier)
             writtenPIDRecord = record
-            try? Data(record.utf8).write(to: pidFile, options: .atomic)
+            HarnessCore.attempt("write a file") { try Data(record.utf8).write(to: pidFile, options: .atomic) }
         }
     }
 
@@ -543,7 +543,7 @@ final class SSHTunnelSupervisor {
     }
 
     static func killStale(pidFile: URL) -> pid_t? {
-        defer { try? FileManager.default.removeItem(at: pidFile) }
+        defer { FileManager.default.removeIfPresent(at: pidFile) }
         guard let text = try? String(contentsOf: pidFile, encoding: .utf8) else {
             return nil
         }
@@ -587,7 +587,7 @@ final class SSHTunnelSupervisor {
         writtenPIDRecord = nil
         lock.unlock()
         if let pidFile, let ownRecord, (try? String(contentsOf: pidFile, encoding: .utf8)) == ownRecord {
-            try? FileManager.default.removeItem(at: pidFile)
+            FileManager.default.removeIfPresent(at: pidFile)
         }
         let kind = SSHTunnelFailureClassifier.classify(exitStatus: process.terminationStatus, stderrTail: tail)
         let detail = SSHTunnelLog.redacted(tail.isEmpty ? "no stderr" : tail, hiding: [])

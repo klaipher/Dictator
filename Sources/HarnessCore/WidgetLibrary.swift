@@ -43,7 +43,7 @@ public final class WidgetLibrary {
             do {
                 try WidgetLibrary.quarantine(&file)
             } catch {
-                try? FileManager.default.removeItem(at: file)
+                FileManager.default.removeIfPresent(at: file)
                 return false
             }
             return true

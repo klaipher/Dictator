@@ -837,7 +837,7 @@ public final class AppHooks {
         guard let inboxURL else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try? encoder.encode(inbox).write(to: inboxURL, options: .atomic)
+        attempt("write a file") { try encoder.encode(inbox).write(to: inboxURL, options: .atomic) }
     }
 
     private func saveLocked() {
@@ -845,6 +845,6 @@ public final class AppHooks {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(items).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(items).write(to: url, options: .atomic) }
     }
 }

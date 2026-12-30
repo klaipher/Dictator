@@ -566,7 +566,7 @@ public final class LocalAgentActionService: @unchecked Sendable {
                 DispatchQueue.main.async { reply.value(.failure(.passcodeLocked)) }
                 return
             }
-            let data = file.flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+            let data = file.flatMap { return try? Data(contentsOf: $0, options: .mappedIfSafe) }
             guard let peer = draft.peer, let stored = LocalAgentActionDispatcher.storedDraft(draft, file: data) else {
                 DispatchQueue.main.async {
                     reply.value(.failure(.failed(L.localAgent.actionServiceDraftCannotBeSentFromHereOpen)))

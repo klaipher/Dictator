@@ -473,12 +473,12 @@ final class TelegramLoomPage: DictatorLoomPage {
             guard let rawChat = args.first?.asString else { return }
             let chat = rawChat.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !chat.isEmpty else { return }
-            updateTelegram { try? $0.apply(["block", chat]) }
+            updateTelegram { bot in attempt("block a chat") { try bot.apply(["block", chat]) } }
 
         case "unblockChat":
             guard let chat = args.first?.asString, !chat.isEmpty else { return }
             SettingsDust.arm()
-            updateTelegram { try? $0.apply(["unblock", chat]) }
+            updateTelegram { bot in attempt("unblock a chat") { try bot.apply(["unblock", chat]) } }
 
         case "forgetAlways":
             guard let action = args.first?.asString, !action.isEmpty else { return }

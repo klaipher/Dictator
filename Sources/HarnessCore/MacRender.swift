@@ -112,9 +112,9 @@ public final class MacRenderer {
         guard !finished, let log, let handle = try? FileHandle(forReadingFrom: log) else {
             return nil
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
-        try? handle.seek(toOffset: size > 4096 ? size - 4096 : 0)
+        attempt("seek in a file") { try handle.seek(toOffset: size > 4096 ? size - 4096 : 0) }
         let data = (try? handle.readToEnd()) ?? Data()
         return MacRenderer.progress(fromLog: String(decoding: data, as: UTF8.self))
     }
@@ -239,7 +239,7 @@ print("HARNESS_DONE", flush=True)
             try data.write(to: scene)
             try MacRenderer.driver.write(to: driver, atomically: true, encoding: .utf8)
         } catch {
-            try? FileManager.default.removeItem(at: directory)
+            FileManager.default.removeIfPresent(at: directory)
             finish(id, output: nil, device: nil, error: "couldn't prepare the render folder: \(error.localizedDescription)")
             return .failure(HarnessFailure("couldn't prepare the render folder"))
         }
@@ -264,7 +264,7 @@ print("HARNESS_DONE", flush=True)
         var outcome: (output: URL?, device: String?, error: String?) = (nil, nil, nil)
         defer {
             for input in inputs {
-                try? FileManager.default.removeItem(at: input)
+                FileManager.default.removeIfPresent(at: input)
             }
             finish(id, output: outcome.output, device: outcome.device, error: outcome.error)
         }
@@ -279,7 +279,7 @@ print("HARNESS_DONE", flush=True)
         jobs[id]?.log = log
         condition.unlock()
         let handle = try? FileHandle(forWritingTo: log)
-        defer { try? handle?.close() }
+        defer { attempt("close a file") { try handle?.close() } }
         process.standardOutput = handle
         process.standardError = handle
         do {
@@ -354,7 +354,7 @@ print("HARNESS_DONE", flush=True)
         }
         let data: Data
         do {
-            defer { try? handle.close() }
+            defer { attempt("close a file") { try handle.close() } }
             let size = try handle.seekToEnd()
             guard size <= MacFileGate.sizeLimit else {
                 return .failure(MacRenderer.oversizedImage(size))

@@ -450,8 +450,8 @@ public final class BackgroundTasks {
         writes += 1
         var stored = Stored(tasks: tasks, outbox: outbox, nextId: nextId)
         stored.turnReceipts = turnReceipts.isEmpty ? nil : turnReceipts
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(stored).write(to: url, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try JSONEncoder().encode(stored).write(to: url, options: .atomic) }
     }
 
     public var hasPendingDeliveries: Bool {

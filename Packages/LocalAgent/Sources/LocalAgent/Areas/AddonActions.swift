@@ -64,7 +64,7 @@ extension LocalAgentActionDispatcher {
         var reply = result
         reply["ok"] = nil
         if action == "addon_preview", let path = reply.removeValue(forKey: "png") as? String {
-            defer { try? FileManager.default.removeItem(atPath: path) }
+            defer { FileManager.default.removeIfPresent(atPath: path) }
             guard let data = FileManager.default.contents(atPath: path), data.count <= 8 * 1024 * 1024 else {
                 return .failure(.failed("Telegram couldn't return the preview image")) //TODOLANG
             }

@@ -65,8 +65,8 @@ public final class AIAgentAccessStore: @unchecked Sendable {
             }
             cached = all
             if let data = try? JSONEncoder().encode(all) {
-                try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? data.write(to: url, options: .atomic)
+                attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+                attempt("write a file") { try data.write(to: url, options: .atomic) }
             }
         }
     }
@@ -75,7 +75,7 @@ public final class AIAgentAccessStore: @unchecked Sendable {
         if let cached {
             return cached
         }
-        let loaded = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: AIAgentAccess].self, from: $0) } ?? [:]
+        let loaded = (try? Data(contentsOf: url)).flatMap { return try? JSONDecoder().decode([String: AIAgentAccess].self, from: $0) } ?? [:]
         cached = loaded
         return loaded
     }

@@ -187,7 +187,7 @@ public enum HarnessUpdateVerifier {
             return .unchecked("the downloaded archive couldn't be read")
         }
         let folder = workspace.appendingPathComponent("teleharness-verify-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         do {
             try FileManager.default.createEnterableDirectory(at: folder)
             try digest.write(to: folder.appendingPathComponent("digest"))
@@ -370,8 +370,8 @@ public final class AppUpdates {
             settingsValue.autoInstall = newValue
             let settings = settingsValue
             lock.unlock()
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try? JSONEncoder().encode(settings).write(to: directory.appendingPathComponent("settings.json"), options: .atomic)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+            attempt("write a file") { try JSONEncoder().encode(settings).write(to: directory.appendingPathComponent("settings.json"), options: .atomic) }
             onChange?()
         }
     }
@@ -410,7 +410,7 @@ public final class AppUpdates {
     private func noteInstallAttempt(build: Int) {
         let count = installAttempts(build: build) + 1
         if let data = try? JSONSerialization.data(withJSONObject: ["build": build, "count": count]) {
-            try? data.write(to: attemptsURL, options: .atomic)
+            attempt("write a file") { try data.write(to: attemptsURL, options: .atomic) }
         }
     }
 
@@ -575,7 +575,7 @@ public final class AppUpdates {
         let folder = directory.appendingPathComponent(String(build), isDirectory: true)
         let archive = folder.appendingPathComponent("Teleharness.app.zip")
         let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
-        try? FileManager.default.removeItem(at: folder)
+        FileManager.default.removeIfPresent(at: folder)
         do {
             try FileManager.default.createEnterableDirectory(at: unpacked)
             try FileManager.default.copyItem(at: path, to: archive)
@@ -586,36 +586,36 @@ public final class AppUpdates {
         case .verified:
             break
         case .mismatch:
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update's signature doesn't match. It was not installed.")
         case let .unchecked(reason):
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update couldn't be checked, so it was not installed: \(reason).")
         }
         if let edPublicKey, !HarnessUpdateVerifier.verifyEd25519(archive: archive, signature: item.edSignature ?? "", publicKey: edPublicKey) {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update's signature doesn't match. It was not installed.")
         }
         guard unzip(archive, unpacked) else {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update couldn't be unpacked.")
         }
         guard let app = (try? FileManager.default.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil))?.first(where: { $0.pathExtension == "app" }) else {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update has no app inside.")
         }
         let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]
         guard info["CFBundleIdentifier"] as? String == bundleIdentifier, (info["CFBundleVersion"] as? String).flatMap({ Int($0) }) == item.build else {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, "The update is a different app or version than announced.")
         }
         if case let .failure(error) = verifyCode(app, bundleIdentifier) {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             return failVerifying(item, error.message)
         }
-        try? FileManager.default.removeItem(at: archive)
+        FileManager.default.removeIfPresent(at: archive)
         guard set(.ready(item, app), ifVerifying: item) else {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
             journal?.log("update", "Dictator \(item.title) was checked, but a newer update was offered meanwhile; dropped it")
             return .failure(HarnessFailure("A newer update was offered while this one was checked."))
         }
@@ -623,7 +623,7 @@ public final class AppUpdates {
         var saved = item.json
         saved["app"] = app.path
         if let data = try? JSONSerialization.data(withJSONObject: saved) {
-            try? data.write(to: readyURL, options: .atomic)
+            attempt("write a file") { try data.write(to: readyURL, options: .atomic) }
         }
         onReady?(item, app)
         return .success(item)
@@ -672,23 +672,23 @@ public final class AppUpdates {
         let manager = FileManager.default
         for name in (try? manager.contentsOfDirectory(atPath: directory.path)) ?? [] {
             if let build = Int(name), build <= currentBuild {
-                try? manager.removeItem(at: directory.appendingPathComponent(name, isDirectory: true))
+                manager.removeIfPresent(at: directory.appendingPathComponent(name, isDirectory: true))
             }
         }
         if let data = try? Data(contentsOf: attemptsURL), let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let build = (object["build"] as? NSNumber)?.intValue, build <= currentBuild {
-            try? manager.removeItem(at: attemptsURL)
+            manager.removeIfPresent(at: attemptsURL)
         }
         guard let data = try? Data(contentsOf: readyURL) else {
             return
         }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let item = HarnessAppcastItem(json: object), item.build > currentBuild, let path = object["app"] as? String, manager.fileExists(atPath: path) else {
-            try? manager.removeItem(at: readyURL)
+            manager.removeIfPresent(at: readyURL)
             return
         }
         let app = URL(fileURLWithPath: path, isDirectory: true)
         let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]
         guard info["CFBundleIdentifier"] as? String == bundleIdentifier, (info["CFBundleVersion"] as? String).flatMap({ Int($0) }) == item.build, case .success = verifyCode(app, bundleIdentifier) else {
-            try? manager.removeItem(at: readyURL)
+            manager.removeIfPresent(at: readyURL)
             return
         }
         guard state == .idle else {

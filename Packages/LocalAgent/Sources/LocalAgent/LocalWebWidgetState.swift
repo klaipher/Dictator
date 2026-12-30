@@ -17,7 +17,7 @@ public enum LocalWebWidgetState {
     }
 
     public static func encode(_ state: [String: String]) -> Data? {
-        try? LoomAssetValuePayload.encode(.record(state.mapValues { .string($0) }), limits: .localWidgetStorage)
+        return try? LoomAssetValuePayload.encode(.record(state.mapValues { .string($0) }), limits: .localWidgetStorage)
     }
 
     public static func decode(_ data: Data) -> (values: [String: Any], legacy: Bool)? {
@@ -330,7 +330,7 @@ public final class LocalWebWidgetStateStore: @unchecked Sendable {
         guard let directory else {
             return
         }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         for (page, state) in pending {
             guard let url = url(page) else {
                 continue

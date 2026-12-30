@@ -82,7 +82,7 @@ public final class AIAgentAuditLog: @unchecked Sendable {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
             return ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { line in
-                try? decoder.decode(AIAgentAuditEntry.self, from: Data(line.utf8))
+                return try? decoder.decode(AIAgentAuditEntry.self, from: Data(line.utf8))
             }
         }
     }
@@ -124,7 +124,7 @@ public final class AIAgentAuditLog: @unchecked Sendable {
     private func appendLocked(_ data: Data) {
         let manager = FileManager.default
         if !manager.fileExists(atPath: url.path) {
-            try? manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            attempt("create a folder") { try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
             manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
         guard let handle = try? FileHandle(forWritingTo: url) else {
@@ -160,8 +160,8 @@ public final class AIAgentAuditLog: @unchecked Sendable {
         guard trimmed.count < data.count, before != nil, before == stamp() else {
             return
         }
-        try? trimmed.write(to: url, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        attempt("write a file") { try trimmed.write(to: url, options: .atomic) }
+        attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path) }
     }
 }
 

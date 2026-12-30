@@ -37,9 +37,9 @@ public final class MediaWorker: @unchecked Sendable {
     func image(_ data: Data, options: MediaAnalyzer.Options) -> [String: Any]?? {
         guard isAvailable else { return nil }
         return calls.sync {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
             let file = directory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: file) }
+            defer { FileManager.default.removeIfPresent(at: file) }
             guard (try? data.write(to: file)) != nil else { return nil }
             guard let reply = callOnQueue(["op": "image", "path": file.path, "options": options.json], timeout: 90) else {
                 return .some(nil)
@@ -169,8 +169,8 @@ public final class MediaWorker: @unchecked Sendable {
             defer { process = nil }
             return process
         }
-        try? input?.close()
-        try? output?.close()
+        attempt("close a file") { try input?.close() }
+        attempt("close a file") { try output?.close() }
         input = nil
         output = nil
         buffer = Data()
@@ -216,7 +216,7 @@ public final class MediaWorker: @unchecked Sendable {
                 let reply = autoreleasepool { handle(line) }
                 if var data = try? JSONSerialization.data(withJSONObject: reply) {
                     data.append(0x0a)
-                    try? output.write(contentsOf: data)
+                    attempt("write a file") { try output.write(contentsOf: data) }
                 }
             }
         }

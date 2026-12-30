@@ -374,7 +374,7 @@ extension Harness {
         }
         let target = sizeGB * 1024 * 1024 * 1024
         let handle = try FileHandle(forWritingTo: paths.disk)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let current = try handle.seekToEnd()
         if current < target {
             try handle.truncate(atOffset: target)

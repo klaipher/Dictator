@@ -271,8 +271,8 @@ public final class AgentGroups {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(StoredGroups(next: nextId, groups: items)).write(to: url, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try encoder.encode(StoredGroups(next: nextId, groups: items)).write(to: url, options: .atomic) }
     }
 }
 

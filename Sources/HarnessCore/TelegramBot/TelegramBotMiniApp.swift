@@ -57,7 +57,7 @@ public final class TelegramBotServerlessConsent {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(stored).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(stored).write(to: url, options: .atomic) }
     }
 
     public func isConfirmed(_ key: String) -> Bool {

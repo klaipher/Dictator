@@ -390,8 +390,8 @@ public final class TelegramBotRunner: @unchecked Sendable {
         condition.lock()
         loadLocked()
         stopLocked()
-        try? secrets.setToken(nil)
-        try? secrets.setOwner(nil)
+        attempt("clear the bot token") { try secrets.setToken(nil) }
+        attempt("clear the bot owner") { try secrets.setOwner(nil) }
         let revoked = revokeLocked()
         token = nil
         bot = nil
@@ -735,7 +735,7 @@ public final class TelegramBotRunner: @unchecked Sendable {
 
     private func saveLocked() {
         guard let url, let data = try? JSONEncoder().encode(settings) else { return }
-        try? data.write(to: url, options: .atomic)
+        attempt("write a file") { try data.write(to: url, options: .atomic) }
     }
 
     private func startLocked() {

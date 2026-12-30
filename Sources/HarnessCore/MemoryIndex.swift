@@ -314,8 +314,8 @@ public final class MemoryIndex {
         guard let data = try? JSONEncoder().encode(snapshot) else {
             return
         }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try data.write(to: url, options: .atomic) }
         lock.lock()
         writes += 1
         lock.unlock()

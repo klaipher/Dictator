@@ -784,7 +784,7 @@ public final class ServerlessDeployProxy {
         if let problem = MiniAppTemplate.secretProblem("the page", ui.css + "\n" + ui.scripts.joined(separator: "\n"), secrets: secrets) ?? MiniAppTemplate.secretProblem("tables.json", spec.text, secrets: secrets) {
             return refuse(403, "Dictator didn't publish this: \(problem). The page is published: never put keys in it.", "/deploy")
         }
-        let old = current[MiniAppTemplate.specModule].flatMap { try? MiniAppTemplate.dataModule($0, prefix: MiniAppTemplate.specPrefix).flatMap(MiniAppSpec.validate).get() }
+        let old = current[MiniAppTemplate.specModule].flatMap { return try? MiniAppTemplate.dataModule($0, prefix: MiniAppTemplate.specPrefix).flatMap(MiniAppSpec.validate).get() }
         let destructive = spec.destructiveChanges(from: old)
         let place = app + "." + TelegramBotMiniApp.serverlessDomain
         let bot = access.botName ?? app

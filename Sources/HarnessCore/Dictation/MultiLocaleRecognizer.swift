@@ -93,7 +93,7 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
         } onCancel: {
             tasks.forEach { $0.cancel() }
         }
-        let finals = results.compactMapValues { try? $0.get() }
+        let finals = results.compactMapValues { result in return try? result.get() }
         let decidedBefore = lock.withLock { race.winner != nil }
         let (chosen, update) = lock.withLock { () -> (Int?, DictationTranscriptUpdate?) in
             let chosen = race.settle(finals: finals)

@@ -614,7 +614,7 @@ final class HarnessController {
             }
             let result = runner.run(suite: suite)
             if case let .success(run) = result {
-                try? EvalStore.append(run, to: paths.evals)
+                attempt("save an evaluation") { try EvalStore.append(run, to: paths.evals) }
             }
             await MainActor.run { [weak self] in
                 self?.evaluating = nil
@@ -1068,7 +1068,7 @@ final class HarnessController {
             return
         }
         guard let harness, !harness.isRunning else { return }
-        try? harness.reset()
+        attempt("reset the harness") { try harness.reset() }
         refresh()
     }
 
@@ -1916,10 +1916,10 @@ final class HarnessController {
 
     nonisolated static func tail(of url: URL, lines: Int) -> String {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
         let start = size > 98304 ? size - 98304 : 0
-        try? handle.seek(toOffset: start)
+        attempt("seek in a file") { try handle.seek(toOffset: start) }
         let data = (try? handle.readToEnd()) ?? Data()
         let text = String(decoding: data, as: UTF8.self)
         return text.split(separator: "\n", omittingEmptySubsequences: true).suffix(lines).joined(separator: "\n")

@@ -35,7 +35,7 @@ extension HarnessController {
     }
 
     func removeSecret(_ name: String) {
-        try? harness?.vault.remove(name)
+        attempt("remove the item") { try harness?.vault.remove(name) }
         refreshSecrets()
     }
 

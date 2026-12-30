@@ -194,7 +194,7 @@ public final class SecretVault {
     }
 
     private func loadLocked() -> [String: String] {
-        return ((try? store.get(.env)) ?? nil).flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
+        return ((try? store.get(.env)) ?? nil).flatMap { return try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) } ?? [:]
     }
 
     private func loadForWriteLocked() throws -> [String: String] {

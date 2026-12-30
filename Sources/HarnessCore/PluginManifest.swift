@@ -264,6 +264,6 @@ public enum PluginLibrary {
     public static let builtIn: [PluginManifest] = load(from: directory)
 
     public static var guide: String {
-        return directory.flatMap { try? String(contentsOf: $0.appendingPathComponent("README.md"), encoding: .utf8) } ?? "A plugin is a Markdown file: front matter (id, name, summary, kind vm or mcp, command, secrets), the usage guide, then a ```bash setup block."
+        return directory.flatMap { return try? String(contentsOf: $0.appendingPathComponent("README.md"), encoding: .utf8) } ?? "A plugin is a Markdown file: front matter (id, name, summary, kind vm or mcp, command, secrets), the usage guide, then a ```bash setup block."
     }
 }

@@ -92,7 +92,7 @@ public struct HarnessPaths {
     func removeRemoteSockets() {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         for name in names where (name.hasPrefix("remote-agent") || name.hasPrefix("remote-proxy")) && name.hasSuffix(".sock") {
-            try? FileManager.default.removeItem(at: root.appendingPathComponent(name))
+            FileManager.default.removeIfPresent(at: root.appendingPathComponent(name))
         }
     }
     var remoteTunnelPID: URL { root.appendingPathComponent("remote-tunnel.pid") }
@@ -168,7 +168,7 @@ public struct HarnessPaths {
 
     public func prepare() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path) }
         guard storageProblem == nil else {
             return
         }

@@ -77,7 +77,7 @@ public enum AIAssistantCallAudio {
         if let names = try? manager.contentsOfDirectory(atPath: root.path) {
             for name in names {
                 guard let prefix = name.split(separator: "-").first, let pid = Int32(prefix), pid > 0, pid != getpid() else { continue }
-                if kill(pid, 0) != 0, errno == ESRCH { try? manager.removeItem(at: root.appendingPathComponent(name)) }
+                if kill(pid, 0) != 0, errno == ESRCH { manager.removeIfPresent(at: root.appendingPathComponent(name)) }
             }
         }
         guard let names = try? manager.contentsOfDirectory(atPath: base.path) else {
@@ -86,7 +86,7 @@ public enum AIAssistantCallAudio {
         for name in names where name.hasPrefix("ai-assistant-call-") || name.hasPrefix("ai-assistant-live-") {
             let path = base.appendingPathComponent(name).path
             let modified = (try? manager.attributesOfItem(atPath: path))?[.modificationDate] as? Date ?? .distantPast
-            if Date().timeIntervalSince(modified) > legacyAge { try? manager.removeItem(atPath: path) }
+            if Date().timeIntervalSince(modified) > legacyAge { manager.removeIfPresent(atPath: path) }
         }
     }
 
@@ -113,7 +113,7 @@ public enum AIAssistantCallAudio {
     public static func release(_ directory: URL) {
         lock.withLock { _ in
             inUse.remove(directory.lastPathComponent)
-            try? FileManager.default.removeItem(at: directory)
+            FileManager.default.removeIfPresent(at: directory)
         }
     }
 
@@ -121,7 +121,7 @@ public enum AIAssistantCallAudio {
         lock.withLock { _ in
             guard let session, let entries = try? FileManager.default.contentsOfDirectory(at: session, includingPropertiesForKeys: nil) else { return }
             for entry in entries where !inUse.contains(entry.lastPathComponent) {
-                try? FileManager.default.removeItem(at: entry)
+                FileManager.default.removeIfPresent(at: entry)
             }
         }
     }
@@ -129,7 +129,7 @@ public enum AIAssistantCallAudio {
     static func removeSession() {
         lock.withLock { _ in
             if let session {
-                try? FileManager.default.removeItem(at: session)
+                FileManager.default.removeIfPresent(at: session)
             }
             session = nil
             inUse.removeAll()

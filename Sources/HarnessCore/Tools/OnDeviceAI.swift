@@ -187,7 +187,7 @@ public enum OnDeviceAI {
             let audioURL = try await audioFile(for: url)
             defer {
                 if audioURL != url {
-                    try? FileManager.default.removeItem(at: audioURL)
+                    FileManager.default.removeIfPresent(at: audioURL)
                 }
             }
             try Task.checkCancellation()
@@ -232,7 +232,7 @@ public enum OnDeviceAI {
             try await export.export(to: output, as: .m4a)
             return output
         } catch {
-            try? FileManager.default.removeItem(at: output)
+            FileManager.default.removeIfPresent(at: output)
             throw error
         }
     }

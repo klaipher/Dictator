@@ -220,7 +220,7 @@ public enum DictatorAssets {
         guard #available(macOS 10.15.4, *), let handle = try? FileHandle(forReadingFrom: url) else {
             return nil
         }
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         var hasher = SHA256()
         var more = true
         while more {
@@ -271,7 +271,7 @@ public enum DictatorAssets {
            matches(target.appendingPathComponent(manifest.archive.path), manifest.archive) {
             return target
         }
-        try? FileManager.default.removeItem(at: target)
+        FileManager.default.removeIfPresent(at: target)
         return nil
     }
 
@@ -297,7 +297,7 @@ public enum DictatorAssets {
         let manager = FileManager.default
         let parent = folder.appendingPathComponent(manifest.name, isDirectory: true)
         let staging = parent.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
-        defer { try? manager.removeItem(at: staging) }
+        defer { manager.removeIfPresent(at: staging) }
         let copy = staging.appendingPathComponent(manifest.archive.path)
         guard (try? manager.createDirectory(at: staging, withIntermediateDirectories: true)) != nil, write(copy) else {
             return .failure(.placed)
@@ -312,13 +312,13 @@ public enum DictatorAssets {
         }
         let target = location(name: manifest.name, fingerprint: manifest.fingerprint, in: folder)
         if present(name: manifest.name, fingerprint: manifest.fingerprint, in: folder) == nil {
-            try? manager.removeItem(at: target)
+            manager.removeIfPresent(at: target)
             guard (try? manager.moveItem(at: staging, to: target)) != nil else {
                 return .failure(.placed)
             }
         }
         for old in (try? manager.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent != manifest.fingerprint && old.lastPathComponent != staging.lastPathComponent {
-            try? manager.removeItem(at: old)
+            manager.removeIfPresent(at: old)
         }
         return .success(target)
     }

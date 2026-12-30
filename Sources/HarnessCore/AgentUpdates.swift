@@ -177,8 +177,8 @@ public final class HermesReleases {
         guard let cacheURL, let data = try? JSONEncoder().encode(value) else {
             return
         }
-        try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: cacheURL, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try data.write(to: cacheURL, options: .atomic) }
     }
 
     static func parse(api body: Data) -> HermesRelease? {

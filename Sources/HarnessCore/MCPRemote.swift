@@ -163,7 +163,7 @@ public final class MCPTokenStore {
                 try secrets?.remove(.mcp)
             }
         }, keepUnreadable: { text in
-            try? secrets?.set(account: MCPTokenStore.unreadableAccount, value: text)
+            attempt("save a value") { try secrets?.set(account: MCPTokenStore.unreadableAccount, value: text) }
         })
     }
 
@@ -451,7 +451,7 @@ public final class MCPHTTPClient: MCPConnection {
         negotiated = result["protocolVersion"] as? String ?? MCPHTTPClient.protocolVersion
         started = true
         lock.unlock()
-        _ = try? post(["jsonrpc": "2.0", "method": "notifications/initialized"], timeout: 15, refresh: false).response
+        attempt("notify the server") { _ = try post(["jsonrpc": "2.0", "method": "notifications/initialized"], timeout: 15, refresh: false).response }
     }
 
     public func stop() {
@@ -464,7 +464,7 @@ public final class MCPHTTPClient: MCPConnection {
         var request = URLRequest(url: url, timeoutInterval: 5)
         request.httpMethod = "DELETE"
         request.setValue(current, forHTTPHeaderField: "Mcp-Session-Id")
-        DispatchQueue.global().async { _ = try? MCPHTTP.send(request) }
+        DispatchQueue.global().async { attempt("send a message") { _ = try MCPHTTP.send(request) } }
     }
 
     public func tools(timeout: TimeInterval) throws -> [MacMCPTool] {

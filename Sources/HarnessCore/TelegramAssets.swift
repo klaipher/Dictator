@@ -236,10 +236,10 @@ public final class TelegramAssets {
 
     static func diagnosticOutput(_ errors: Pipe) -> String {
         var output = Data()
-        try? readChunks(errors.fileHandleForReading, size: 4096) { bytes in
+        attempt("read the output") { try readChunks(errors.fileHandleForReading, size: 4096) { bytes in
             output.append(bytes.prefix(2048 - output.count))
             return true
-        }
+        } }
         return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

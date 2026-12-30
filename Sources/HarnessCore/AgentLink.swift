@@ -1564,7 +1564,7 @@ public final class AgentSessions {
         persistenceLock.withLock {
             let snapshot = lock.withLock { ids }
             if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: idsURL, options: .atomic)
+                attempt("write a file") { try data.write(to: idsURL, options: .atomic) }
             }
         }
     }
@@ -1611,7 +1611,7 @@ public final class AgentSessions {
 
     private func saveDeletesLocked() {
         if let deletesURL, let data = try? JSONEncoder().encode(deletes) {
-            try? data.write(to: deletesURL, options: .atomic)
+            attempt("write a file") { try data.write(to: deletesURL, options: .atomic) }
         }
     }
 
@@ -1650,7 +1650,7 @@ public final class AgentSessions {
         persistenceLock.withLock {
             let snapshot = lock.withLock { map }
             if let data = try? JSONEncoder().encode(snapshot) {
-                try? data.write(to: url, options: .atomic)
+                attempt("write a file") { try data.write(to: url, options: .atomic) }
             }
         }
     }

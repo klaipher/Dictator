@@ -112,7 +112,7 @@ public enum ResponsesBridge {
         let key = translated["prompt_cache_key"] as? String ?? ""
         let source = chat["prompt_cache_key"] is String ? "agent" : "harness"
         func size(_ value: Any?) -> Int {
-            return value.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed, .withoutEscapingSlashes]) }?.count ?? 0
+            return value.flatMap { return try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed, .withoutEscapingSlashes]) }?.count ?? 0
         }
         let namespaces = translated["tools"] as? [[String: Any]] ?? []
         let tools = namespaces.reduce(0) { $0 + (($1["tools"] as? [Any])?.count ?? 1) }

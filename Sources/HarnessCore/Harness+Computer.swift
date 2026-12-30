@@ -128,7 +128,7 @@ extension Harness {
             guard confirmation.memoryKey == entry.key, macMCP.neverAllow(confirmation) else {
                 continue
             }
-            try? rememberedAnswers.forget(entry.key)
+            attempt("forget a remembered answer") { try rememberedAnswers.forget(entry.key) }
         }
     }
 

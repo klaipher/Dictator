@@ -302,7 +302,7 @@ public final class MCPStdioClient: MCPConnection {
         nextId += 1
         condition.unlock()
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            try? self?.send(["jsonrpc": "2.0", "id": id, "method": "ping"])
+            attempt("send a message") { try self?.send(["jsonrpc": "2.0", "id": id, "method": "ping"]) }
         }
         let deadline = Date().addingTimeInterval(MCPStdioClient.aliveTimeout)
         condition.lock()
@@ -1111,7 +1111,7 @@ public final class MacMCPServers: @unchecked Sendable {
         guard let url else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(stored).write(to: url, options: .atomic)
+        attempt("write a file") { try encoder.encode(stored).write(to: url, options: .atomic) }
     }
 }
 

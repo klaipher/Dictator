@@ -117,7 +117,7 @@ public final class MacRuntimes {
         let staging = root.appendingPathComponent(".\(runtime.rawValue)-\(UUID().uuidString)", isDirectory: true)
         let destination = subdirectory.map { staging.appendingPathComponent($0, isDirectory: true) } ?? staging
         try manager.createDirectory(at: destination, withIntermediateDirectories: true)
-        defer { try? manager.removeItem(at: staging) }
+        defer { manager.removeIfPresent(at: staging) }
         let file = staging.appendingPathComponent("archive.tar.gz")
         try archive.write(to: file)
         let tar = Process()
@@ -130,7 +130,7 @@ public final class MacRuntimes {
             throw HarnessFailure("couldn't unpack \(runtime.title)")
         }
         let final = root.appendingPathComponent(runtime.rawValue, isDirectory: true)
-        try? manager.removeItem(at: final)
+        manager.removeIfPresent(at: final)
         try manager.moveItem(at: staging, to: final)
     }
 

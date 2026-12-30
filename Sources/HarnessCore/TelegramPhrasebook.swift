@@ -133,7 +133,7 @@ public final class TelegramPhrasebook {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
         if let data = try? encoder.encode(snapshot) {
-            try? data.write(to: url, options: .atomic)
+            attempt("write a file") { try data.write(to: url, options: .atomic) }
         }
     }
 

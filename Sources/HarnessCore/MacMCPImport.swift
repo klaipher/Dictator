@@ -250,7 +250,7 @@ public struct MacMCPImport: Equatable {
     private static func json(_ text: String) -> Result<MacMCPImport, HarnessFailure> {
         let candidates = [text, "{\(text)}", "{\(text.trimmingCharacters(in: CharacterSet(charactersIn: ", \n")))}"]
         guard let object = candidates.lazy.compactMap({ candidate in
-            candidate.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            candidate.data(using: .utf8).flatMap { return try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         }).first else {
             return .failure(HarnessFailure("this isn't valid JSON"))
         }

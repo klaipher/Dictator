@@ -68,7 +68,7 @@ extension Harness {
             for id in dropped {
                 store.installed[id] = nil
             }
-            try? store.save(to: paths.plugins)
+            attempt("save the data") { try store.save(to: paths.plugins) }
         }
         backgroundStoreLock.unlock()
         guard !dropped.isEmpty else {
@@ -204,7 +204,7 @@ extension Harness {
             var store = self.plugins
             if fresh || store.installed[plugin.id]?.signature != signature {
                 store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: signature, diskOnly: true)
-                try? store.save(to: paths.plugins)
+                attempt("save the data") { try store.save(to: paths.plugins) }
             }
             backgroundStoreLock.unlock()
             endBackgroundInstall(plugin.id)

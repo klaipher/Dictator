@@ -759,11 +759,11 @@ public final class ProxyServer {
                 writer.respondJSON(status: 404, ["error": "asset unavailable"])
                 return
             }
-            defer { try? handle.close() }
+            defer { attempt("close a file") { try handle.close() } }
             writer.writeHead(status: 200, headers: [("Content-Type", "application/octet-stream")], contentLength: size.intValue)
             var sent: Int64 = 0
             if let id { packProgress?(id, 0, size.int64Value) }
-            try? TelegramAssets.readChunks(handle, size: 1024 * 1024) { chunk in
+            attempt("write a file") { try TelegramAssets.readChunks(handle, size: 1024 * 1024) { chunk in
                 guard !writer.failed else {
                     return false
                 }
@@ -773,7 +773,7 @@ public final class ProxyServer {
                     packProgress?(id, sent, size.int64Value)
                 }
                 return !writer.failed
-            }
+            } }
         case ("GET", let path) where path.hasPrefix("/harness/files/"):
             guard let content = GuestFiles.file(named: String(path.dropFirst("/harness/files/".count)), config: config) else {
                 writer.respondJSON(status: 404, ["error": "unknown file"])

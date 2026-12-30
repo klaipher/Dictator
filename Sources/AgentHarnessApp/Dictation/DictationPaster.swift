@@ -322,7 +322,7 @@ final class DictationPaster: @unchecked Sendable {
                 continuation = DictationContinuation(revision: environment.revision(), inserted: state.plan.region)
                 if keep {
                     restore.keep()
-                    try? Self.write(text, transient: false, to: pasteboard)
+                    attempt("write a file") { try Self.write(text, transient: false, to: pasteboard) }
                 }
                 return .typed
             }
@@ -427,7 +427,7 @@ final class DictationPaster: @unchecked Sendable {
             continuation = DictationContinuation(revision: environment.revision(), inserted: state.typed)
             if keep {
                 restore.keep()
-                try? Self.write(text, transient: false, to: pasteboard)
+                attempt("write a file") { try Self.write(text, transient: false, to: pasteboard) }
             }
             return .typed
         }
@@ -452,7 +452,7 @@ final class DictationPaster: @unchecked Sendable {
             continuation = DictationContinuation(revision: environment.revision(), inserted: state.typed)
             if keep && !pastes {
                 restore.keep()
-                try? Self.write(text, transient: false, to: pasteboard)
+                attempt("write a file") { try Self.write(text, transient: false, to: pasteboard) }
             }
         }
         return result
@@ -551,7 +551,7 @@ final class DictationPaster: @unchecked Sendable {
             events.forEach(post)
             if keep {
                 restore.keep()
-                try? Self.write(text, transient: false, to: pasteboard)
+                attempt("write a file") { try Self.write(text, transient: false, to: pasteboard) }
             }
         }
     }
@@ -572,7 +572,7 @@ final class DictationPaster: @unchecked Sendable {
                 try Self.write(text, transient: !keep, to: pasteboard)
             } catch {
                 if let restorable = previous.snapshot.restorable {
-                    try? DictationClipboard.restore(restorable, pasteboardNamed: name)
+                    attempt("restore the clipboard") { try DictationClipboard.restore(restorable, pasteboardNamed: name) }
                 }
                 throw error
             }

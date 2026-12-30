@@ -257,11 +257,11 @@ extension Harness {
                 if let typedKey {
                     try secrets.set(account: Harness.keyAccount(endpointId), value: typedKey)
                 } else if key == nil {
-                    try? secrets.remove(account: Harness.keyAccount(endpointId))
+                    attempt("remove the item") { try secrets.remove(account: Harness.keyAccount(endpointId)) }
                 }
             } catch {
                 if existing == nil {
-                    try? changeConfig { $0.customProviders.removeAll { $0.id == endpointId } }
+                    attempt("save the config") { try changeConfig { $0.customProviders.removeAll { $0.id == endpointId } } }
                 }
                 return (500, ["error": "\(error)"])
             }
@@ -385,7 +385,7 @@ extension Harness {
         guard let legacy = (try? secrets.get(.llm)) ?? nil, !legacy.isEmpty, ((try? loadConfig())?.provider == provider && Harness.guessProvider(key: legacy) == nil) || Harness.guessProvider(key: legacy) == provider else {
             return nil
         }
-        try? secrets.set(account: Harness.keyAccount(provider), value: legacy)
+        attempt("save a value") { try secrets.set(account: Harness.keyAccount(provider), value: legacy) }
         return legacy
     }
 
@@ -456,7 +456,7 @@ extension Harness {
         if LLMProviders.provider(id: id)?.signIn == true {
             _ = signOutChatGPT()
         } else {
-            try? secrets.remove(account: Harness.keyAccount(id))
+            attempt("remove the item") { try secrets.remove(account: Harness.keyAccount(id)) }
         }
         journal.log("pairing", config.customEndpoint(id) != nil ? "custom endpoint \(name) removed" : "\(name) account removed")
         return .success(())

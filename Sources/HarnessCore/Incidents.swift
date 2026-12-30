@@ -79,7 +79,7 @@ public final class HarnessIncidents {
         }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(items).write(to: url, options: .atomic)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        attempt("write a file") { try encoder.encode(items).write(to: url, options: .atomic) }
     }
 }

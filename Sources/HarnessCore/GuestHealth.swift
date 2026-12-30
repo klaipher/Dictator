@@ -206,13 +206,13 @@ extension Harness {
     func handleGuestHealth(_ line: String) {
         if line.hasPrefix(GuestGuardian.gatewayStaysOff) {
             if (try? loadConfig())?.gatewayBlocked == false {
-                _ = try? changeConfig { config in
+                attempt("save the config") { _ = try changeConfig { config in
                     config.gatewayBlocked = true
                     return config
-                }
+                } }
             }
             if phase == .starting {
-                try? Data(Harness.gatewayBlockedMarker.utf8).write(to: paths.runningMarker)
+                attempt("write a file") { try Data(Harness.gatewayBlockedMarker.utf8).write(to: paths.runningMarker) }
                 setPhase(.failed, CoreL10n.tr("agentUpdate.gateway.blocked"))
             }
         }

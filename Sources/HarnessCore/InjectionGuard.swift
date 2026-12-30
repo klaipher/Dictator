@@ -251,7 +251,7 @@ public final class InjectionGuard: @unchecked Sendable {
         guard let windowsURL, let data = try? JSONEncoder().encode(list) else {
             return
         }
-        try? data.write(to: windowsURL, options: .atomic)
+        attempt("write a file") { try data.write(to: windowsURL, options: .atomic) }
     }
 
     public func turnBegan(_ session: String) {
@@ -690,7 +690,7 @@ public final class InjectionGuard: @unchecked Sendable {
         let snapshot = Saved(exposures: kept, restricted: restricted.filter { now.timeIntervalSince($0.value) < InjectionGuard.lifetime })
         lock.unlock()
         if let data = try? JSONEncoder().encode(snapshot) {
-            try? data.write(to: exposuresURL, options: .atomic)
+            attempt("write a file") { try data.write(to: exposuresURL, options: .atomic) }
         }
     }
 

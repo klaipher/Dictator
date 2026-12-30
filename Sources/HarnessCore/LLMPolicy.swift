@@ -428,7 +428,7 @@ public final class UsageCounter {
         }
         count += 1
         if let url, let data = try? JSONSerialization.data(withJSONObject: ["day": day, "count": count]) {
-            try? data.write(to: url, options: .atomic)
+            attempt("write a file") { try data.write(to: url, options: .atomic) }
         }
         return (true, count)
     }

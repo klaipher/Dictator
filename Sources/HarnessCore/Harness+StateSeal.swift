@@ -33,7 +33,7 @@ extension Harness {
             self?.incidents.report(CoreL10n.tr("notice.a.settings.file.was.changed.outside.dictator"), CoreL10n.tr("notice.in.what.would.let.the.agent.do.more.without", CoreL10n.argument(file), CoreL10n.argument(aside ?? file)))
         }
         if !seal.wasSealedBefore, let current = try? loadConfig(), !current.providerConfigured, hasModelKey || current.showsConfiguredProvider {
-            _ = try? changeConfig { $0.providerConfigured = true }
+            attempt("save the config") { _ = try changeConfig { $0.providerConfigured = true } }
         }
         seal.migrate()
         restoreSetupLimits(seal)

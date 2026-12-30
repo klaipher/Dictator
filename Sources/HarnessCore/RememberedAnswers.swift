@@ -19,7 +19,7 @@ public final class RememberedAnswers: @unchecked Sendable {
     public init(url: URL, journal: Journal?) {
         self.url = url
         self.journal = journal
-        let stored = (try? Data(contentsOf: url)).flatMap { try? RememberedAnswers.decoder.decode([Entry].self, from: $0) } ?? []
+        let stored = (try? Data(contentsOf: url)).flatMap { return try? RememberedAnswers.decoder.decode([Entry].self, from: $0) } ?? []
         entries = Dictionary(stored.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
     }
 

@@ -86,7 +86,7 @@ extension Harness {
     }
 
     static func markKept(_ url: URL, now: Date = Date()) {
-        try? FileManager.default.setAttributes([.creationDate: now], ofItemAtPath: url.path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.creationDate: now], ofItemAtPath: url.path) }
     }
 
     public func removeDiskCopy(_ url: URL) -> Result<Int64, HarnessFailure> {
@@ -126,7 +126,7 @@ extension Harness {
         if swapped {
             Harness.markKept(copy.url)
         }
-        try? FileManager.default.removeItem(at: paths.runningMarker)
+        FileManager.default.removeIfPresent(at: paths.runningMarker)
         journal.log("storage", swapped ? "put \(copy.url.lastPathComponent) back as the agent's disk; the disk it replaced is kept under that name" : "put \(copy.url.lastPathComponent) back as the agent's disk")
         return .success(())
     }

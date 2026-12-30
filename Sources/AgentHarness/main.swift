@@ -127,7 +127,7 @@ do {
     let harness = try Harness()
     switch command {
     case "provision":
-        try? harness.startControl()
+        attempt("start the control server") { try harness.startControl() }
         harness.provision(force: arguments.contains("--force"), completion: finish(harness))
         runVirtualMachineLoop()
     case "run":

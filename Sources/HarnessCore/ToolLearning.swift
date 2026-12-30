@@ -124,7 +124,7 @@ public final class ToolLearning {
             state.profiles[tool]?.resolvedFailuresThrough = profile.used
         }
         if state.lessons.count != previousCount {
-            try? writeLocked(state)
+            attempt("save the state") { try writeLocked(state) }
         }
     }
 
@@ -183,7 +183,7 @@ public final class ToolLearning {
         profile.used = max(profile.used, now)
         state.profiles[key] = profile
         if ok, recordSuccess(tool: key, now: now) {
-            try? writeLocked(state)
+            attempt("save the state") { try writeLocked(state) }
         }
         lock.unlock()
     }
@@ -503,7 +503,7 @@ public final class ToolLearning {
         guard url != nil else { return }
         lock.lock()
         defer { lock.unlock() }
-        try? writeLocked(state)
+        attempt("save the state") { try writeLocked(state) }
     }
 
     private func writeLocked(_ snapshot: Stored) throws {

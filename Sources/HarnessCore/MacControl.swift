@@ -270,8 +270,8 @@ public enum MacControl {
         }
         if let feed, let input {
             DispatchQueue.global().async {
-                try? feed.fileHandleForWriting.write(contentsOf: Data(input.utf8))
-                try? feed.fileHandleForWriting.close()
+                attempt("write a file") { try feed.fileHandleForWriting.write(contentsOf: Data(input.utf8)) }
+                attempt("close a file") { try feed.fileHandleForWriting.close() }
             }
         }
         if exited.wait(timeout: .now() + timeout) == .timedOut {
