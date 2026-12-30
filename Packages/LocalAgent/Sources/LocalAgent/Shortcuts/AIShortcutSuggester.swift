@@ -55,7 +55,7 @@ public enum AIShortcutSuggester {
     public static func repeatId(_ normalized: String) -> String {
         var hash: UInt64 = 1469598103934665603
         for byte in normalized.utf8 {
-            hash = (hash ^ UInt64(byte)) &* 1099511628211
+            hash = (hash ^ UInt64(truncatingIfNeeded: byte)) &* 1099511628211
         }
         return "repeat-" + String(hash, radix: 36)
     }

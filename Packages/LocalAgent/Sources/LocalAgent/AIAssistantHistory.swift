@@ -952,11 +952,11 @@ public final class AIAssistantHistory {
         }
         var numbers: [Int32: Int32] = [:]
         for (index, record) in records.enumerated() where numbers[record.id] == nil {
-            numbers[record.id] = Int32(index + 1)
+            numbers[record.id] = Int32(clamping: index + 1)
         }
         var result = records
         for index in result.indices {
-            result[index].id = Int32(index + 1)
+            result[index].id = Int32(clamping: index + 1)
             result[index].replyTo = result[index].replyTo.flatMap { numbers[$0] }
         }
         return result
@@ -1027,7 +1027,7 @@ public final class AIAssistantHistory {
     }
 
     public var nextDate: Int32 {
-        return max(Int32(Date().timeIntervalSince1970), (records.last?.date ?? 0) + 1)
+        return max(Int32(clamping: Int64(Date().timeIntervalSince1970)), (records.last?.date ?? 0) + 1)
     }
 
     @discardableResult
@@ -1575,7 +1575,7 @@ public struct AIAssistantPreview: Equatable {
     public init(records: [AIAssistantRecord], parsedText: String? = nil) {
         guard let last = records.last else {
             self.text = ""
-            self.timestamp = Int32(Date().timeIntervalSince1970)
+            self.timestamp = Int32(clamping: Int64(Date().timeIntervalSince1970))
             return
         }
         if last.kind == .summary {
@@ -1652,11 +1652,11 @@ public struct AIAssistantPreview: Equatable {
 }
 
 public enum AIAssistantServiceNote {
-    private static let pattern = try! NSRegularExpression(pattern: "\\n*[ \\t]*_(✓[^_\\n]{1,120})_\\s*\\z")
+    private static let pattern = try? NSRegularExpression(pattern: "\\n*[ \\t]*_(✓[^_\\n]{1,120})_\\s*\\z")
 
     public static func split(_ text: String) -> (body: String, note: String?) {
         let range = NSRange(text.startIndex..., in: text)
-        guard let match = pattern.firstMatch(in: text, range: range), let noteRange = Range(match.range(at: 1), in: text), let whole = Range(match.range, in: text) else {
+        guard let match = pattern?.firstMatch(in: text, range: range), let noteRange = Range(match.range(at: 1), in: text), let whole = Range(match.range, in: text) else {
             return (text, nil)
         }
         let body = String(text[..<whole.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)

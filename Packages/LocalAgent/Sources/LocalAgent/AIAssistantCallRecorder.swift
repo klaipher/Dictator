@@ -262,7 +262,7 @@ public final class AIAssistantCallRecorder {
                 sum += samples[position]
             }
             let value = max(-1, min(1, sum / Float(end - start)))
-            let sample = Int16(value * Float(Int16.max))
+            let sample = value.isNaN ? Int16(0) : Int16(clamping: Int(value * Float(Int16.max)))
             pcm.append(UInt8(truncatingIfNeeded: sample))
             pcm.append(UInt8(truncatingIfNeeded: sample >> 8))
         }
@@ -273,17 +273,17 @@ public final class AIAssistantCallRecorder {
             }
         }
         header.append(contentsOf: Array("RIFF".utf8))
-        append(UInt32(36 + pcm.count))
+        append(UInt32(clamping: 36 + pcm.count))
         header.append(contentsOf: Array("WAVEfmt ".utf8))
         append(UInt32(16))
         append(UInt16(1))
         append(UInt16(1))
-        append(UInt32(outputSampleRate))
-        append(UInt32(outputSampleRate * 2))
+        append(UInt32(clamping: Int(outputSampleRate)))
+        append(UInt32(clamping: Int(outputSampleRate * 2)))
         append(UInt16(2))
         append(UInt16(16))
         header.append(contentsOf: Array("data".utf8))
-        append(UInt32(pcm.count))
+        append(UInt32(clamping: pcm.count))
         return header + pcm
     }
 }
@@ -380,8 +380,8 @@ public final class AIAssistantCallRecorder {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var pid = pid
         var object = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        try unsafe check(AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object), "find Telegram's audio process")
+        var size = UInt32(clamping: MemoryLayout<AudioObjectID>.size)
+        try unsafe check(AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, UInt32(clamping: MemoryLayout<pid_t>.size), &pid, &size, &object), "find Telegram's audio process")
         guard object != kAudioObjectUnknown else {
             throw AIAssistantCallRecorderError.coreAudio("find Telegram's audio process", -1)
         }
@@ -391,7 +391,7 @@ public final class AIAssistantCallRecorder {
     static func read<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var value = initial
-        var size = UInt32(MemoryLayout<T>.size)
+        var size = UInt32(clamping: MemoryLayout<T>.size)
         try unsafe check(AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value), "read an audio property")
         return value
     }
@@ -403,7 +403,7 @@ public final class AIAssistantCallRecorder {
         }
         var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceUID, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var uid: Unmanaged<CFString>?
-        var size = unsafe UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var size = unsafe UInt32(clamping: MemoryLayout<Unmanaged<CFString>?>.size)
         try unsafe check(AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid), "read the device id")
         guard let value = unsafe uid?.takeRetainedValue() else {
             throw AIAssistantCallRecorderError.coreAudio("read the device id", -1)

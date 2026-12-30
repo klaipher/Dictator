@@ -47,7 +47,7 @@ public struct LocalAgentNameColor: Equatable {
 
     static func resolve(_ raw: Any, in options: [LocalAgentColorOption]) -> Int32? {
         let text = "\(raw)".trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let id = Int32(text) ?? names.first(where: { $0.value == text })?.key
+        let id = Int32(text, radix: 10) ?? names.first(where: { $0.value == text })?.key
         return id.flatMap { id in options.contains(where: { $0.id == id }) ? id : nil }
     }
 }

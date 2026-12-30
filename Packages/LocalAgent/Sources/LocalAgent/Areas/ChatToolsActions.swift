@@ -102,15 +102,20 @@ extension LocalAgentActionDispatcher {
                     guard let options = self.environment.pollOptions(id, in: chat) else {
                         return .failure(.invalid("message \(id) in “\(chat.title)” isn't a poll"))
                     }
-                    if let remove {
-                        guard remove >= 1, options.indices.contains(remove - 1) else {
+                    let text: String
+                    let change: () -> String?
+                    if let add {
+                        text = L.chatToolsActions.addPoll(add, chat.title)
+                        change = { self.environment.addPollOption(id, in: chat, text: add) }
+                    } else {
+                        guard let remove, remove >= 1, options.indices.contains(remove - 1) else {
                             return .failure(.invalid("remove is 1 to \(options.count)"))
                         }
+                        text = L.chatToolsActions.removePoll(options[remove - 1], chat.title)
+                        change = { self.environment.deletePollOption(id, in: chat, index: remove - 1) }
                     }
-                    let text = add.map { L.chatToolsActions.addPoll($0, chat.title) } ?? L.chatToolsActions.removePoll(options[remove! - 1], chat.title)
                     return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: add == nil ? L.chatToolsActions.removeOptionTitle : L.chatToolsActions.addOptionTitle, text: text, actionTitle: add == nil ? L.chatToolsActions.removeAction : L.chatToolsActions.addAction)).flatMap { () -> Result<Any, LocalAgentActionError> in
-                        let error = add.map { self.environment.addPollOption(id, in: chat, text: $0) } ?? self.environment.deletePollOption(id, in: chat, index: remove! - 1)
-                        if let error {
+                        if let error = change() {
                             return .failure(.failed(error))
                         }
                         return .success(["chat": chat.json, "message_id": Int(id), "options": self.environment.pollOptions(id, in: chat) ?? options])
@@ -188,10 +193,10 @@ extension LocalAgentActionDispatcher {
                     }
                     return object
                 }
-                guard params["as"] != nil else {
+                guard let given = params["as"] else {
                     return .success(["chat": chat.json, "send_as": options, "note": "send_as with as switches who your messages in this chat come from."])
                 }
-                let wanted = LocalAgentActionDispatcher.string(params["as"]).map { "\($0)".trimmingCharacters(in: .whitespacesAndNewlines).lowercased() } ?? "\(params["as"]!)"
+                let wanted = LocalAgentActionDispatcher.string(params["as"]).map { "\($0)".trimmingCharacters(in: .whitespacesAndNewlines).lowercased() } ?? "\(given)"
                 guard let match = found.options.first(where: { $0.chat.id == wanted || $0.chat.title.lowercased() == wanted || $0.chat.username.map { "@" + $0.lowercased() } == wanted || $0.chat.username?.lowercased() == wanted }) else {
                     return .failure(.invalid("as is one of: " + found.options.map(\.chat.title).joined(separator: ", ")))
                 }

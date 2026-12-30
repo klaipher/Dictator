@@ -71,7 +71,7 @@ public final class AIShortcutStore {
 
     private func addStarters() {
         stored.startersAdded = true
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         let starters = AIShortcutStore.defaultStarters.compactMap { AIShortcutSuggester.template($0) }
         for template in starters where !pinnedIds.contains(template.shortcut.id) && !stored.shortcuts.contains(where: { $0.script == template.shortcut.script || $0.title.lowercased() == template.shortcut.title.lowercased() }) {
             var shortcut = template.shortcut
@@ -115,7 +115,7 @@ public final class AIShortcutStore {
     public func save(_ shortcut: AIShortcut) -> AIShortcut {
         var value = shortcut
         value.title = value.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        value.updated = Int32(Date().timeIntervalSince1970)
+        value.updated = Int32(clamping: Int64(Date().timeIntervalSince1970))
         if value.id.hasPrefix("template-") || value.id.hasPrefix("repeat-") {
             let original = value.id
             value.id = UUID().uuidString.lowercased()

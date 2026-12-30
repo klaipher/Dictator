@@ -367,7 +367,7 @@ public final class DictatorInstaller: @unchecked Sendable {
             return nil
         }
         let parts = url.path.split(separator: "/").map(String.init)
-        guard parts.count == 2, !parts[0].isEmpty, let messageId = Int32(parts[1]) else {
+        guard parts.count == 2, !parts[0].isEmpty, let messageId = Int32(parts[1], radix: 10) else {
             return nil
         }
         return (parts[0], messageId)
@@ -466,7 +466,7 @@ public final class DictatorInstaller: @unchecked Sendable {
         }
         update { $0.task = .quitting }
         running.forEach { $0.terminate() }
-        let started = CFAbsoluteTimeGetCurrent()
+        let started = ProcessInfo.processInfo.systemUptime
         quitWait?.invalidate()
         let timer = SwiftSignalKit.Timer(timeout: 0.5, repeat: true, completion: { [weak self] in
             guard let self else {
@@ -476,7 +476,7 @@ public final class DictatorInstaller: @unchecked Sendable {
                 self.quitWait?.invalidate()
                 self.quitWait = nil
                 completion(true)
-            } else if CFAbsoluteTimeGetCurrent() - started > DictatorInstaller.quitTimeout {
+            } else if ProcessInfo.processInfo.systemUptime - started > DictatorInstaller.quitTimeout {
                 self.quitWait?.invalidate()
                 self.quitWait = nil
                 completion(false)

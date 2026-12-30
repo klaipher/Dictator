@@ -76,7 +76,7 @@ public enum AIAssistantCallAudio {
         let root = base.appendingPathComponent(folderName)
         if let names = try? manager.contentsOfDirectory(atPath: root.path) {
             for name in names {
-                guard let prefix = name.split(separator: "-").first, let pid = Int32(prefix), pid > 0, pid != getpid() else { continue }
+                guard let prefix = name.split(separator: "-").first, let pid = Int32(prefix, radix: 10), pid > 0, pid != getpid() else { continue }
                 if kill(pid, 0) != 0, errno == ESRCH { manager.removeIfPresent(at: root.appendingPathComponent(name)) }
             }
         }

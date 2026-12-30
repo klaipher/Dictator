@@ -301,6 +301,9 @@ public final class LocalAgentHookStore: @unchecked Sendable {
         do {
             try AIAssistantEncryptedStorage.write(encoder.encode(state), to: url)
             needsSave = false
-        } catch {}
+        } catch {
+            // `needsSave` stays set: the next delivery saves again.
+            logFailure("save the hook deliveries", error)
+        }
     }
 }

@@ -94,13 +94,11 @@ extension LocalAgentActionDispatcher {
         guard ["start", "update", "stop"].contains(operation) else {
             return .failure(.invalid("action is start, update or stop"))
         }
-        var latitude: Double?
-        var longitude: Double?
+        var point: (latitude: Double, longitude: Double)?
         if operation != "stop" {
             switch coordinates(params) {
             case let .success(value?):
-                latitude = value.latitude
-                longitude = value.longitude
+                point = (value.latitude, value.longitude)
             case .success(nil):
                 return .failure(.invalid("pass latitude (-90 to 90) and longitude (-180 to 180), or here true for this Mac's location"))
             case let .failure(error):
@@ -110,6 +108,9 @@ extension LocalAgentActionDispatcher {
         let here = params["here"] as? Bool == true || LocalAgentActionDispatcher.string(params["here"])?.lowercased() == "true"
         let follow = here && (params["follow"] as? Bool ?? (LocalAgentActionDispatcher.string(params["follow"]).map { $0.lowercased() != "false" } ?? true))
         return chat(params, permissions: permissions).flatMap { chat -> Result<Any, LocalAgentActionError> in
+            guard let point else {
+                return self.stopLiveLocation(in: chat, rule: rule)
+            }
             switch operation {
             case "start":
                 let minutes = LocalAgentActionDispatcher.string(params["minutes"])?.lowercased()
@@ -127,8 +128,8 @@ extension LocalAgentActionDispatcher {
                     return .failure(.invalid("minutes is 15, 60, 480 or until_off"))
                 }
                 let period = seconds == liveLocationIndefinitePeriod ? "until you stop it" : "for \(seconds / 60) minutes"
-                return self.confirmIfNeeded(permissions.fullAccess && rule == .allow ? .confirm : rule, LocalAgentConfirmation(title: L.liveLocation.actionsShareLiveLocationTitle, text: L.liveLocation.actionsShareLocationConfirmation(String(latitude!), String(longitude!), chat.title, period, follow ? L.liveLocation.actionsFollowsMac : L.liveLocation.actionsAgentUpdatesPosition), actionTitle: L.liveLocation.actionsShare)).flatMap { () -> Result<Any, LocalAgentActionError> in
-                    if let error = self.environment.startLiveLocation(latitude: latitude!, longitude: longitude!, seconds: seconds, in: chat) {
+                return self.confirmIfNeeded(permissions.fullAccess && rule == .allow ? .confirm : rule, LocalAgentConfirmation(title: L.liveLocation.actionsShareLiveLocationTitle, text: L.liveLocation.actionsShareLocationConfirmation(String(point.latitude), String(point.longitude), chat.title, period, follow ? L.liveLocation.actionsFollowsMac : L.liveLocation.actionsAgentUpdatesPosition), actionTitle: L.liveLocation.actionsShare)).flatMap { () -> Result<Any, LocalAgentActionError> in
+                    if let error = self.environment.startLiveLocation(latitude: point.latitude, longitude: point.longitude, seconds: seconds, in: chat) {
                         return .failure(.failed(error))
                     }
                     if follow {
@@ -140,22 +141,24 @@ extension LocalAgentActionDispatcher {
                     }
                     return .success(["chat": chat.json, "sharing": period, "note": "update with new latitude and longitude moves it; stop ends it."])
                 }
-            case "update":
-                return self.confirmIfNeeded(rule, self.request(L.liveLocation.actionsMoveLiveLocation(chat.title, String(latitude!), String(longitude!)))).flatMap { () -> Result<Any, LocalAgentActionError> in
-                    if let error = self.environment.updateLiveLocation(in: chat, latitude: latitude, longitude: longitude, stop: false) {
-                        return .failure(.failed(error))
-                    }
-                    return .success(["chat": chat.json, "latitude": latitude!, "longitude": longitude!])
-                }
             default:
-                return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.liveLocation.actionsStopSharingTitle, text: L.liveLocation.actionsStopLocationConfirmation(chat.title), actionTitle: L.liveLocation.actionsStop)).flatMap { () -> Result<Any, LocalAgentActionError> in
-                    LocalAgentLiveLocationFollowers.shared.stop(chat.id)
-                    if let error = self.environment.updateLiveLocation(in: chat, latitude: nil, longitude: nil, stop: true) {
+                return self.confirmIfNeeded(rule, self.request(L.liveLocation.actionsMoveLiveLocation(chat.title, String(point.latitude), String(point.longitude)))).flatMap { () -> Result<Any, LocalAgentActionError> in
+                    if let error = self.environment.updateLiveLocation(in: chat, latitude: point.latitude, longitude: point.longitude, stop: false) {
                         return .failure(.failed(error))
                     }
-                    return .success(["chat": chat.json, "stopped": true])
+                    return .success(["chat": chat.json, "latitude": point.latitude, "longitude": point.longitude])
                 }
             }
+        }
+    }
+
+    private func stopLiveLocation(in chat: LocalAgentChat, rule: LocalAgentRule) -> Result<Any, LocalAgentActionError> {
+        return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.liveLocation.actionsStopSharingTitle, text: L.liveLocation.actionsStopLocationConfirmation(chat.title), actionTitle: L.liveLocation.actionsStop)).flatMap { () -> Result<Any, LocalAgentActionError> in
+            LocalAgentLiveLocationFollowers.shared.stop(chat.id)
+            if let error = self.environment.updateLiveLocation(in: chat, latitude: nil, longitude: nil, stop: true) {
+                return .failure(.failed(error))
+            }
+            return .success(["chat": chat.json, "stopped": true])
         }
     }
 }
@@ -253,7 +256,7 @@ extension TelegramAgentEnvironment {
         guard let (_, messages) = wait(context.engine.messages.topPeerActiveLiveLocationMessages(peerId: peerId) |> take(1), timeout: 15) else {
             return nil
         }
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         return messages.compactMap { message -> LocalAgentLiveLocation? in
             guard let map = message.media.compactMap({ $0 as? TelegramMediaMap }).first, let timeout = map.liveBroadcastingTimeout, let author = message.author else {
                 return nil

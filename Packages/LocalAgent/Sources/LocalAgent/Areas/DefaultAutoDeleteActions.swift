@@ -53,6 +53,6 @@ extension TelegramAgentEnvironment {
     }
 
     func setDefaultAutoDelete(_ seconds: Int) -> Bool {
-        return wait(context.engine.privacy.updateGlobalMessageRemovalTimeout(timeout: seconds == 0 ? nil : Int32(seconds)) |> then(.single(())) |> take(1), timeout: 15) != nil
+        return wait(context.engine.privacy.updateGlobalMessageRemovalTimeout(timeout: seconds == 0 ? nil : Int32(clamping: seconds)) |> then(.single(())) |> take(1), timeout: 15) != nil
     }
 }

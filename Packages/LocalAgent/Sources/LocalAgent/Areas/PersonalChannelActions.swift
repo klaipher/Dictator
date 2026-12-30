@@ -53,7 +53,13 @@ extension LocalAgentActionDispatcher {
         let current = state.channels.first { $0.chat.id == state.current }?.chat
         guard let wanted = LocalAgentActionDispatcher.string(params["channel"])?.trimmingCharacters(in: .whitespacesAndNewlines), !wanted.isEmpty else {
             var result: [String: Any] = ["channels": listed, "note": state.channels.isEmpty ? "Only public channels the user owns can be shown on the profile; they have none." : "Pass channel (@username or id) to show it on the profile, or none to remove it."]
-            result["current"] = current?.json ?? (state.current == nil ? "none" : ["id": state.current!])
+            if let current {
+                result["current"] = current.json
+            } else if let id = state.current {
+                result["current"] = ["id": id]
+            } else {
+                result["current"] = "none"
+            }
             return .success(result)
         }
         if ["none", "remove", "off"].contains(wanted.lowercased()) {

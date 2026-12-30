@@ -275,11 +275,14 @@ public enum AIAssistantMarkdown {
         }
     }
 
-    private static let inlineCode = try! NSRegularExpression(pattern: "`+[^`]*`+")
-    private static let parenFormula = try! NSRegularExpression(pattern: "(?<!\\\\)\\\\\\(.+?\\\\\\)")
-    private static let dollarFormula = try! NSRegularExpression(pattern: "(?<![\\\\$])\\$(?=\\S)[^$]*?(?:\\\\[A-Za-z]+|[\\^_{}])[^$]*?(?<=\\S)\\$(?!\\$)")
+    private static let inlineCode = try? NSRegularExpression(pattern: "`+[^`]*`+")
+    private static let parenFormula = try? NSRegularExpression(pattern: "(?<!\\\\)\\\\\\(.+?\\\\\\)")
+    private static let dollarFormula = try? NSRegularExpression(pattern: "(?<![\\\\$])\\$(?=\\S)[^$]*?(?:\\\\[A-Za-z]+|[\\^_{}])[^$]*?(?<=\\S)\\$(?!\\$)")
 
     static func hasInlineFormula(_ line: Substring) -> Bool {
+        guard let inlineCode, let parenFormula, let dollarFormula else {
+            return false
+        }
         let text = String(line)
         let stripped = inlineCode.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
         let range = NSRange(stripped.startIndex..., in: stripped)

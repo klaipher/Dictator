@@ -166,7 +166,7 @@ extension TelegramAgentEnvironment {
         }
         let mimeType = (file.name as NSString).pathExtension.lowercased() == "webp" ? "image/webp" : "image/png"
         let resource = LocalFileReferenceMediaResource(localFilePath: url.path, randomId: Int64.random(in: Int64.min ... Int64.max), size: Int64(file.data.count))
-        let dimensions = PixelDimensions(width: Int32(width), height: Int32(height))
+        let dimensions = PixelDimensions(width: Int32(clamping: width), height: Int32(clamping: height))
         let upload = context.engine.stickers.uploadSticker(peer: EnginePeer(me), resource: EngineMediaResource(resource), thumbnail: nil, alt: emojis.first ?? "🙂", dimensions: dimensions, duration: nil, mimeType: mimeType)
             |> map { status -> (EngineMediaResource, String)? in
                 if case let .complete(resource, mimeType) = status {
@@ -176,7 +176,6 @@ extension TelegramAgentEnvironment {
             }
             |> filter { $0 != nil }
             |> take(1)
-            |> map { Optional($0!) }
             |> `catch` { _ -> Signal<(EngineMediaResource, String)?, NoError> in .single(nil) }
         switch wait(upload, timeout: 60) {
         case let .some(.some((uploaded, uploadedMime))):
@@ -207,7 +206,6 @@ extension TelegramAgentEnvironment {
                     }
                     |> filter { $0 != nil }
                     |> take(1)
-                    |> map { Optional($0!) }
                     |> `catch` { _ -> Signal<LocalAgentOwnStickerSet?, NoError> in .single(nil) }
                 switch wait(created, timeout: 60) {
                 case let .some(.some(set)):

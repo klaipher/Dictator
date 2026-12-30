@@ -158,7 +158,7 @@ extension LocalAgentActionDispatcher {
                     return .failure(.failed(L.channelMessagesActions.boostsLoadFailed))
                 }
                 let count = LocalAgentActionDispatcher.int(params["count"], default: 1, range: 1...10)
-                let now = Int32(Date().timeIntervalSince1970)
+                let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
                 let candidates = boosts.filter { $0.chat?.id != chat.id && $0.isMovable(now: now) }.sorted { ($0.chat == nil ? 0 : 1) < ($1.chat == nil ? 0 : 1) }
                 let picked = Array(candidates.prefix(count))
                 guard !picked.isEmpty else {

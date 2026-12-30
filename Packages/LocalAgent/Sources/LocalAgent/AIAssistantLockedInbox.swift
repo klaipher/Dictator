@@ -36,7 +36,7 @@ public final class AIAssistantLockedInbox: @unchecked Sendable {
     }
 
     public func whenUnlocked(bytes: Int = 0, account: Int64? = nil, _ delivery: @escaping () -> Void) -> Outcome {
-        if !AIAssistantEncryptedStorage.isLocked, count == 0 {
+        if !AIAssistantEncryptedStorage.isLocked, lock.withLock({ _ in held.isEmpty }) {
             delivery()
             return .delivered
         }

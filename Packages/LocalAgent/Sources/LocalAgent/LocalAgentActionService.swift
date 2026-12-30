@@ -958,7 +958,7 @@ public final class LocalAgentActionService: @unchecked Sendable {
             return
         }
         let key = names.joined(separator: ",")
-        let now = CFAbsoluteTimeGetCurrent()
+        let now = ProcessInfo.processInfo.systemUptime
         guard key != reportedTools || now - toolsReportedAt > 300 else {
             return
         }

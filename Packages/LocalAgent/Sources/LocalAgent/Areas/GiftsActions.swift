@@ -79,7 +79,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return nil
         }
-        let gifts = ProfileGiftsContext(account: context.account, peerId: peerId, limit: Int32(limit))
+        let gifts = ProfileGiftsContext(account: context.account, peerId: peerId, limit: Int32(clamping: limit))
         let ready = gifts.state |> filter { state in
             if case .ready = state.dataState {
                 return true
@@ -130,7 +130,7 @@ extension TelegramAgentEnvironment {
             }
             return object
         }
-        return (Int(state.count ?? Int32(items.count)), items)
+        return (state.count.map { Int($0) } ?? items.count, items)
     }
 
     func arrangeProfileGift(index: Int, hidden: Bool?, pinned: Bool?) -> String? {

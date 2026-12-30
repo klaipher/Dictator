@@ -1202,12 +1202,15 @@ public struct LocalAgentClient: Sendable {
         let head = Data("\(method) \(path) HTTP/1.1\r\nHost: agent-harness\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\n\r\n".utf8)
         let send = { (message: Data) -> Bool in
             unsafe message.withUnsafeBytes { raw -> Bool in
+                guard let base = raw.baseAddress else {
+                    return true
+                }
                 var offset = 0
                 while offset < raw.count {
                     guard allowed() else {
                         return false
                     }
-                    let count = unsafe write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                    let count = unsafe write(fd, base.advanced(by: offset), raw.count - offset)
                     if count < 0 && errno == EINTR { continue }
                     if count <= 0 { return false }
                     offset += count
@@ -1234,7 +1237,7 @@ public struct LocalAgentClient: Sendable {
             if operationAccess != nil || isAuthorized != nil {
                 let deadline = DispatchTime.now() + .seconds(seconds)
                 while allowed() {
-                    var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                    var descriptor = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
                     let ready = unsafe poll(&descriptor, 1, 100)
                     if ready > 0 {
                         break

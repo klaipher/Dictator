@@ -537,7 +537,7 @@ extension TelegramAgentEnvironment {
                 file = files.first
             }
         }
-        let until = file == nil ? nil : hours.map { Int32(Date().timeIntervalSince1970) + Int32($0 * 3600) }
+        let until = file == nil ? nil : hours.map { Int32(clamping: Int64(Date().timeIntervalSince1970) + Int64($0) * 3600) }
         switch finish(context.engine.accountData.setEmojiStatusWithResult(file: file, expirationDate: until), timeout: 20) {
         case .none:
             return .failure(.failed("changing the emoji status timed out"))

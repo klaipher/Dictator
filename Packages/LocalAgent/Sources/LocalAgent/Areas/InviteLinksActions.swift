@@ -137,14 +137,14 @@ extension LocalAgentActionDispatcher {
                         guard (0...(24 * 366)).contains(hours) else {
                             return .failure(.invalid("expire_hours is 1 to 8784, or 0 for never"))
                         }
-                        expireDate = hours == 0 ? 0 : Int32(Date().timeIntervalSince1970) + Int32(hours * 3600)
+                        expireDate = hours == 0 ? 0 : Int32(clamping: Int64(Date().timeIntervalSince1970) + Int64(hours) * 3600)
                     }
                     var usageLimit: Int32?
                     if let limit = LocalAgentActionDispatcher.optionalInt(params["usage_limit"]) {
                         guard (0...99999).contains(limit) else {
                             return .failure(.invalid("usage_limit is 1 to 99999, or 0 for no limit"))
                         }
-                        usageLimit = Int32(limit)
+                        usageLimit = Int32(clamping: limit)
                     }
                     let approval = params["approval"] as? Bool
                     guard title != nil || expireDate != nil || usageLimit != nil || approval != nil else {

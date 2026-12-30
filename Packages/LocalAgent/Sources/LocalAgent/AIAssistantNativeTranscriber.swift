@@ -125,8 +125,12 @@ public enum AIAssistantNativeTranscriber {
             return
         }
         Task.detached {
-            if let request = try? await AssetInventory.assetInstallationRequest(supporting: [module]) {
-                try? await request.downloadAndInstall()
+            do {
+                if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
+                    try await request.downloadAndInstall()
+                }
+            } catch {
+                logFailure("install the speech model", error)
             }
             finishInstall(key)
         }

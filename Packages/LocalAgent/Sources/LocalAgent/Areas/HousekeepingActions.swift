@@ -167,7 +167,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return "unknown chat"
         }
-        switch finish(context.engine.peers.setChatMessageAutoremoveTimeoutInteractively(peerId: peerId, timeout: seconds == 0 ? nil : Int32(seconds)), timeout: 20) {
+        switch finish(context.engine.peers.setChatMessageAutoremoveTimeoutInteractively(peerId: peerId, timeout: seconds == 0 ? nil : Int32(clamping: seconds)), timeout: 20) {
         case .some(.none):
             return nil
         case .some(.some):

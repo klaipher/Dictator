@@ -380,7 +380,7 @@ extension LocalAgentActionDispatcher {
             formatter.currencyCode = code
             digits = min(max(formatter.maximumFractionDigits, 0), 4)
         }
-        let value = NSDecimalNumber(value: amount).multiplying(byPowerOf10: Int16(-digits))
+        let value = NSDecimalNumber(value: amount).multiplying(byPowerOf10: Int16(clamping: -digits))
         return ["amount": value.doubleValue, "currency": code]
     }
 }

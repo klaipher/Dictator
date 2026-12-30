@@ -203,7 +203,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat), peerId.namespace == Namespaces.Peer.CloudChannel else {
             return nil
         }
-        guard let found = wait(context.engine.peers.channelMembers(peerId: peerId, category: .banned(.all), offset: 0, limit: Int32(limit)), timeout: 20), let participants = found else {
+        guard let found = wait(context.engine.peers.channelMembers(peerId: peerId, category: .banned(.all), offset: 0, limit: Int32(clamping: limit)), timeout: 20), let participants = found else {
             return nil
         }
         return participants.compactMap { item -> LocalAgentRemovedMember? in

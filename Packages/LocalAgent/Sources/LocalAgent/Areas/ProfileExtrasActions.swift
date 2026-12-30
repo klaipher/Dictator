@@ -151,7 +151,7 @@ extension LocalAgentActionDispatcher {
                 }
                 let date = "\(day).\(month)" + (year.map { ".\($0)" } ?? "")
                 return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.profileExtras.actionsSuggestABirthday, text: L.profileExtras.actionsSuggestBirthdayInfo(date, chat.title), actionTitle: L.profileExtras.actionsSuggest)).flatMap { () -> Result<Any, LocalAgentActionError> in
-                    if let error = self.environment.suggestBirthday(to: chat, day: Int32(day), month: Int32(month), year: year.map(Int32.init)) {
+                    if let error = self.environment.suggestBirthday(to: chat, day: Int32(clamping: day), month: Int32(clamping: month), year: year.map { Int32(clamping: $0) }) {
                         return .failure(.failed(error))
                     }
                     return .success(["chat": chat.json, "suggested": date])

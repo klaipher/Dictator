@@ -310,7 +310,7 @@ public final class AXAgentEngine {
     }
 
     public func snapshot(_ roots: [AXAgentRoot], options: AXAgentOptions = AXAgentOptions()) -> AXAgentSnapshot {
-        let start = CFAbsoluteTimeGetCurrent()
+        let start = ProcessInfo.processInfo.systemUptime
         generation += 1
         entries.removeAll()
         let generation = self.generation
@@ -418,7 +418,7 @@ public final class AXAgentEngine {
             let bounds: NSRect? = unsafe (root.object as? NSWindow)?.frame ?? (root.object as? NSView)?.window?.frame
             walk(root.object, depth: 0, path: [], screen: root.screen, bounds: bounds, parentLabel: nil, listParent: false)
         }
-        let milliseconds = (CFAbsoluteTimeGetCurrent() - start) * 1000
+        let milliseconds = (ProcessInfo.processInfo.systemUptime - start) * 1000
         return AXAgentSnapshot(generation: generation, nodes: nodes, truncated: truncated, visited: visits, milliseconds: milliseconds)
     }
 

@@ -58,7 +58,7 @@ extension LocalAgentActionDispatcher {
                 if after != nil || params["oldest"] as? Bool == true {
                     return self.confirmIfNeeded(rule, self.request(L.messagesActions.readTheFirstMessagesIn(limit, chat.title))).flatMap {
                         guard let read = self.environment.page(in: chat, limit: limit, after: after, topic: topic) else {
-                            return .failure(.failed(after == nil ? "could not read the oldest messages of this chat" : "message \(after!) was not found; use an id from an earlier result"))
+                            return .failure(.failed(after.map { "message \($0) was not found; use an id from an earlier result" } ?? "could not read the oldest messages of this chat"))
                         }
                         let messages = read.messages
                         let shown = everyone ? LocalAgentMessage.forEveryone(messages) : messages

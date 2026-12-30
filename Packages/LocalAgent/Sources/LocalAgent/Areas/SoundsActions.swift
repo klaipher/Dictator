@@ -153,12 +153,9 @@ extension LocalAgentActionDispatcher {
                     file = LocalAgentFile(name: name, data: data, kind: .photo)
                 }
                 let text: String
-                switch mode {
-                case .set:
-                    text = L.soundsActions.setContactPhoto(file!.name, chat.title)
-                case .suggest:
-                    text = L.soundsActions.suggestContactPhoto(file!.name, chat.title)
-                case .reset:
+                if let file {
+                    text = mode == .suggest ? L.soundsActions.suggestContactPhoto(file.name, chat.title) : L.soundsActions.setContactPhoto(file.name, chat.title)
+                } else {
                     text = L.soundsActions.removeContactPhoto(chat.title)
                 }
                 return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: mode == .suggest ? L.soundsActions.suggestPhotoTitle : L.soundsActions.changeContactPhotoTitle, text: text, actionTitle: mode == .reset ? L.soundsActions.remove : (mode == .suggest ? L.soundsActions.suggest : L.soundsActions.`set`))).flatMap { () -> Result<Any, LocalAgentActionError> in

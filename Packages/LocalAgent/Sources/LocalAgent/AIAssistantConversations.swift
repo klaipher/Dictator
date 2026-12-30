@@ -74,7 +74,7 @@ public struct AIAssistantConversation: Codable, Equatable {
         return temporary == true
     }
 
-    public static func nextChatListPin(after pins: [Int32], now: Int32 = Int32(Date().timeIntervalSince1970)) -> Int32 {
+    public static func nextChatListPin(after pins: [Int32], now: Int32 = Int32(clamping: Int64(Date().timeIntervalSince1970))) -> Int32 {
         return max(now, (pins.max() ?? 0) + 1)
     }
 
@@ -102,12 +102,12 @@ public struct AIAssistantConversation: Codable, Equatable {
         case 1:
             return (account, mainId)
         case 2:
-            guard let conversation = Int32(parts[1]), conversation > 0 else {
+            guard let conversation = Int32(parts[1], radix: 10), conversation > 0 else {
                 return nil
             }
             return (account, conversation)
         case 3:
-            guard let conversation = Int32(parts[1]), conversation > 0, let nonce = Int32(parts[2]), nonce > 0 else {
+            guard let conversation = Int32(parts[1], radix: 10), conversation > 0, let nonce = Int32(parts[2], radix: 10), nonce > 0 else {
                 return nil
             }
             return (account, conversation)
@@ -210,7 +210,7 @@ public final class AIAssistantConversations {
             }
         }
         if !conversations.contains(where: \.isMain) {
-            let now = Int32(Date().timeIntervalSince1970)
+            let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
             conversations.insert(AIAssistantConversation(id: AIAssistantConversation.mainId, title: AIAssistantConversations.mainTitle, created: now, updated: now), at: 0)
         }
         if let index = conversations.firstIndex(where: \.isMain), conversations[index].title == AIAssistantConversations.legacyMainTitle {
@@ -253,7 +253,7 @@ public final class AIAssistantConversations {
     private func historiesOnDisk() -> Set<Int32> {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return Set(names.compactMap { name -> Int32? in
-            guard name.hasPrefix("chat-"), let id = Int32(name.dropFirst("chat-".count)), id > AIAssistantConversation.mainId, id <= AIAssistantConversation.maximumId else {
+            guard name.hasPrefix("chat-"), let id = Int32(name.dropFirst("chat-".count), radix: 10), id > AIAssistantConversation.mainId, id <= AIAssistantConversation.maximumId else {
                 return nil
             }
             return id
@@ -399,7 +399,7 @@ public final class AIAssistantConversations {
         if let main = conversation(AIAssistantConversation.mainId) {
             return main
         }
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         return AIAssistantConversation(id: AIAssistantConversation.mainId, title: AIAssistantConversations.mainTitle, created: now, updated: now)
     }
 
@@ -408,7 +408,7 @@ public final class AIAssistantConversations {
             return nil
         }
         AIAssistantHistory.removeDirectory(historyDirectory(id))
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         let conversation = AIAssistantConversation(id: id, title: AIAssistantConversations.clean(title) ?? AIAssistantConversations.defaultTitle, project: project.flatMap(AIAssistantConversations.clean), created: now, updated: now, agent: agent, temporary: temporary ? true : nil)
         conversations.append(conversation)
         if temporary {
@@ -450,7 +450,7 @@ public final class AIAssistantConversations {
 
     public func touch(_ id: Int32, firstMessage: String? = nil) {
         update(id) { conversation in
-            conversation.updated = max(Int32(Date().timeIntervalSince1970), conversation.updated)
+            conversation.updated = max(Int32(clamping: Int64(Date().timeIntervalSince1970)), conversation.updated)
             if let firstMessage, !conversation.isTemporary, conversation.title == AIAssistantConversations.defaultTitle, let title = AIAssistantConversations.title(from: firstMessage) {
                 conversation.title = title
             }

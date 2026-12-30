@@ -116,7 +116,7 @@ public enum AIAssistantEncryptedStorage {
 
         init(_ info: stat) {
             device = Int64(info.st_dev)
-            inode = UInt64(info.st_ino)
+            inode = info.st_ino
             size = Int64(info.st_size)
             modified = Int(info.st_mtimespec.tv_sec)
             modifiedNanoseconds = Int(info.st_mtimespec.tv_nsec)
@@ -148,7 +148,7 @@ public enum AIAssistantEncryptedStorage {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("assistant-decrypted")
             if let entries = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
                 for entry in entries {
-                    guard let prefix = entry.lastPathComponent.split(separator: "-").first, let pid = Int32(prefix), pid > 0, pid != getpid() else { continue }
+                    guard let prefix = entry.lastPathComponent.split(separator: "-").first, let pid = Int32(prefix, radix: 10), pid > 0, pid != getpid() else { continue }
                     if kill(pid, 0) != 0, errno == ESRCH { FileManager.default.removeIfPresent(at: entry) }
                 }
             }
@@ -685,7 +685,11 @@ public enum AIAssistantEncryptedStorage {
 
     private static func seal(_ data: Data, key: Data, binding: Data) throws -> Data {
         var iv = Data(count: kCCBlockSizeAES128)
-        guard unsafe iv.withUnsafeMutableBytes({ unsafe SecRandomCopyBytes(kSecRandomDefault, kCCBlockSizeAES128, $0.baseAddress!) }) == errSecSuccess else { throw Failure.encryption }
+        let filled = unsafe iv.withUnsafeMutableBytes { bytes -> OSStatus in
+            guard let base = bytes.baseAddress else { return errSecParam }
+            return unsafe SecRandomCopyBytes(kSecRandomDefault, bytes.count, base)
+        }
+        guard filled == errSecSuccess else { throw Failure.encryption }
         let encryptionKey = authenticate(Data("encryption".utf8), key: key)
         let authenticationKey = authenticate(Data("authentication".utf8), key: key)
         let payload = marker + iv + (try crypt(data, key: encryptionKey, iv: iv, operation: CCOperation(kCCEncrypt)))

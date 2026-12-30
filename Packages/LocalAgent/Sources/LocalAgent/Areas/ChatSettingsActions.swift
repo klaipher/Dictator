@@ -139,18 +139,18 @@ extension LocalAgentActionDispatcher {
                 }
                 var values: [String: Any] = [:]
                 var lines: [String] = []
-                for key in wanted.keys.sorted() {
+                for (key, given) in wanted.sorted(by: { $0.key < $1.key }) {
                     guard let title = LocalAgentChatSetting.titles[key] else {
                         return .failure(.invalid("no chat setting \(key)"))
                     }
-                    guard current[key] != nil else {
+                    guard let old = current[key] else {
                         return .failure(.invalid("\(key) isn't available in “\(chat.title)”" + (chat.kind == .user ? "" : " or needs admin rights")))
                     }
-                    switch self.chatSettingValue(key, wanted[key]!, permissions: permissions) {
+                    switch self.chatSettingValue(key, given, permissions: permissions) {
                     case let .failure(error):
                         return .failure(error)
                     case let .success(value):
-                        guard LocalAgentChatSetting.shown(value) != LocalAgentChatSetting.shown(current[key]!) else {
+                        guard LocalAgentChatSetting.shown(value) != LocalAgentChatSetting.shown(old) else {
                             continue
                         }
                         values[key] = value
@@ -161,8 +161,8 @@ extension LocalAgentActionDispatcher {
                     return .success(["chat": chat.json, "settings": current, "changed": false])
                 }
                 return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.chatSettingsActions.changeChatSettingsTitle, text: L.chatSettingsActions.changeSettings(chat.title) + lines.joined(separator: "\n"), actionTitle: L.chatSettingsActions.changeAction)).flatMap { () -> Result<Any, LocalAgentActionError> in
-                    for key in values.keys.sorted() {
-                        if let error = self.environment.setChatSetting(chat, key: key, value: values[key]!) {
+                    for (key, value) in values.sorted(by: { $0.key < $1.key }) {
+                        if let error = self.environment.setChatSetting(chat, key: key, value: value) {
                             return .failure(.failed(error))
                         }
                     }
@@ -213,15 +213,14 @@ extension LocalAgentActionDispatcher {
                 }
             }
         case "saved_messages_view":
-            let view = LocalAgentActionDispatcher.string(params["view"])?.lowercased()
-            guard view == "chats" || view == "messages" else {
+            guard let view = LocalAgentActionDispatcher.string(params["view"])?.lowercased(), view == "chats" || view == "messages" else {
                 return .failure(.invalid("view is chats (grouped by who they came from) or messages (one list)"))
             }
-            return confirmIfNeeded(rule, request(L.chatSettingsActions.showSavedMessages(view!))).flatMap { () -> Result<Any, LocalAgentActionError> in
+            return confirmIfNeeded(rule, request(L.chatSettingsActions.showSavedMessages(view))).flatMap { () -> Result<Any, LocalAgentActionError> in
                 if let error = self.environment.setSavedMessagesView(asChats: view == "chats") {
                     return .failure(.failed(error))
                 }
-                return .success(["saved_messages_view": view!])
+                return .success(["saved_messages_view": view])
             }
         case "hide_ads":
             guard let hide = params["hide"] as? Bool else {

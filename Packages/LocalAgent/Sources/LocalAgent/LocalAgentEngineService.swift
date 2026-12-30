@@ -404,11 +404,15 @@ extension TelegramAgentEnvironment {
     }
 
     func sendPoll(_ poll: LocalAgentPoll, to chat: LocalAgentChat, topic: Int64?) -> Bool {
+        // The identifier of an option is its index in one byte.
+        guard poll.options.count <= 256 else {
+            return false
+        }
         let options = poll.options.enumerated().map { index, text in
-            TelegramMediaPollOption(text: text, entities: [], opaqueIdentifier: Data([UInt8(index)]), date: nil, addedBy: nil)
+            TelegramMediaPollOption(text: text, entities: [], opaqueIdentifier: Data([UInt8(truncatingIfNeeded: index)]), date: nil, addedBy: nil)
         }
         let kind: TelegramMediaPollKind = poll.correct == nil ? .poll(multipleAnswers: poll.multiple) : .quiz(multipleAnswers: false)
-        let media = TelegramMediaPoll(pollId: MediaId(namespace: Namespaces.Media.LocalPoll, id: Int64.random(in: 1 ... Int64.max)), publicity: poll.anonymous ? .anonymous : .public, kind: kind, text: poll.question, textEntities: [], options: options, correctAnswers: poll.correct.map { [Data([UInt8($0)])] }, results: TelegramMediaPollResults(voters: nil, totalVoters: nil, recentVoters: [], solution: nil, hasUnseenVotes: nil, canViewStats: false), isClosed: false, deadlineTimeout: nil, deadlineDate: nil, pollHash: 0)
+        let media = TelegramMediaPoll(pollId: MediaId(namespace: Namespaces.Media.LocalPoll, id: Int64.random(in: 1 ... Int64.max)), publicity: poll.anonymous ? .anonymous : .public, kind: kind, text: poll.question, textEntities: [], options: options, correctAnswers: poll.correct.map { [Data([UInt8(truncatingIfNeeded: $0)])] }, results: TelegramMediaPollResults(voters: nil, totalVoters: nil, recentVoters: [], solution: nil, hasUnseenVotes: nil, canViewStats: false), isClosed: false, deadlineTimeout: nil, deadlineDate: nil, pollHash: 0)
         return enqueue(media, to: chat, topic: topic)
     }
 

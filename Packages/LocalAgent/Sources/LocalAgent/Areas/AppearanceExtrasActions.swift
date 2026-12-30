@@ -30,7 +30,7 @@ extension TelegramAgentEnvironment {
     }
 
     func setNightSchedule(from: Int, to: Int) -> String? {
-        guard let signal = AppActions.perform(.localAgentSetNightSchedule, context, (Int32(from), Int32(to))) else {
+        guard let signal = AppActions.perform(.localAgentSetNightSchedule, context, (Int32(clamping: from), Int32(clamping: to))) else {
             return L.appearanceExtrasActions.nightScheduleUnavailable
         }
         return wait(signal |> then(.single(())) |> take(1), timeout: 10) == nil ? L.appearanceExtrasActions.changeFailed : nil

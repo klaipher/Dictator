@@ -45,39 +45,39 @@ final class LocalAgentUICoverageTests: LocalAgentTestCase {
         return element
     }
 
-    func testLabeledControlsAreFullyAccessible() throws {
+    @MainActor func testLabeledControlsAreFullyAccessible() throws {
         try root.elements = [element(.staticText, label: "Notifications"), element(.button, label: "Done"), element(.checkBox, label: "Show previews")]
         XCTAssertTrue(LocalAgentUIControl.isFullyAccessible(try root, screen: ["SettingsUI.NotificationSettingsController"]))
     }
 
-    func testAnUnlabeledButtonBreaksCoverage() throws {
+    @MainActor func testAnUnlabeledButtonBreaksCoverage() throws {
         try root.elements = [element(.button, label: "Done"), element(.button, label: nil)]
         XCTAssertFalse(LocalAgentUIControl.isFullyAccessible(try root, screen: ["SettingsUI.NotificationSettingsController"]))
     }
 
-    func testBlankRowsDoNotBreakCoverage() throws {
+    @MainActor func testBlankRowsDoNotBreakCoverage() throws {
         try root.elements = [element(.button, label: "Done"), element(.row, label: nil), element(.cell, label: nil)]
         XCTAssertTrue(LocalAgentUIControl.isFullyAccessible(try root, screen: ["SettingsUI.NotificationSettingsController"]))
     }
 
-    func testAFieldWithOnlyAPlaceholderCounts() throws {
+    @MainActor func testAFieldWithOnlyAPlaceholderCounts() throws {
         let field = try element(.textField, label: nil)
         field.setAccessibilityPlaceholderValue("Search")
         try root.elements = [element(.button, label: "Done"), field]
         XCTAssertNil(LocalAgentUIControl.coverageGap(try root, screen: ["SettingsUI.NotificationSettingsController"]))
     }
 
-    func testTextOnlyIsNotADropTarget() throws {
+    @MainActor func testTextOnlyIsNotADropTarget() throws {
         try root.elements = [element(.staticText, label: "Nothing to press here")]
         XCTAssertFalse(LocalAgentUIControl.isFullyAccessible(try root, screen: ["SettingsUI.AboutController"]))
     }
 
-    func testProtectedScreensAreNotFullyAccessible() throws {
+    @MainActor func testProtectedScreensAreNotFullyAccessible() throws {
         try root.elements = [element(.button, label: "Send")]
         XCTAssertFalse(LocalAgentUIControl.isFullyAccessible(try root, screen: ["WalletUI.WalletController"]))
     }
 
-    func testDetachedViewsAreNotFullyAccessible() throws {
+    @MainActor func testDetachedViewsAreNotFullyAccessible() throws {
         try root.elements = [element(.button, label: "Done")]
         try root.removeFromSuperview()
         XCTAssertFalse(LocalAgentUIControl.isFullyAccessible(try root, screen: []))

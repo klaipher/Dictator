@@ -49,7 +49,7 @@ extension LocalAgentActionDispatcher {
         guard action == "story_stealth" else {
             return nil
         }
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         guard let state = environment.stealthMode() else {
             return .failure(.failed(L.storyStealthActions.theStorySettingsDidnTLoadTryAgain))
         }

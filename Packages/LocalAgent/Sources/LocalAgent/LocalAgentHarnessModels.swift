@@ -141,7 +141,7 @@ public struct LocalAgentAvatar: Equatable {
     public static func `default`(for id: Int, group: Bool) -> LocalAgentAvatar {
         let emoji = group ? groupEmoji : animals
         let id = id.magnitude
-        return LocalAgentAvatar(emoji: emoji[Int((id &* 7) % UInt(emoji.count))], palette: Int(id % UInt(palettes)), shape: Int((id / 3) % UInt(shapes)))
+        return LocalAgentAvatar(emoji: emoji[Int((id &* 7) % emoji.count.magnitude)], palette: Int(id % palettes.magnitude), shape: Int((id / 3) % shapes.magnitude))
     }
 
     public var json: [String: Any] {

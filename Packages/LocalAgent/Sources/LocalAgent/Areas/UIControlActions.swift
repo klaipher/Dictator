@@ -53,12 +53,12 @@ public enum LocalAgentUIControl {
 
     @MainActor private static let coverageEngine = AXAgentEngine()
 
-    @preconcurrency @MainActor
+    @MainActor
     public static func isFullyAccessible(_ root: NSView, screen: [String]) -> Bool {
         return coverageGap(root, screen: screen) == nil
     }
 
-    @preconcurrency @MainActor
+    @MainActor
     public static func coverageGap(_ root: NSView, screen: [String]) -> String? {
         assert(Thread.isMainThread)
         guard unsafe root.window != nil, !root.isHiddenOrHasHiddenAncestor else {

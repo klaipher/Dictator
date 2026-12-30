@@ -23,7 +23,7 @@ extension LocalAgentActionDispatcher {
         }
         let chats = visibleChats(limit: 500, permissions: permissions)
         let muted = environment.mutedUntil(chats)
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(clamping: Int64(Date().timeIntervalSince1970))
         let formatter = ISO8601DateFormatter()
         let limit = LocalAgentActionDispatcher.int(params["limit"], default: 50, range: 1 ... 200)
         let found = chats.compactMap { chat -> [String: Any]? in

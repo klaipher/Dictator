@@ -295,7 +295,7 @@ extension LocalAgentActionDispatcher {
     }
 
     static func amountText(_ nanos: Int64) -> String {
-        let unit = UInt64(LocalAgentStarsTransaction.nanosPerUnit)
+        let unit = UInt64(clamping: LocalAgentStarsTransaction.nanosPerUnit)
         let fraction = nanos.magnitude % unit
         var text = (nanos < 0 ? "-" : "") + String(nanos.magnitude / unit)
         if fraction != 0 {

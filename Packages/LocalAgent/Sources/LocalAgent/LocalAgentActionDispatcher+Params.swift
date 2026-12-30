@@ -31,7 +31,7 @@ extension LocalAgentActionDispatcher {
         guard let folders = environment.folders() else {
             return .failure(.failed(L.localAgent.actionDispatcherParamsFoldersDidnTLoadTryAgain))
         }
-        let match = Int32(reference).flatMap { id in folders.first { $0.id == id } }
+        let match = Int32(reference, radix: 10).flatMap { id in folders.first { $0.id == id } }
             ?? folders.first { $0.title.caseInsensitiveCompare(reference) == .orderedSame }
             ?? folders.first { $0.title.localizedCaseInsensitiveContains(reference) }
         guard let match else {
@@ -126,15 +126,15 @@ extension LocalAgentActionDispatcher {
     }
 
     func messageId(_ params: [String: Any]) -> Result<Int32, LocalAgentActionError> {
-        guard let id = LocalAgentActionDispatcher.optionalInt(params["message_id"]), id > 0, id <= Int(Int32.max) else {
+        guard let id = LocalAgentActionDispatcher.optionalInt(params["message_id"]), id > 0, let messageId = Int32(exactly: id) else {
             return .failure(.invalid("message_id is required"))
         }
-        return .success(Int32(id))
+        return .success(messageId)
     }
 
     func messageIds(_ params: [String: Any]) -> Result<[Int32], LocalAgentActionError> {
         let raw = (params["message_ids"] as? [Any]) ?? (params["message_id"].map { [$0] } ?? [])
-        let ids = raw.compactMap { LocalAgentActionDispatcher.optionalInt($0) }.filter { $0 > 0 && $0 <= Int(Int32.max) }.map { Int32($0) }
+        let ids = raw.compactMap { LocalAgentActionDispatcher.optionalInt($0) }.filter { $0 > 0 }.compactMap { Int32(exactly: $0) }
         guard !ids.isEmpty, ids.count == raw.count, ids.count <= 100 else {
             return .failure(.invalid("message_ids must be 1 to 100 message ids"))
         }
@@ -336,7 +336,7 @@ extension LocalAgentActionDispatcher {
         guard text.utf8.count <= 64 else { return nil }
         if let unit = text.last, unit == "h" || unit == "d" {
             let digits = text.dropLast()
-            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let n = UInt32(digits) else { return nil }
+            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let n = UInt32(digits, radix: 10) else { return nil }
             return now.addingTimeInterval(-Double(n) * (unit == "h" ? 3600 : 86400))
         }
         if let seconds = Int(text) { return Date(timeIntervalSince1970: TimeInterval(seconds)) }

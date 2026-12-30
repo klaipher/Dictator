@@ -239,7 +239,7 @@ extension TelegramAgentEnvironment {
     }
 
     func setBirthday(day: Int, month: Int, year: Int?) -> String? {
-        if case .some(.some) = finish(context.engine.accountData.updateBirthday(birthday: TelegramBirthday(day: Int32(day), month: Int32(month), year: year.map(Int32.init))), timeout: 20) {
+        if case .some(.some) = finish(context.engine.accountData.updateBirthday(birthday: TelegramBirthday(day: Int32(clamping: day), month: Int32(clamping: month), year: year.map { Int32(clamping: $0) })), timeout: 20) {
             return L.account.actionsBirthdayRejected
         }
         return nil

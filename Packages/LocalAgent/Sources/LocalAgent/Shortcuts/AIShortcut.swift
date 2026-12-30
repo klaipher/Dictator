@@ -11,7 +11,7 @@ public struct AIShortcut: Codable, Equatable, Identifiable {
     public var updated: Int32
     public var needsReview: Bool?
 
-    public init(id: String = UUID().uuidString.lowercased(), title: String, icon: String = "", script: String, created: Int32 = Int32(Date().timeIntervalSince1970), updated: Int32? = nil) {
+    public init(id: String = UUID().uuidString.lowercased(), title: String, icon: String = "", script: String, created: Int32 = Int32(clamping: Int64(Date().timeIntervalSince1970)), updated: Int32? = nil) {
         self.id = id
         self.title = title
         self.icon = icon

@@ -166,7 +166,7 @@ extension LocalAgentActionDispatcher {
                         guard lift || !denied.isEmpty else {
                             return .failure(.invalid("pass deny, ban: true, or unrestrict: true"))
                         }
-                        let until = hours.flatMap { $0 == 0 ? nil : Int32(Date().timeIntervalSince1970) + Int32($0 * 3600) }
+                        let until = hours.flatMap { $0 == 0 ? nil : Int32(clamping: Int64(Date().timeIntervalSince1970) + Int64($0) * 3600) }
                         let span = until == nil ? "" : " for \(hours ?? 0) h"
                         let text = lift ? L.groups.actionsLiftRestrictionsConfirmation(user.title, chat.title) : denied.contains("read") ? L.groups.actionsBanMemberConfirmation(user.title, chat.title, span) : L.groups.actionsRestrictMemberConfirmation(user.title, chat.title, span, denied.joined(separator: ", "))
                         return self.confirmIfNeeded(rule, LocalAgentConfirmation(title: lift ? L.groups.actionsLiftRestrictionsTitle : (denied.contains("read") ? L.groups.actionsBanMemberTitle : L.groups.actionsRestrictMemberTitle), text: text, actionTitle: lift ? L.groups.actionsLift : (denied.contains("read") ? L.groups.actionsBan : L.groups.actionsRestrict))).flatMap {
@@ -326,8 +326,8 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return .failure(.failed("unknown chat"))
         }
-        let expire = expireHours.map { Int32(Date().timeIntervalSince1970) + Int32($0 * 3600) }
-        let signal = context.engine.peers.createPeerExportedInvitation(peerId: peerId, title: title, expireDate: expire, usageLimit: usageLimit.map { Int32($0) }, requestNeeded: approval ? true : nil, subscriptionPricing: nil) |> `catch` { _ in Signal<ExportedInvitation?, NoError>.single(nil) }
+        let expire = expireHours.map { Int32(clamping: Int64(Date().timeIntervalSince1970) + Int64($0) * 3600) }
+        let signal = context.engine.peers.createPeerExportedInvitation(peerId: peerId, title: title, expireDate: expire, usageLimit: usageLimit.map { Int32(clamping: $0) }, requestNeeded: approval ? true : nil, subscriptionPricing: nil) |> `catch` { _ in Signal<ExportedInvitation?, NoError>.single(nil) }
         guard let invitation = wait(signal, timeout: 20).flatMap({ $0 }), case let .link(link, _, _, _, _, _, _, _, _, _, _, _, _) = invitation else {
             return .failure(.failed(L.groups.actionsCreateInviteLinkFailed))
         }
@@ -395,7 +395,7 @@ extension TelegramAgentEnvironment {
             guard peerId.namespace == Namespaces.Peer.CloudChannel else {
                 return L.groups.actionsSlowModeRequiresSupergroup
             }
-            switch finish(context.engine.peers.updateChannelSlowModeInteractively(peerId: peerId, timeout: slowModeSeconds == 0 ? nil : Int32(slowModeSeconds)), timeout: 20) {
+            switch finish(context.engine.peers.updateChannelSlowModeInteractively(peerId: peerId, timeout: slowModeSeconds == 0 ? nil : Int32(clamping: slowModeSeconds)), timeout: 20) {
             case .some(.none):
                 break
             case .some(.some):
@@ -445,7 +445,7 @@ extension TelegramAgentEnvironment {
             return .failure(.failed("unknown chat"))
         }
         let colors: [Int32] = [0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F]
-        let signal = context.engine.peers.createForumChannelTopic(id: peerId, title: title, iconColor: colors.randomElement()!, iconFileId: nil) |> map(Optional.init) |> `catch` { _ in Signal<Int64?, NoError>.single(nil) }
+        let signal = context.engine.peers.createForumChannelTopic(id: peerId, title: title, iconColor: colors.randomElement() ?? 0x6FB9F0, iconFileId: nil) |> map(Optional.init) |> `catch` { _ in Signal<Int64?, NoError>.single(nil) }
         guard let id = wait(signal, timeout: 20).flatMap({ $0 }) else {
             return .failure(.failed(L.groups.actionsCreateTopicFailed))
         }

@@ -93,7 +93,13 @@ extension LocalAgentActionDispatcher {
                     return .failure(.failed(L.appSettingsActions.settingsUnavailable))
                 }
                 let groups = Array(Set(settings.map(\.group))).sorted()
-                let shown = settings.filter { group == nil || $0.group.lowercased() == group || $0.key.lowercased() == group || $0.key.lowercased().hasPrefix(group! + ".") }
+                let shown = settings.filter { setting in
+                    guard let group else {
+                        return true
+                    }
+                    let key = setting.key.lowercased()
+                    return setting.group.lowercased() == group || key == group || key.hasPrefix(group + ".")
+                }
                 guard !shown.isEmpty else {
                     return .failure(.invalid("group is a key, a key prefix like power, or one of: " + groups.joined(separator: ", ")))
                 }
@@ -116,11 +122,11 @@ extension LocalAgentActionDispatcher {
             }
             var values: [String: Any] = [:]
             var changes: [String] = []
-            for key in wanted.keys.sorted() {
+            for (key, given) in wanted.sorted(by: { $0.key < $1.key }) {
                 guard let setting = settings.first(where: { $0.key == key }) else {
                     return .failure(.invalid("no setting \(key); app_settings lists the keys"))
                 }
-                switch setting.validated(wanted[key]!) {
+                switch setting.validated(given) {
                 case let .failure(error):
                     return .failure(error)
                 case let .success(value):

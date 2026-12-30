@@ -25,8 +25,7 @@ public struct LocalAgentNetworkUsage: ValueEquatable {
         let received = categories.values.reduce(0) { $0 + $1.received }
         let sent = categories.values.reduce(0) { $0 + $1.sent }
         var object: [String: Any] = [
-            "categories": categories.keys.sorted().map { key -> [String: Any] in
-                let value = categories[key]!
+            "categories": categories.sorted(by: { $0.key < $1.key }).map { key, value -> [String: Any] in
                 return ["category": key, "received_bytes": value.received, "sent_bytes": value.sent, "received": formatter.string(fromByteCount: value.received), "sent": formatter.string(fromByteCount: value.sent)]
             },
             "total_received": formatter.string(fromByteCount: received),

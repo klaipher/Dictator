@@ -146,8 +146,8 @@ extension LocalAgentActionDispatcher {
                 guard chat.kind == .channel else {
                     return .failure(.invalid("public_shares works for posts and stories of a channel the user can see statistics of"))
                 }
-                let messageId = LocalAgentActionDispatcher.optionalInt(params["message_id"]).flatMap { $0 > 0 && $0 <= Int(Int32.max) ? Int32($0) : nil }
-                let storyId = LocalAgentActionDispatcher.optionalInt(params["story_id"]).flatMap { $0 > 0 && $0 <= Int(Int32.max) ? Int32($0) : nil }
+                let messageId = LocalAgentActionDispatcher.optionalInt(params["message_id"]).flatMap { $0 > 0 ? Int32(exactly: $0) : nil }
+                let storyId = LocalAgentActionDispatcher.optionalInt(params["story_id"]).flatMap { $0 > 0 ? Int32(exactly: $0) : nil }
                 guard (messageId == nil) != (storyId == nil) else {
                     return .failure(.invalid("pass message_id for a post or story_id for a story, not both"))
                 }

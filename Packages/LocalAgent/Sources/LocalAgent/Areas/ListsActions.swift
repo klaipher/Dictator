@@ -161,7 +161,7 @@ extension TelegramAgentEnvironment {
         if checklist.othersCanComplete {
             flags.insert(.othersCanComplete)
         }
-        let items = checklist.items.enumerated().map { TelegramMediaTodo.Item(text: $0.element, entities: [], id: Int32($0.offset + 1)) }
+        let items = checklist.items.enumerated().map { TelegramMediaTodo.Item(text: $0.element, entities: [], id: Int32(clamping: $0.offset + 1)) }
         return enqueue(TelegramMediaTodo(flags: flags, text: checklist.title, textEntities: [], items: items), to: chat, topic: topic)
     }
 
@@ -191,7 +191,7 @@ extension TelegramAgentEnvironment {
             guard last + add.count < Int(Int32.max) else {
                 return .failure(.failed(L.lists.actionsAddTasksFailed))
             }
-            let items = add.enumerated().map { TelegramMediaTodo.Item(text: $0.element, entities: [], id: Int32(last + 1 + $0.offset)) }
+            let items = add.enumerated().map { TelegramMediaTodo.Item(text: $0.element, entities: [], id: Int32(clamping: last + 1 + $0.offset)) }
             guard case .some(.none) = finish(context.engine.messages.appendTodoMessageItems(messageId: message.id, items: items), timeout: 20) else {
                 return .failure(.failed(L.lists.actionsAddTasksFailed))
             }

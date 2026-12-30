@@ -119,7 +119,10 @@ extension LocalAgentActionDispatcher {
                     case "type":
                         return self.countByType(query, in: scope, filter: filter, plainHistory: plainHistory, probe: probe, deadline: deadline, into: result)
                     case "sender":
-                        return self.countBySender(query, in: scope!, filter: filter, limit: limit, probe: probe, deadline: deadline, permissions: permissions, into: result)
+                        guard let scope else {
+                            return .failure(.invalid("by sender needs chat: the group or channel to count in"))
+                        }
+                        return self.countBySender(query, in: scope, filter: filter, limit: limit, probe: probe, deadline: deadline, permissions: permissions, into: result)
                     case "day", "week", "month":
                         return self.countByPeriod(query, in: scope, filter: filter, periods: periods, by: by, probe: probe, deadline: deadline, into: result)
                     default:

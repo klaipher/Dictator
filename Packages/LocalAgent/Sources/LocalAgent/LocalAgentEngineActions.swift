@@ -916,7 +916,7 @@ extension LocalAgentActionDispatcher {
                 }
                 return LocalAgentLink(target: .stickerSet(parts[1], emoji: first == "addemoji"), messageId: nil, topic: nil)
             }
-            let numbers = parts.dropFirst(first == "c" ? 2 : 1).map { Int32($0) }
+            let numbers = parts.dropFirst(first == "c" ? 2 : 1).map { Int32($0, radix: 10) }
             guard !numbers.contains(where: { $0 == nil }), numbers.count <= 2 else {
                 return nil
             }

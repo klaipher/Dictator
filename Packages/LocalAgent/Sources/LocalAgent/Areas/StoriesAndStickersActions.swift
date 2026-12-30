@@ -179,7 +179,7 @@ extension LocalAgentActionDispatcher {
                 }
                 return self.text(params).flatMap { text in
                     self.confirmIfNeeded(rule, LocalAgentConfirmation(title: L.storiesAndStickers.actionsReplyTitle, text: L.storiesAndStickers.actionsReply(user.title, text), actionTitle: L.storiesAndStickers.actionsSend)).flatMap {
-                        self.environment.replyToStory(Int32(id), of: user, text: text).map { .failure(.failed($0)) } ?? .success(["sent": true, "story": id, "user": user.json])
+                        self.environment.replyToStory(Int32(clamping: id), of: user, text: text).map { .failure(.failed($0)) } ?? .success(["sent": true, "story": id, "user": user.json])
                     }
                 }
             }
@@ -188,7 +188,7 @@ extension LocalAgentActionDispatcher {
                 return .failure(.invalid("story_id is required; read_stories with chat \"me\" lists your stories"))
             }
             return confirmIfNeeded(rule, LocalAgentConfirmation(title: L.storiesAndStickers.actionsDeleteStoryTitle, text: L.storiesAndStickers.actionsDeleteStory(Int(id)), actionTitle: L.storiesAndStickers.actionsDelete)).flatMap {
-                self.environment.deleteStory(Int32(id)).map { .failure(.failed($0)) } ?? .success(["deleted_story": id])
+                self.environment.deleteStory(Int32(clamping: id)).map { .failure(.failed($0)) } ?? .success(["deleted_story": id])
             }
         case "edit_story":
             guard let id = LocalAgentActionDispatcher.optionalInt(params["story_id"]), id > 0, id <= Int(Int32.max) else {
@@ -198,7 +198,7 @@ extension LocalAgentActionDispatcher {
                 return .failure(.invalid("caption is the new text, at most 2048 characters; an empty string removes it"))
             }
             return confirmIfNeeded(rule, LocalAgentConfirmation(title: L.storiesAndStickers.actionsEditStoryTitle, text: caption.isEmpty ? L.storiesAndStickers.actionsRemoveCaption(Int(id)) : L.storiesAndStickers.actionsEditCaption(Int(id), caption), actionTitle: L.storiesAndStickers.actionsSave)).flatMap {
-                self.environment.editStoryCaption(Int32(id), caption: caption).map { .failure(.failed($0)) } ?? .success(["story": id, "caption": caption])
+                self.environment.editStoryCaption(Int32(clamping: id), caption: caption).map { .failure(.failed($0)) } ?? .success(["story": id, "caption": caption])
             }
         case "hide_stories":
             return chat(params, permissions: permissions).flatMap { chat in

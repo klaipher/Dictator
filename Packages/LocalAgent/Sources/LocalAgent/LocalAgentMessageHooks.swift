@@ -626,7 +626,7 @@ public final class LocalAgentMessageHooks: @unchecked Sendable {
 
     private func storiesChanged(_ items: [EngineStorySubscriptions.Item], accountPeerId: PeerId) {
         let current = items.map { (peerId: $0.peer.id, lastTimestamp: $0.lastTimestamp, hasUnseen: $0.hasUnseen) }
-        let result = LocalAgentMessageHooks.newStories(previous: storyTimestamps, current: current, now: Int32(Date().timeIntervalSince1970), accountPeerId: accountPeerId)
+        let result = LocalAgentMessageHooks.newStories(previous: storyTimestamps, current: current, now: Int32(clamping: Int64(Date().timeIntervalSince1970)), accountPeerId: accountPeerId)
         storyTimestamps = result.known
         guard !result.fresh.isEmpty, AIAssistantService.shared.hasAppHooks else {
             return

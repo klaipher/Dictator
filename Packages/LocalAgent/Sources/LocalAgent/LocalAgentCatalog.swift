@@ -40,7 +40,7 @@ public enum LocalAgentCatalog {
     }
 
     private static func current() -> Loaded {
-        return refresh(now: CFAbsoluteTimeGetCurrent(), url: { catalogURL() })
+        return refresh(now: ProcessInfo.processInfo.systemUptime, url: { catalogURL() })
     }
 
     static func reset() {

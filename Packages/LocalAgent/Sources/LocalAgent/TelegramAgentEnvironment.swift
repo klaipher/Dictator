@@ -641,7 +641,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         }
         let messages = context.engine.messages
         let stop = cursor.advance(wanted: wanted, deadline: Date().addingTimeInterval(max(1, timeout)), scanLimit: wanted + LocalAgentActionDispatcher.searchScanSlack, keep: keep) { state, size, seconds in
-            guard let (result, next) = self.wait(messages.searchMessages(location: location, query: query, state: state, limit: Int32(size)), timeout: seconds) else {
+            guard let (result, next) = self.wait(messages.searchMessages(location: location, query: query, state: state, limit: Int32(clamping: size)), timeout: seconds) else {
                 return nil
             }
             return LocalAgentSearchBatch(items: result.messages, completed: result.completed, next: next)
@@ -678,7 +678,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         }
     }
 
-    static func lastSeen(_ presence: EnginePeer.Presence?, now: Int32 = Int32(Date().timeIntervalSince1970)) -> String? {
+    static func lastSeen(_ presence: EnginePeer.Presence?, now: Int32 = Int32(clamping: Int64(Date().timeIntervalSince1970))) -> String? {
         guard let presence else {
             return nil
         }
@@ -877,7 +877,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
             data.excludeRead = rules.excludeRead ?? data.excludeRead
             data.excludeArchived = rules.excludeArchived ?? data.excludeArchived
             if let color = rules.color {
-                data.color = LocalAgentFolderRules.colors.firstIndex(of: color).map { PeerNameColor(rawValue: Int32($0)) }
+                data.color = LocalAgentFolderRules.colors.firstIndex(of: color).map { PeerNameColor(rawValue: Int32(clamping: $0)) }
             }
             let emoji = rules.emoji.map { $0.isEmpty ? nil : $0 } ?? emoticon
             return .filter(id: id, title: title, emoticon: emoji, data: data)
@@ -957,7 +957,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
             let filter: ChannelMembersCategoryFilter = query.map { .search($0) } ?? .all
             let category: ChannelMembersCategory = adminsOnly ? .admins : .recent(filter)
             let hiddenCount = HiddenChatsContext.context(for: context.account).current.hiddenPeerIds.count
-            let asked = Int32(min(LocalAgentActionDispatcher.memberListCap, max(1, limit) + min(hiddenCount, LocalAgentActionDispatcher.memberListCap)))
+            let asked = Int32(clamping: min(LocalAgentActionDispatcher.memberListCap, max(1, limit) + min(hiddenCount, LocalAgentActionDispatcher.memberListCap)))
             guard let found = wait(context.engine.peers.channelMembers(peerId: peerId, category: category, offset: 0, limit: asked), timeout: 20), var participants = found else {
                 return nil
             }
@@ -1065,7 +1065,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
     }
 
     private func search(_ location: SearchMessagesLocation, query: String, limit: Int) -> [LocalAgentPost]? {
-        let signal = context.engine.messages.searchMessages(location: location, query: query, state: nil, limit: Int32(limit))
+        let signal = context.engine.messages.searchMessages(location: location, query: query, state: nil, limit: Int32(clamping: limit))
         guard let (result, _) = wait(signal, timeout: 20) else {
             return nil
         }
@@ -1130,7 +1130,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
     }
 
     func searchNews(_ query: String, limit: Int) -> [LocalAgentPost]? {
-        guard newsServerAvailable, let found = wait(context.engine.feed.searchForYouPosts(query: query, limit: Int32(limit)), timeout: 20), let entries = found else {
+        guard newsServerAvailable, let found = wait(context.engine.feed.searchForYouPosts(query: query, limit: Int32(clamping: limit)), timeout: 20), let entries = found else {
             return nil
         }
         return posts(Array(entries.prefix(limit)))
@@ -1174,7 +1174,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
             if chat.kind == .user, let lastSeen = TelegramAgentEnvironment.lastSeen(presence) {
                 object["last_seen"] = lastSeen
             }
-            if case let .muted(until) = notifications.muteState, until > Int32(Date().timeIntervalSince1970) {
+            if case let .muted(until) = notifications.muteState, until > Int32(clamping: Int64(Date().timeIntervalSince1970)) {
                 object["muted"] = true
             }
             if let text = about.knownValue.flatMap({ $0 }), !text.isEmpty {
@@ -1379,7 +1379,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         }
         let interval: Int32
         if let minutes {
-            interval = minutes <= 0 ? 0 : (minutes > 366 * 1440 ? Int32.max : Int32(minutes * 60))
+            interval = minutes <= 0 ? 0 : (minutes > 366 * 1440 ? Int32.max : Int32(clamping: minutes * 60))
         } else {
             interval = Int32.max
         }
