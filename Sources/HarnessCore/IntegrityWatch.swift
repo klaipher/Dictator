@@ -720,7 +720,7 @@ public final class IntegrityWatch: @unchecked Sendable {
         deliver { [weak self] in
             guard let self else { return }
             let answer = self.notifyPrograms(notice)
-            self.serial.async {
+            self.serial.async { [self] in
                 switch answer {
                 case false:
                     _ = self.exec("kill", control)

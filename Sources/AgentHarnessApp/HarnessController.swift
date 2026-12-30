@@ -610,13 +610,13 @@ final class HarnessController {
         Task.detached { [weak self] in
             let runner = EvalRunner(paths: paths)
             runner.log = { line in
-                Task { @MainActor in self?.evaluating = line }
+                Task { @MainActor [weak self] in self?.evaluating = line }
             }
             let result = runner.run(suite: suite)
             if case let .success(run) = result {
                 try? EvalStore.append(run, to: paths.evals)
             }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 self?.evaluating = nil
                 if case let .failure(error) = result {
                     self?.message = error.localizedMessage

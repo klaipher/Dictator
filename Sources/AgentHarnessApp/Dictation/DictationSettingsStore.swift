@@ -229,7 +229,7 @@ final class DictationSettingsStore: ObservableObject {
         resetting = true
         accessibilityStale = false
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? "org.telegram.agent-harness"
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Self.resetAccessibility(bundleIdentifier: bundleIdentifier)
             Task { @MainActor [weak self] in
                 self?.finishReset(result.outcome, detail: result.detail)

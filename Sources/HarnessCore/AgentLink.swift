@@ -1161,7 +1161,7 @@ public final class AgentLink {
             }
             tracked?(progress)
         }
-        var response = try send(method: "POST", path: "/v1/chat/completions", headers: headers, body: body, timeout: timeout, cancelKey: cancelKey, patient: patient) { head, chunk in
+        var response = try send(method: "POST", path: "/v1/chat/completions", headers: headers, body: body, timeout: timeout, cancelKey: cancelKey, patient: patient) { [self] head, chunk in
             if !announced, let onSession, let id = head.header("X-Hermes-Session-Id"), !id.isEmpty {
                 announced = true
                 onSession(id)

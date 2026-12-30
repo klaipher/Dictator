@@ -1,7 +1,7 @@
 import Foundation
 
-public struct HarnessIntegration: Codable, Equatable {
-    public struct Secret: Codable, Equatable {
+public struct HarnessIntegration: Codable, Equatable, Sendable {
+    public struct Secret: Codable, Equatable, Sendable {
         public var name: String
         public var reason: String
     }

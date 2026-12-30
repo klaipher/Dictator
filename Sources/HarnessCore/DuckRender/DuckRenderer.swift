@@ -161,7 +161,7 @@ final class DuckRenderer {
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = vertex
             descriptor.fragmentFunction = fragment
-            descriptor.sampleCount = DuckRenderer.sampleCount
+            descriptor.rasterSampleCount = DuckRenderer.sampleCount
             descriptor.depthAttachmentPixelFormat = .depth32Float
             let color = descriptor.colorAttachments[0]!
             color.pixelFormat = DuckRenderer.pixelFormat

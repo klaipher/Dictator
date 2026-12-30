@@ -37,7 +37,6 @@ extension ClientServer {
     func blockCommand(_ input: CommandInput) -> String {
         let name = input.name
         let arguments = input.arguments
-        let id = input.id
         guard let chat = arguments.first else {
             return CoreL10n.tr("command.policy.usage.chat.or.id", CoreL10n.argument(name))
         }
@@ -57,7 +56,6 @@ extension ClientServer {
     }
 
     func secretsCommand(_ input: CommandInput) -> String {
-        let name = input.name
         let arguments = input.arguments
         if arguments.isEmpty {
             return toolReply("secrets", "list_secrets", [:])

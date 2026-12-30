@@ -160,17 +160,18 @@ public enum LoomWidget {
         if let problem = stateProblem(state) {
             return .failure(problem)
         }
-        let work = { () -> Result<Preview, Diagnostic> in
+        let work = { @MainActor () -> Result<Preview, Diagnostic> in
             LoomView.withSoftwareSnapshot {
                 renderNow(document, warnings: warnings, width: width, height: height, dark: dark, state: state, actions: actions)
             }
         }
         if Thread.isMainThread {
-            return work()
+            return MainActor.assumeIsolated(work)
         }
-        return DispatchQueue.main.sync(execute: work)
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(work) }
     }
 
+    @MainActor
     private static func renderNow(_ document: Document, warnings: [Diagnostic], width: Int, height: Int, dark: Bool, state: [String: Any], actions: [[String: Any]]) -> Result<Preview, Diagnostic> {
         let w = CGFloat(min(max(width, 200), 600))
         let initial = state.mapValues { LoomWidget.value($0) }

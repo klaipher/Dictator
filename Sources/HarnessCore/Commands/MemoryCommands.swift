@@ -2,7 +2,6 @@ import Foundation
 
 extension ClientServer {
     func memoryCommand(_ input: CommandInput) -> String {
-        let id = input.id
         guard let memory else {
             return CoreL10n.tr("command.memory.memory.is.not.available")
         }

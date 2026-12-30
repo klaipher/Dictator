@@ -276,7 +276,7 @@ public struct TelegramBotUser: Equatable, Codable {
     }
 }
 
-public struct TelegramBotTopics: Equatable, Codable {
+public struct TelegramBotTopics: Equatable, Codable, Sendable {
     public var enabled: Bool
     public var usersCreate: Bool
     public var sidebar: Bool

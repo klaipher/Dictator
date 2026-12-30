@@ -66,7 +66,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertNotNil(base["NSRemindersFullAccessUsageDescription"])
         XCTAssertNotNil(base["NSContactsUsageDescription"])
         XCTAssertNotNil(base["NSAppleEventsUsageDescription"])
-        let packaging = try String(contentsOf: package.appendingPathComponent("build.sh"))
+        let packaging = try String(contentsOf: package.appendingPathComponent("build.sh"), encoding: .utf8)
         for key in ["NSCalendarsFullAccessUsageDescription", "NSRemindersFullAccessUsageDescription", "NSContactsUsageDescription", "NSAppleEventsUsageDescription"] {
             XCTAssertTrue(packaging.contains(key), key)
         }
@@ -182,7 +182,7 @@ final class LocalizationTests: XCTestCase {
         let appInfo = try PropertyListSerialization.propertyList(from: Data(contentsOf: package.appendingPathComponent("App/Info.plist")), format: nil) as? [String: Any]
         XCTAssertEqual(appInfo?["CFBundleLocalizations"] as? [String], languages)
         XCTAssertEqual(appInfo?["CFBundleDevelopmentRegion"] as? String, "en")
-        let script = try String(contentsOf: package.appendingPathComponent("build.sh"))
+        let script = try String(contentsOf: package.appendingPathComponent("build.sh"), encoding: .utf8)
         XCTAssertTrue(script.contains(#"for bundle in "$BIN_DIR"/*.bundle; do"#))
         XCTAssertTrue(script.contains(#"cp -R "$bundle" "$STAGED/Contents/Resources/$(basename "$bundle")""#), "every resource bundle ships, the Loom compiler docs and widget examples included")
     }
@@ -206,7 +206,7 @@ final class LocalizationTests: XCTestCase {
         let property = try NSRegularExpression(pattern: #"(?m)^(id|summary): (.+)$"#)
         let secret = try NSRegularExpression(pattern: #"(?m)^  ([A-Z_]+): (.+)$"#)
         for file in plugins {
-            let source = try String(contentsOf: file)
+            let source = try String(contentsOf: file, encoding: .utf8)
             guard source.hasPrefix("---") else { continue }
             let front = try XCTUnwrap(source.components(separatedBy: "---").dropFirst().first) as NSString
             var fields: [String: String] = [:]
@@ -235,7 +235,7 @@ final class LocalizationTests: XCTestCase {
             let expression = try NSRegularExpression(pattern: #"\b"# + helper + #"\.(?:tr|message|string)\("([^"]+)""#)
             let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: package.appendingPathComponent("Sources/\(module)"), includingPropertiesForKeys: nil))
             for case let file as URL in enumerator where file.pathExtension == "swift" {
-                let source = try String(contentsOf: file)
+                let source = try String(contentsOf: file, encoding: .utf8)
                 let text = source as NSString
                 for match in expression.matches(in: source, range: NSRange(location: 0, length: text.length)) {
                     let key = text.substring(with: match.range(at: 1))

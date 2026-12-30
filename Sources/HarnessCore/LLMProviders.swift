@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LLMProvider: Equatable {
+public struct LLMProvider: Equatable, Sendable {
     public let id: String
     public let title: String
     public let baseURL: String
@@ -61,8 +61,8 @@ public struct LLMProvider: Equatable {
     }
 }
 
-public struct CustomLLMEndpoint: Codable, Equatable {
-    public enum API: String, Codable {
+public struct CustomLLMEndpoint: Codable, Equatable, Sendable {
+    public enum API: String, Codable, Sendable {
         case auto, chat, responses
     }
 

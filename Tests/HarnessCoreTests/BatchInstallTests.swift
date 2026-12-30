@@ -88,8 +88,8 @@ final class BatchInstallTests: XCTestCase {
         ] {
             try Data().write(to: root.appendingPathComponent("guest.log"))
             _ = try run(script: script.replacingOccurrences(of: "wait_online 3", with: "wait_online 1").replacingOccurrences(of: "wait_online 60", with: "wait_online 1"))
-            let journal = try String(contentsOf: root.appendingPathComponent("guest.log"))
-            let installLog = try String(contentsOf: root.appendingPathComponent("log/\(log)"))
+            let journal = try String(contentsOf: root.appendingPathComponent("guest.log"), encoding: .utf8)
+            let installLog = try String(contentsOf: root.appendingPathComponent("log/\(log)"), encoding: .utf8)
             for detail in ["ip addr", "ip route", "nameserver 192.0.2.53", "status systemd-networkd systemd-resolved harness-resolver harness-egress", "listening"] {
                 XCTAssertTrue(journal.contains(detail), detail)
                 XCTAssertTrue(installLog.contains(detail), detail)

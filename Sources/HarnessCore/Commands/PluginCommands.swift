@@ -22,10 +22,8 @@ extension ClientServer {
     }
 
     func mcpCommand(_ input: CommandInput) -> String {
-        let name = input.name
         let arguments = input.arguments
         let rest = input.rest
-        let id = input.id
         let verb = arguments.first?.lowercased()
         let target = arguments.count > 1 ? arguments[1].lowercased() : ""
         switch verb {
@@ -78,9 +76,7 @@ extension ClientServer {
     }
 
     func pluginCommand(_ input: CommandInput) -> String {
-        let name = input.name
         let rest = input.rest
-        let id = input.id
         guard rest.contains("---") else {
             return CoreL10n.tr("command.plugin.send.plugin.followed.by.a.plugin.md")
         }
@@ -100,7 +96,6 @@ extension ClientServer {
 
     func uninstallCommand(_ input: CommandInput) -> String {
         let arguments = input.arguments
-        let id = input.id
         guard let plugin = arguments.first else {
             return CoreL10n.tr("command.plugin.usage.uninstall.plugin.see.plugins")
         }

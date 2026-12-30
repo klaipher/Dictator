@@ -1,8 +1,8 @@
 import Foundation
 import Darwin
 
-public struct VMDiskCopy: Equatable, Hashable {
-    public enum Kind: String, Equatable, Hashable {
+public struct VMDiskCopy: Equatable, Hashable, Sendable {
+    public enum Kind: String, Equatable, Hashable, Sendable {
         case beforeReset
         case beforeUpdate
         case other

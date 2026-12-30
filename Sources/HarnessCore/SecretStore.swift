@@ -77,6 +77,7 @@ public enum KeychainOwnership {
 
     public static func verdict(_ item: SecKeychainItem) -> Verdict {
         var access: SecAccess?
+        // The keychain access lists (SecAccess, SecACL, SecKeychain) have no replacement for a file keychain; the calls below stay.
         guard SecKeychainItemCopyAccess(item, &access) == errSecSuccess, let access else {
             return .unknown
         }
@@ -325,6 +326,7 @@ public struct SecretStore {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         if !interactive {
+            // Kept: it is not documented that LAContext.interactionNotAllowed also stops the access prompt of a file keychain.
             query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
         }
         var result: CFTypeRef?

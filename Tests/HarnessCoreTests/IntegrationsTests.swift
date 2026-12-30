@@ -39,7 +39,7 @@ final class IntegrationsTests: XCTestCase {
         let (slackStatus, slackOutput) = try run(["env", "HOME=\(home.path)", "SLACK_BOT_TOKEN=", "python3", bin.appendingPathComponent("slack").path])
         XCTAssertNotEqual(slackStatus, 0)
         XCTAssertTrue(slackOutput.contains("request_secret"), slackOutput)
-        let mkpdf = try String(contentsOf: bin.appendingPathComponent("mkpdf"))
+        let mkpdf = try String(contentsOf: bin.appendingPathComponent("mkpdf"), encoding: .utf8)
         let python = mkpdf.components(separatedBy: "<<'PY'\n").last?.components(separatedBy: "\nPY").first ?? ""
         let script = home.appendingPathComponent("mkpdf.py")
         try python.write(to: script, atomically: true, encoding: .utf8)
@@ -162,7 +162,7 @@ final class IntegrationsTests: XCTestCase {
         let replies = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [[String: Any]])
         XCTAssertEqual(replies[0]["ok"] as? Bool, true)
         XCTAssertEqual(replies[0]["result"] as? String, "installed-ok")
-        XCTAssertEqual(try String(contentsOf: home.appendingPathComponent(".harness/plugins/demo/GUIDE.md")), "use demo")
+        XCTAssertEqual(try String(contentsOf: home.appendingPathComponent(".harness/plugins/demo/GUIDE.md"), encoding: .utf8), "use demo")
         XCTAssertEqual(replies[1]["ok"] as? Bool, false)
         XCTAssertEqual(replies[2]["ok"] as? Bool, false)
     }

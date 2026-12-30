@@ -99,7 +99,7 @@ final class DictatorLoomPageView: NSView {
             initialState: initialState,
             frame: NSRect(origin: .zero, size: frame.size),
             media: { [weak page] element, _ in
-                MainActor.assumeIsolated {
+                MainActor.assumeIsolated { () -> DictatorHostedMediaControl? in
                     guard let page, let hosted = page.makeMedia(name: element.style.image) else { return nil }
                     return DictatorHostedMediaControl(view: hosted)
                 }

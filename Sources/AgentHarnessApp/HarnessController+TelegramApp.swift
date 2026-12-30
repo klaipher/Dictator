@@ -71,7 +71,7 @@ extension HarnessController {
                 self.message = L10n.tr("harnessController.TelegramApp.quit.first.then.open.the.telegram.build.for", L10n.argument(wrong.title))
                 return
             }
-            NSWorkspace.shared.openApplication(at: harness.url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            NSWorkspace.shared.openApplication(at: harness.url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
                 guard let error else {
                     return
                 }

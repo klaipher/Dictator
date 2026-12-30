@@ -364,8 +364,8 @@ final class StatusBar: NSObject {
         self.item = item
         HarnessController.shared.harness?.journal.log("app", "menu-bar icon: \(sessions ? "system session" : "classic") handling")
         press = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .leftMouseUp, .rightMouseUp]) { [weak self] event in
-            return MainActor.assumeIsolated {
-                guard let self, let window = self.item?.button?.window else { return event }
+            let taken = MainActor.assumeIsolated {
+                guard let self, let window = self.item?.button?.window else { return false }
                 if event.type == .leftMouseUp || event.type == .rightMouseUp {
                     if self.held {
                         self.held = false
@@ -374,21 +374,22 @@ final class StatusBar: NSObject {
                             self.panel.release(at: NSEvent.mouseLocation)
                         }
                     }
-                    return event
+                    return false
                 }
-                guard event.window === window else { return event }
+                guard event.window === window else { return false }
                 if event.modifierFlags.contains(.command) {
                     self.panel.close()
-                    return event
+                    return false
                 }
                 if self.sessions {
                     self.awaitSession(right: event.type == .rightMouseDown, pressedAt: ProcessInfo.processInfo.systemUptime, releasedAt: nil)
-                    return event
+                    return false
                 }
                 self.press(at: event.timestamp)
                 self.held = self.panel.isOpen
-                return nil
+                return true
             }
+            return taken ? nil : event
         }
         track()
         dictation = DictationController.shared.objectWillChange.sink { [weak self] in

@@ -31,7 +31,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         let stored = RemoteProxyAuthTests.memoryCredentials()
         harness.remoteCredentials = stored.credentials
         var outcome: Result<Void, Error>?
-        try harness.run(fresh: false) { result in
+        harness.run(fresh: false) { result in
             outcome = result
         }
         XCTAssertTrue(waitFor(30) { self.harness.phase == .ready }, "the remote boot reaches /health and reports ready, got \(self.harness.phase) detail \(self.harness.statusJSON()["detail"] as? String ?? "")")
@@ -67,7 +67,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-stale.\(getpid())"))
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        try harness.run(fresh: false) { _ in }
+        harness.run(fresh: false) { _ in }
         XCTAssertTrue(waitFor(10) { self.harness.remoteListener != nil })
         let first = try XCTUnwrap(harness.remoteListener).path
         XCTAssertTrue(waitFor(3) { !stale.isRunning }, "the old tunnel is gone before the new proxy listens")
@@ -77,7 +77,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness.stop()
         XCTAssertTrue(waitFor(5) { self.harness.remoteListener == nil })
         XCTAssertFalse(FileManager.default.fileExists(atPath: first))
-        try harness.run(fresh: false) { _ in }
+        harness.run(fresh: false) { _ in }
         XCTAssertTrue(waitFor(10) { self.harness.remoteListener != nil })
         XCTAssertNotEqual(try XCTUnwrap(harness.remoteListener).path, first, "every launch gets a fresh socket path")
     }
@@ -88,7 +88,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         gateway.acceptedKey = "key-from-before-a-failed-rotation"
-        try harness.run(fresh: false) { _ in }
+        harness.run(fresh: false) { _ in }
         XCTAssertTrue(waitFor(5) { self.gateway.requests.contains { $0.path == AgentLink.authenticatedHealthPath } })
         XCTAssertFalse(waitFor(6) { self.harness.phase == .ready }, "an open /health must not make a session Ready that the gateway rejects")
     }
@@ -99,7 +99,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness.remoteAgentSocketOverride = root.appendingPathComponent("absent.sock").path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         var outcome: Result<Void, Error>?
-        try harness.bootRemote(timeout: 6) { result in
+        harness.bootRemote(timeout: 6) { result in
             outcome = result
         }
         XCTAssertTrue(waitFor(20) { self.harness.phase == .failed && outcome != nil }, "the boot reports failed instead of restarting anything")
@@ -115,7 +115,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-plain.\(getpid())"))
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         var outcome: Result<Void, Error>?
-        try harness.bootRemote(timeout: 6) { result in
+        harness.bootRemote(timeout: 6) { result in
             outcome = result
         }
         XCTAssertTrue(waitFor(5) { outcome != nil })
@@ -130,7 +130,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-dup.\(getpid())"))
         harness.remoteAgentSocketOverride = gateway.path
         var first: [Result<Void, Error>] = []
-        try harness.run(fresh: false) { first.append($0) }
+        harness.run(fresh: false) { first.append($0) }
         XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
         let link = try XCTUnwrap(harness.currentLink)
         let listener = try XCTUnwrap(harness.remoteListener)
@@ -153,7 +153,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-quit.\(getpid())"))
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        try harness.run(fresh: false) { _ in }
+        harness.run(fresh: false) { _ in }
         XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
         harness.stopChildren()
         XCTAssertNil(harness.remoteListener)
@@ -213,7 +213,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-health.\(getpid())"))
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        try harness.run(fresh: false) { _ in }
+        harness.run(fresh: false) { _ in }
         XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
         let link = try XCTUnwrap(harness.currentLink)
         gateway.healthStatus = 503

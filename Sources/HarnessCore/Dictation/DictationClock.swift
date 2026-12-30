@@ -18,7 +18,7 @@ public enum DictationClock {
         return info
     }()
 
-    public static func now() -> UInt64 {
+    @Sendable public static func now() -> UInt64 {
         clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
     }
 

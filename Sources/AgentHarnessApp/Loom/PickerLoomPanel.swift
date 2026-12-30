@@ -279,12 +279,13 @@ final class PickerLoomPanel: NSObject, NSWindowDelegate {
         }
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated {
+            let handled = MainActor.assumeIsolated {
                 guard let self, let panel = self.panel, event.window === panel else {
-                    return event
+                    return false
                 }
-                return self.handleKeyEvent(event) ? nil : event
+                return self.handleKeyEvent(event)
             }
+            return handled ? nil : event
         }
 
         loomView.updateNow()

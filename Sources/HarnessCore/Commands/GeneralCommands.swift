@@ -148,7 +148,6 @@ extension ClientServer {
     func toolCommand(_ input: CommandInput) -> String {
         let arguments = input.arguments
         let rest = input.rest
-        let id = input.id
         let parts = (arguments.first ?? "").split(separator: "/").map(String.init)
         guard parts.count == 2, let service = ToolCatalog.service(parts[0]), service.names.contains(parts[1]) else {
             return CoreL10n.tr("command.general.usage.tool.service.tool.json.see.tools")

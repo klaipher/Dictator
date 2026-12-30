@@ -490,10 +490,10 @@ final class TelegramBotRunnerTests: XCTestCase {
         XCTAssertEqual(secrets.storedToken, token)
         XCTAssertEqual(runner.status.state, .off, "a token alone does nothing until the switch is on")
         XCTAssertTrue(transport.snapshot().isEmpty)
-        let settings = (try? String(contentsOf: root.appendingPathComponent("telegram-bot.json"))) ?? ""
+        let settings = (try? String(contentsOf: root.appendingPathComponent("telegram-bot.json"), encoding: .utf8)) ?? ""
         XCTAssertFalse(settings.contains("AAEexample"), "the token never lands in a file")
         journal.flush()
-        let log = (try? String(contentsOf: root.appendingPathComponent("journal.log"))) ?? ""
+        let log = (try? String(contentsOf: root.appendingPathComponent("journal.log"), encoding: .utf8)) ?? ""
         XCTAssertTrue(log.contains("a new bot token was saved"))
         XCTAssertFalse(log.contains("AAEexample"))
     }
@@ -797,7 +797,7 @@ final class TelegramBotHarnessTests: XCTestCase {
         harness.tasks.post(chat: TelegramBotRunner.chat, text: "report for the phone")
         harness.tasks.post(chat: "42", text: "report for Telegram")
         harness.tasks.flushSave()
-        let saved = (try? String(contentsOf: harness.paths.backgroundTasks)) ?? ""
+        let saved = (try? String(contentsOf: harness.paths.backgroundTasks, encoding: .utf8)) ?? ""
         XCTAssertFalse(saved.contains("report for the phone"))
         XCTAssertTrue(saved.contains("report for Telegram"))
         XCTAssertEqual(harness.telegramBot.status.state, .off)

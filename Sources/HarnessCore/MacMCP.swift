@@ -1,6 +1,6 @@
 import Foundation
 
-public struct MacMCPServer: Codable, Equatable {
+public struct MacMCPServer: Codable, Equatable, Sendable {
     public var id: String
     public var name: String
     public var command: String

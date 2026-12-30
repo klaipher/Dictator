@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
@@ -244,15 +245,11 @@ final class SetupScopeTests: XCTestCase {
         let socket = root.appendingPathComponent("a.sock")
         let hooks = ClientHooks(link: { nil }, status: { [:] }, pair: { _ in (200, [:]) }, credentials: { _ in (200, [:]) }, disconnect: { (200, [:]) })
         let done = DispatchSemaphore(value: 0)
-        let stop = NSLock()
-        var stopped = false
+        let stopped = Mutex(false)
         DispatchQueue.global(qos: .userInitiated).async {
             var index = 0
             while true {
-                stop.lock()
-                let finished = stopped
-                stop.unlock()
-                if finished { break }
+                if stopped.withLock({ $0 }) { break }
                 try? FileManager.default.createDirectory(at: folders.appendingPathComponent("\(index)"), withIntermediateDirectories: true)
                 index += 1
             }
@@ -265,9 +262,7 @@ final class SetupScopeTests: XCTestCase {
             XCTAssertEqual(mode & 0o777, 0o600, "only this user reaches the socket")
             server.stop()
         }
-        stop.lock()
-        stopped = true
-        stop.unlock()
+        stopped.withLock { $0 = true }
         done.wait()
         let made = try FileManager.default.contentsOfDirectory(atPath: folders.path)
         XCTAssertFalse(made.isEmpty)

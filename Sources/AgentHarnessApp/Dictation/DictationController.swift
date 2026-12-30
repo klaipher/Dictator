@@ -419,8 +419,8 @@ final class DictationLink: @unchecked Sendable {
 @MainActor
 final class DictationController: ObservableObject {
     static let shared = DictationController()
-    static let refreshInterval: TimeInterval = 1.5
-    static let idleRefreshInterval: TimeInterval = 15
+    nonisolated static let refreshInterval: TimeInterval = 1.5
+    nonisolated static let idleRefreshInterval: TimeInterval = 15
 
     nonisolated static func refreshInterval(active: Bool) -> TimeInterval {
         return active ? refreshInterval : idleRefreshInterval

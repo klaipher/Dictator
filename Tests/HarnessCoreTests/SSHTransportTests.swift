@@ -409,6 +409,7 @@ final class SSHTransportTests: XCTestCase {
         return TestTCP.freePort()
     }
 
+    @discardableResult
     private func write(_ text: String, to url: URL) throws -> URL {
         try text.write(to: url, atomically: true, encoding: .utf8)
         return url

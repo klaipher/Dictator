@@ -183,7 +183,7 @@ final class StatusPanelLoomView: NSView {
             initialState: [:],
             frame: NSRect(origin: .zero, size: frameRect.size),
             media: { [weak brainView] element, _ in
-                MainActor.assumeIsolated {
+                MainActor.assumeIsolated { () -> StatusPanelMediaControl? in
                     guard element.style.image == "status-brain", let brainView else { return nil }
                     return StatusPanelMediaControl(view: brainView)
                 }

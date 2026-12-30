@@ -46,7 +46,7 @@ final class DictationSoundPlayer: @unchecked Sendable {
     }
 
     func playProvisionalStart() {
-        queue.async {
+        queue.async { [self] in
             guard self.audible else { return }
             self.policy.requestStart()
             self.load()

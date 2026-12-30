@@ -370,7 +370,7 @@ final class GuestResolverTests: XCTestCase {
             try shell.run()
             shell.waitUntilExit()
             XCTAssertEqual(shell.terminationStatus, 0)
-            XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("resolv.conf")), expected)
+            XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("resolv.conf"), encoding: .utf8), expected)
         }
     }
 

@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import HarnessCore
 
@@ -30,16 +31,16 @@ final class DictationRaceSettleTests: XCTestCase {
         let words = ["The", "The meeting", "The meeting starts", "The meeting starts at nine", "The meeting starts at nine in the morning"]
         let russian = DictationLanguageTests.ScriptedRecognizer(script: [], final: "")
         let english = DictationLanguageTests.ScriptedRecognizer(script: words.map { DictationTranscriptUpdate(volatile: $0) } + [DictationTranscriptUpdate(committed: words[4], confidence: 0.75)], final: words[4])
-        var clock: UInt64 = 1_000 * ms
+        let clock = Mutex<UInt64>(1_000 * ms)
         let lock = NSLock()
-        let recognizer = DictationMultiLocaleRecognizer(kind: .dictationTranscriber, candidates: [(Locale(identifier: "ru-RU"), russian), (Locale(identifier: "en-GB"), english)], now: { lock.withLock { clock } })
+        let recognizer = DictationMultiLocaleRecognizer(kind: .dictationTranscriber, candidates: [(Locale(identifier: "ru-RU"), russian), (Locale(identifier: "en-GB"), english)], now: { clock.withLock { $0 } })
         var lines: [String] = []
         recognizer.log = { line in lock.withLock { lines.append(line) } }
         try await recognizer.prepare(locale: Locale(identifier: "ru-RU"))
         recognizer.begin()
         for _ in 0..<6 {
             recognizer.append([0])
-            lock.withLock { clock += 100 * ms }
+            clock.withLock { $0 += 100 * ms }
         }
         let text = try await recognizer.finish()
         XCTAssertEqual(text, words[4])
@@ -97,9 +98,9 @@ final class DictationRaceSettleTests: XCTestCase {
         let words = ["Завтра", "Завтра будет", "Завтра будет солнечно", "Завтра будет солнечно и тепло"]
         let english = FinishingRecognizer(burst: [], final: "", delay: 60_000_000)
         let russian = FinishingRecognizer(burst: words.map { DictationTranscriptUpdate(volatile: $0) } + [DictationTranscriptUpdate(committed: words[3], confidence: 0.73)], final: words[3], delay: 10_000_000)
-        var clock: UInt64 = 1_000 * ms
+        let clock = Mutex<UInt64>(1_000 * ms)
         let lock = NSLock()
-        let recognizer = DictationMultiLocaleRecognizer(kind: .dictationTranscriber, candidates: [(Locale(identifier: "en-GB"), english), (Locale(identifier: "ru-RU"), russian)], now: { lock.withLock { clock += 600 * self.ms; return clock } })
+        let recognizer = DictationMultiLocaleRecognizer(kind: .dictationTranscriber, candidates: [(Locale(identifier: "en-GB"), english), (Locale(identifier: "ru-RU"), russian)], now: { clock.withLock { $0 += 600 * self.ms; return $0 } })
         var lines: [String] = []
         recognizer.log = { line in lock.withLock { lines.append(line) } }
         try await recognizer.prepare(locale: Locale(identifier: "en-GB"))

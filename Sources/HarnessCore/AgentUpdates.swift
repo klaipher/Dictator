@@ -75,7 +75,7 @@ public enum HermesCompatibility {
     }
 }
 
-public struct HermesRelease: Codable, Equatable {
+public struct HermesRelease: Codable, Equatable, Sendable {
     public let tag: String
     public let commit: String?
     public let url: String

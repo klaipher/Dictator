@@ -1872,7 +1872,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         let data = buttons(question)
         let token = String(data[0].dropFirst(4))
         XCTAssertEqual(data, ["g:i:" + token, "g:y:" + token, "g:n:" + token])
-        XCTAssertNil(runner.askInPlace(session: TelegramBotRunner.singleUseChat(), title: "x", text: "y"), "another session isn't the bot's to ask")
+        if case .some = runner.askInPlace(session: TelegramBotRunner.singleUseChat(), title: "x", text: "y") { XCTFail("another session isn't the bot's to ask") }
 
         transport.push(.success([press(10, from: 7, data: "g:y:" + token), press(11, data: "g:i:" + token)]))
         XCTAssertTrue(transport.wait { [self] in callbackText("cb10", $0) != nil && callbackText("cb11", $0) != nil })
