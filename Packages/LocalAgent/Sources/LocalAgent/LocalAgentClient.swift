@@ -28,7 +28,8 @@ extension LocalAgentError {
     }
 }
 
-public struct LocalAgentActionRequest {
+// `params` is JSON parsed from one response and never changed.
+public struct LocalAgentActionRequest: @unchecked Sendable {
     public let id: String
     public let action: String
     public let params: [String: Any]
@@ -136,12 +137,16 @@ public enum LocalAgentGroupEvent: ValueEquatable {
     }
 }
 
-public struct LocalAgentClient {
+public struct LocalAgentClient: Sendable {
     public static var appGroup: String? { LocalAgentAppGroup.configured }
     public static var isEnabled: Bool { appGroup != nil || harnessHomeOverride != nil }
     public static let groupTurnEndedEarly = L.localAgent.clientTheGroupTurnEndedBeforeEveryAgentFinished
     public static let sandboxedSocketName = "agent-harness.sock"
-    public static var serverRequirement: String?
+    private static let serverRequirementSetting = LocalAgentSetting<String?>(nil)
+    public static var serverRequirement: String? {
+        get { return serverRequirementSetting.value }
+        set { serverRequirementSetting.value = newValue }
+    }
 
     public let socketPath: String
     public let requirement: String?
@@ -822,7 +827,7 @@ public struct LocalAgentClient {
         }
         let lines = LocalAgentLineReader()
         var final: [String: Any]?
-        let result = request(method: "POST", path: "/v1/write", json: ["text": text, "stream": true], timeout: 120) { chunk in
+        let result = request(method: "POST", path: "/v1/write", json: ["text": text, "stream": true], timeout: 120, onStream: { chunk in
             lines.feed(chunk) { event in
                 if let delta = event["delta"] as? String {
                     onDelta(delta)
@@ -830,7 +835,7 @@ public struct LocalAgentClient {
                     final = event
                 }
             }
-        }
+        })
         return result.flatMap { status, object in
             let event = final ?? object
             guard status == 200, let reply = event["reply"] as? String else {
@@ -1300,9 +1305,24 @@ final class LocalAgentLineReader {
         pending.removeAll()
     }
 
+    private static func newline(in bytes: Span<UInt8>, from start: Int) -> Int? {
+        var index = start
+        while index < bytes.count {
+            if bytes[index] == 10 {
+                return index
+            }
+            index += 1
+        }
+        return nil
+    }
+
     func feed(_ data: Data, onEvent: ([String: Any]) -> Void) {
+        // Only the new bytes are searched: a line that arrives in many reads is scanned once.
+        var scanned = pending.count
         pending.append(data)
-        while let newline = pending.firstIndex(of: 10) {
+        while let offset = LocalAgentLineReader.newline(in: pending.span, from: scanned) {
+            scanned = 0
+            let newline = pending.startIndex + offset
             let line = pending[pending.startIndex..<newline]
             pending.removeSubrange(pending.startIndex...newline)
             if let event = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] {

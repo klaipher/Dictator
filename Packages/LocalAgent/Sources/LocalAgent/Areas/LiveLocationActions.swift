@@ -159,7 +159,8 @@ extension LocalAgentActionDispatcher {
     }
 }
 
-final class LocalAgentLiveLocationFollowers {
+// `lock` guards the timers.
+final class LocalAgentLiveLocationFollowers: @unchecked Sendable {
     static let shared = LocalAgentLiveLocationFollowers()
     static let interval: TimeInterval = 60
     static let minimumMove: Double = 50

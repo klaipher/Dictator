@@ -29,13 +29,13 @@ public struct AIAssistantProjectBubble: Equatable {
             return .failure(Failure("Telegram can't show add-on projects in this chat right now"))
         }
         let done = DispatchSemaphore(value: 0)
-        let lock = Mutex(())
-        var outcome: Result<AIAssistantProjectBubble, Failure>?
+        let outcome = Mutex(LocalAgentHandOff<Result<AIAssistantProjectBubble, Failure>?>(nil))
         let run = {
             handler(project) { result in
-                lock.withLock { _ in
-                    if outcome == nil {
-                        outcome = result
+                let answer = LocalAgentHandOff(Optional(result))
+                outcome.withLock { outcome in
+                    if outcome.value == nil {
+                        outcome = answer
                         done.signal()
                     }
                 }
@@ -45,14 +45,15 @@ public struct AIAssistantProjectBubble: Equatable {
             run()
             let deadline = Date(timeIntervalSinceNow: wait)
             while Date() < deadline {
-                let waiting = lock.withLock { _ in outcome == nil }
+                let waiting = outcome.withLock { $0.value == nil }
                 guard waiting else { break }
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
             }
         } else {
-            DispatchQueue.main.async(execute: run)
+            let work = LocalAgentHandOff(run)
+            DispatchQueue.main.async { work.value() }
             _ = done.wait(timeout: .now() + wait)
         }
-        return try lock.withLock { _ in outcome ?? .failure(Failure("Telegram didn't prepare the project in time; try again")) }
+        return outcome.withLock { $0 }.value ?? .failure(Failure("Telegram didn't prepare the project in time; try again"))
     }
 }

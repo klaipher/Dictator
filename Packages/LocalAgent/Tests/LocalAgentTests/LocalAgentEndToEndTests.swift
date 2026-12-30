@@ -1,7 +1,8 @@
 import XCTest
 @testable import LocalAgent
 
-final class RecordingEnvironment: LocalAgentEnvironment {
+// A test fake: the recorded calls are behind the lock, the rest is set before the request.
+final class RecordingEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     let passcodeGate = LocalAgentPasscodeGate(locked: false)
     private let lock = NSLock()
     private let base = FakeEnvironment()

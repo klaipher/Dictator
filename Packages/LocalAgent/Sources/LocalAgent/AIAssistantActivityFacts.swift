@@ -77,7 +77,11 @@ public struct AIAssistantActivityFacts: Equatable {
 
     static let remembered = 1024
     private static let lock = Mutex(())
-    private static var known: [Key: AIAssistantActivityFacts?] = [:]
+    private static let knownBox = LocalAgentGuarded<[Key: AIAssistantActivityFacts?]>([:]) // guarded by `lock`
+    private static var known: [Key: AIAssistantActivityFacts?] {
+        _read { yield knownBox.value }
+        _modify { yield &knownBox.value }
+    }
 
     public static func read(_ data: String) -> AIAssistantActivityFacts? {
         let key = Key(data: data)

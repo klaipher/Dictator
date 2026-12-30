@@ -1,7 +1,8 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public final class AIAssistantLockedInbox {
+// `lock` guards the mutable state.
+public final class AIAssistantLockedInbox: @unchecked Sendable {
     public enum Outcome {
         case delivered
         case queued

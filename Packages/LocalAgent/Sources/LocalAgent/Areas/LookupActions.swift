@@ -69,7 +69,11 @@ public extension LocalAgentLookupsEnvironment {
 
 extension LocalAgentActionDispatcher {
     static let recentSessionWindow: TimeInterval = 7 * 86_400
-    static var checkupBudget: TimeInterval = 25
+    private static let checkupBudgetSetting = LocalAgentSetting<TimeInterval>(25)
+    static var checkupBudget: TimeInterval {
+        get { return checkupBudgetSetting.value }
+        set { checkupBudgetSetting.value = newValue }
+    }
 
     func performLookups(action: String, params: [String: Any], rule: LocalAgentRule, permissions: LocalAgentPermissions) -> Result<Any, LocalAgentActionError>? {
         switch action {
@@ -173,16 +177,16 @@ extension LocalAgentActionDispatcher {
         case "account_checkup":
             return confirmIfNeeded(rule, request(L.account.actionsSeeSecuritySummary)).flatMap { () -> Result<Any, LocalAgentActionError> in
                 let environment = self.environment
-                let answers = LocalAgentActionDispatcher.readAtOnce(3, time: LocalAgentActionDispatcher.checkupBudget) { index -> Any? in
+                let answers = LocalAgentActionDispatcher.readAtOnce(3, time: LocalAgentActionDispatcher.checkupBudget) { index -> LocalAgentHandOff<Any?>? in
                     switch index {
                     case 0:
-                        return environment.twoStepStatus()
+                        return LocalAgentHandOff(environment.twoStepStatus())
                     case 1:
-                        return environment.sessions()
+                        return LocalAgentHandOff(environment.sessions())
                     default:
-                        return environment.privacySettings()
+                        return LocalAgentHandOff(environment.privacySettings())
                     }
-                }
+                }.compactMapValues { $0.value }
                 return .success(LocalAgentActionDispatcher.checkup(twoStep: answers[0] as? LocalAgentTwoStepStatus, sessions: answers[1] as? [[String: Any]], privacy: answers[2] as? [String: String], now: Date()))
             }
         default:

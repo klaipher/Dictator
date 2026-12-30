@@ -1,7 +1,8 @@
 import XCTest
 @testable import LocalAgent
 
-final class FakeLongRemoteConfirmer: LocalAgentRemoteConfirming {
+// A test fake: its records are behind the lock.
+final class FakeLongRemoteConfirmer: LocalAgentRemoteConfirming, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String]
     private(set) var asked: [(lifetime: TimeInterval?, resume: Bool)] = []

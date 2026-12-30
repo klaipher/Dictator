@@ -8,7 +8,8 @@ import TelegramContext
 import HiddenChats
 import struct Synchronization.Mutex
 
-public final class LocalAgentMessageHooks {
+// Mutable state is used on `queue`; start and stop, with their observers, on the main thread.
+public final class LocalAgentMessageHooks: @unchecked Sendable {
     public static let shared = LocalAgentMessageHooks()
     static let batchDelay: Double = 2
     static let maximumBatch = 20

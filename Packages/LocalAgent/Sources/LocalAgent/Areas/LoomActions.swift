@@ -90,7 +90,11 @@ extension LocalAgentActionDispatcher {
         return String(diff.prefix(maxConfirmationDiff)) + "\n…"
     }
 
-    public static var draftsScreen: ((String) -> Bool)?
+    private static let draftsScreenSetting = LocalAgentSetting<(@Sendable (String) -> Bool)?>(nil)
+    public static var draftsScreen: (@Sendable (String) -> Bool)? {
+        get { return draftsScreenSetting.value }
+        set { draftsScreenSetting.value = newValue }
+    }
 
     public static func isLockedScreen(_ id: String) -> Bool {
         let prefixes = ["auth.", "passcode.", "proxy.", "recovery.", "settings.appupdate", "settings.privacy", "settings.security", "settings.sessions", "settings.twostep", "settings.passcode", "payments.", "stars.purchase", "wallet.", "ai.shortcut.", "alerts.", "input.password", "plugin.consent", "plugin.writeConfirm", "plugin.install", "stars.gifting.confirm", "stars.gift.transfer.confirm", "developer.loomconsent", "ai.access", "ai.settings", "ai.connect", "ai.agent.edit", "ai.agent.instructions", "settings.developer", "settings.nanogramfeatures", "settings.lockdown", "alerts.lockdown", "sessions.", "passport."]
@@ -268,26 +272,25 @@ extension TelegramAgentEnvironment {
         if !LocalAgentActionDispatcher.loomToolsWithoutSources.contains(name), let prepare = hooks.loomPrepare, let problem = TelegramAgentEnvironment.waitForLoomSources(prepare) {
             return ["ok": false, "error": problem]
         }
-        var result: [String: Any]?
-        DispatchQueue.main.sync {
-            result = hook(name, params)
-        }
-        return result
+        let call = LocalAgentHandOff((hook, params))
+        return DispatchQueue.main.sync {
+            return LocalAgentHandOff(call.value.0(name, call.value.1))
+        }.value
     }
 
     static func waitForLoomSources(_ prepare: @escaping (@escaping (String?) -> Void) -> Void, timeout: TimeInterval = 90) -> String? {
         let semaphore = DispatchSemaphore(value: 0)
-        let lock = Mutex(())
-        var problem: String?
+        let problem = Mutex<String?>(nil)
+        let start = LocalAgentHandOff(prepare)
         DispatchQueue.main.async {
-            prepare { result in
-                lock.withLock { _ in problem = result }
+            start.value { result in
+                problem.withLock { $0 = result }
                 semaphore.signal()
             }
         }
         guard semaphore.wait(timeout: .now() + timeout) == .success else {
             return "Telegram is still downloading its screen sources; try again in a minute"
         }
-        return lock.withLock { _ in problem }
+        return problem.withLock { $0 }
     }
 }

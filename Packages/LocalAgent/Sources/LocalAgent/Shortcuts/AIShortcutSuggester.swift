@@ -1,7 +1,7 @@
 import Foundation
 import Localization
 
-public struct AIShortcutTemplate: Equatable {
+public struct AIShortcutTemplate: Equatable, Sendable {
     public let id: String
     public let title: String
     public let icon: String

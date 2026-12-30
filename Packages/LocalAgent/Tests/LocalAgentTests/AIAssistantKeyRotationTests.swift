@@ -420,14 +420,14 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let history = try store("kept", at: "account-1/ai-assistant/chat-2/history.json")
         _ = try store("other", at: "account-1/ai-assistant/chat-3/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        var copy: URL?
+        let copy = LocalAgentSetting<URL?>(nil)
         AIAssistantEncryptedStorage.rotationHook = { stage in
-            guard stage == "listed", copy == nil else { return }
-            copy = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
+            guard stage == "listed", copy.value == nil else { return }
+            copy.value = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
         }
         rotate()
         waitForCompletion()
-        let kept = try XCTUnwrap(copy)
+        let kept = try XCTUnwrap(copy.value)
         XCTAssertEqual(try readWithCurrentOnly(kept), "kept")
         XCTAssertEqual(try readWithCurrentOnly(history), "kept")
     }
@@ -435,10 +435,10 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     func testKeepingACopyAsideAfterThePassCheckedEverythingRevokesThatPass() throws {
         let history = try store("kept", at: "account-1/ai-assistant/chat-3/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        var copy: URL?
+        let copy = LocalAgentSetting<URL?>(nil)
         AIAssistantEncryptedStorage.rotationHook = { stage in
-            guard stage == "verified", copy == nil else { return }
-            copy = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
+            guard stage == "verified", copy.value == nil else { return }
+            copy.value = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
         }
         let revoked = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory] notification in
             return notification.userInfo?["root"] as? String == directory!.path && notification.userInfo?["complete"] as? Bool == false
@@ -446,7 +446,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         rotate()
         wait(for: [revoked], timeout: 10)
         waitForCompletion()
-        XCTAssertEqual(try readWithCurrentOnly(try XCTUnwrap(copy)), "kept")
+        XCTAssertEqual(try readWithCurrentOnly(try XCTUnwrap(copy.value)), "kept")
     }
 
     func testAPreviousKeyFileAppearingAfterThePassCheckedEverythingIsNotReportedComplete() throws {
@@ -454,17 +454,17 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let late = directory.appendingPathComponent("account-1/ai-assistant/chat-8/history.json")
         let lateBytes = try previousBytes("arrived late", at: "account-1/ai-assistant/chat-8/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        var fired = false
+        let fired = LocalAgentSetting<Bool>(false)
         AIAssistantEncryptedStorage.rotationHook = { stage in
-            guard stage == "verified", !fired else { return }
-            fired = true
+            guard stage == "verified", !fired.value else { return }
+            fired.value = true
             try? FileManager.default.createDirectory(at: late.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? lateBytes.write(to: late)
         }
         rotate()
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
-        XCTAssertTrue(fired)
+        XCTAssertTrue(fired.value)
         XCTAssertFalse(isComplete)
         releaseMigrations()
         waitForCompletion()
@@ -539,19 +539,19 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let victim = directory.appendingPathComponent("account-1/ai-assistant/chat-1/web-1.snapshot")
         try Data("snapshot".utf8).write(to: victim)
         AIAssistantEncryptedStorage.waitForMigrations()
-        var waited: Bool?
+        let waited = LocalAgentSetting<Bool?>(nil)
         let done = DispatchSemaphore(value: 0)
         AIAssistantEncryptedStorage.rotationHook = { stage in
-            guard stage == "renaming", waited == nil else { return }
+            guard stage == "renaming", waited.value == nil else { return }
             DispatchQueue.global().async {
                 AIAssistantEncryptedStorage.removeItem(at: victim)
                 done.signal()
             }
-            waited = done.wait(timeout: .now() + 0.3) == .timedOut && FileManager.default.fileExists(atPath: victim.path)
+            waited.value = done.wait(timeout: .now() + 0.3) == .timedOut && FileManager.default.fileExists(atPath: victim.path)
         }
         rotate()
         waitForCompletion()
-        XCTAssertEqual(waited, true)
+        XCTAssertEqual(waited.value, true)
         XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
         XCTAssertFalse(FileManager.default.fileExists(atPath: victim.path))
     }
@@ -560,16 +560,16 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let page = try store("delete me", at: "account-1/ai-assistant/chat-4/web-1.html")
         let history = try store("folder", at: "account-1/ai-assistant/chat-5/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        var fired = false
+        let fired = LocalAgentSetting<Bool>(false)
         AIAssistantEncryptedStorage.rotationHook = { stage in
-            guard stage == "staged", !fired else { return }
-            fired = true
+            guard stage == "staged", !fired.value else { return }
+            fired.value = true
             AIAssistantEncryptedStorage.remove(page)
             AIAssistantHistory.removeDirectory(history.deletingLastPathComponent())
         }
         rotate()
         waitForCompletion()
-        XCTAssertTrue(fired)
+        XCTAssertTrue(fired.value)
         XCTAssertFalse(FileManager.default.fileExists(atPath: page.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.deletingLastPathComponent().path))
         AIAssistantEncryptedStorage.waitForMigrations()

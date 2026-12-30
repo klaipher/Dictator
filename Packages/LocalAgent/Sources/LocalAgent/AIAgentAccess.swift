@@ -38,7 +38,8 @@ public struct AIAgentAccess: Codable, Equatable {
     }
 }
 
-public final class AIAgentAccessStore {
+// `lock` guards `cached`.
+public final class AIAgentAccessStore: @unchecked Sendable {
     public static let fileName = "agent-access.json"
     public static let shared = AIAgentAccessStore()
 

@@ -4,12 +4,32 @@ import struct Synchronization.Mutex
 
 public enum AIAssistantCallAudio {
     static let folderName = "assistant-call-audio"
-    static var base = FileManager.default.temporaryDirectory
-    static var legacyAge: TimeInterval = 600
+    private static let baseSetting = LocalAgentSetting<URL>(FileManager.default.temporaryDirectory)
+    static var base: URL {
+        get { return baseSetting.value }
+        set { baseSetting.value = newValue }
+    }
+    private static let legacyAgeSetting = LocalAgentSetting<TimeInterval>(600)
+    static var legacyAge: TimeInterval {
+        get { return legacyAgeSetting.value }
+        set { legacyAgeSetting.value = newValue }
+    }
     private static let lock = Mutex(())
-    private static var session: URL?
-    private static var inUse = Set<String>()
-    private static var observer: NSObjectProtocol?
+    private static let sessionBox = LocalAgentGuarded<URL?>(nil) // guarded by `lock`
+    private static var session: URL? {
+        _read { yield sessionBox.value }
+        _modify { yield &sessionBox.value }
+    }
+    private static let inUseBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var inUse: Set<String> {
+        _read { yield inUseBox.value }
+        _modify { yield &inUseBox.value }
+    }
+    private static let observerBox = LocalAgentGuarded<NSObjectProtocol?>(nil) // guarded by `lock`
+    private static var observer: NSObjectProtocol? {
+        _read { yield observerBox.value }
+        _modify { yield &observerBox.value }
+    }
     private static let sweepQueue = DispatchQueue(label: "telegram.assistant.call-audio-sweep", qos: .utility)
 
     static var root: URL {

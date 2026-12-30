@@ -22,11 +22,12 @@ extension TelegramAgentEnvironment {
 
     func onMainAsync(_ make: @escaping () -> Void) {
         let access = LocalAgentOperationAccess.current ?? LocalAgentOperationAccess(gates: [passcodeGate])
+        let work = LocalAgentHandOff(make)
         DispatchQueue.main.async {
             guard access.isValid else {
                 return
             }
-            access.perform(make)
+            access.perform(work.value)
         }
     }
 
@@ -49,11 +50,15 @@ extension TelegramAgentEnvironment {
             }
             return access.perform(make)
         }
-        return DispatchQueue.main.sync {
-            guard access.isValid else {
-                return nil
-            }
-            return access.perform(make)
+        // The caller waits for the main thread, so `make` and its result are never used by two threads at once.
+        return withoutActuallyEscaping(make) { make in
+            let work = LocalAgentHandOff(make)
+            return DispatchQueue.main.sync {
+                guard access.isValid else {
+                    return LocalAgentHandOff<T?>(nil)
+                }
+                return LocalAgentHandOff(access.perform(work.value))
+            }.value
         }
     }
 

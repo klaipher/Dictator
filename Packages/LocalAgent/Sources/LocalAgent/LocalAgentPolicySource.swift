@@ -47,7 +47,8 @@ extension LocalAgentPermissions {
     }
 }
 
-public final class LocalAgentPolicySource {
+// `lock` guards `fromDictator`.
+public final class LocalAgentPolicySource: @unchecked Sendable {
     public static let shared = LocalAgentPolicySource()
 
     private let lock = Mutex(())

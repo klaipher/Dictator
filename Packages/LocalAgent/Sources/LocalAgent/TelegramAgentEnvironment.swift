@@ -7,7 +7,8 @@ import HiddenChats
 import TelegramContext
 import struct Synchronization.Mutex
 
-final class TelegramAgentEnvironment: LocalAgentEnvironment {
+// Holds only lets; agent tasks use the account context from their own threads.
+final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     static let serviceUserId: Int64 = 777000
     static let savedMessagesTitle = L.telegramAgent.environmentSavedMessages
 
@@ -23,31 +24,31 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             return nil
         }
         let semaphore = DispatchSemaphore(value: 0)
-        var value: T?
+        let value = Mutex(LocalAgentHandOff<T?>(nil))
         let disposable = (signal |> take(1)).start(next: { next in
-            value = next
+            let answer = LocalAgentHandOff<T?>(next)
+            value.withLock { $0 = answer }
             semaphore.signal()
         })
         let finished = waitForAgentOperation(semaphore, timeout: timeout)
         disposable.dispose()
-        return finished && LocalAgentOperationAccess.isAllowed ? value : nil
+        return finished && LocalAgentOperationAccess.isAllowed ? value.withLock { $0 }.value : nil
     }
 
     static func settled<T>(_ signal: Signal<T, NoError>, patience: () -> TimeInterval, timeout: TimeInterval, usable: @escaping (T) -> Bool, complete: (T) -> Bool, ranOut: (() -> Void)? = nil, unsettled: (() -> Void)? = nil) -> T? {
         guard LocalAgentOperationAccess.isAllowed else {
             return nil
         }
-        let lock = Mutex(())
-        var latest: T?
-        var arrived = 0
+        let slot = Mutex((latest: LocalAgentHandOff<T?>(nil), arrived: 0))
         let changed = DispatchSemaphore(value: 0)
         let disposable = signal.start(next: { value in
             guard usable(value) else {
                 return
             }
-            lock.withLock { _ in
-                latest = value
-                arrived += 1
+            let answer = LocalAgentHandOff<T?>(value)
+            slot.withLock {
+                $0.latest = answer
+                $0.arrived += 1
             }
             changed.signal()
         })
@@ -61,18 +62,15 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             guard LocalAgentOperationAccess.isAllowed else {
                 return nil
             }
-            let (value, seen) = lock.withLock { _ in
-                let value = latest
-                let seen = arrived
-                return (value, seen)
-            }
+            let (held, seen) = slot.withLock { ($0.latest, $0.arrived) }
+            let value = held.value
             if let value {
                 let completed = complete(value)
                 guard LocalAgentOperationAccess.isAllowed else {
                     return nil
                 }
                 if completed {
-                    let current = lock.withLock { _ in arrived }
+                    let current = slot.withLock { $0.arrived }
                     if current == seen {
                         return value
                     }
@@ -453,7 +451,11 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
     }
 
     private static let unresolvedLock = Mutex(())
-    private static var unresolved: [String: Date] = [:]
+    private static let unresolvedBox = LocalAgentGuarded<[String: Date]>([:]) // guarded by `unresolvedLock`
+    private static var unresolved: [String: Date] {
+        _read { yield unresolvedBox.value }
+        _modify { yield &unresolvedBox.value }
+    }
     static let unresolvedRetry: TimeInterval = 600
 
     static func recentlyUnresolved(_ name: String, now: Date = Date()) -> Bool {

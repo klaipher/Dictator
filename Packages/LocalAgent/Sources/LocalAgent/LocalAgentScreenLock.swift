@@ -21,8 +21,9 @@ public enum LocalAgentScreenLock {
         guard attempts > 1 else {
             return
         }
+        let next = LocalAgentHandOff((isLocked, unlocked))
         queue.asyncAfter(deadline: .now() + interval) {
-            whenUnlocked(attempts: attempts - 1, interval: interval, queue: queue, isLocked: isLocked, unlocked: unlocked)
+            whenUnlocked(attempts: attempts - 1, interval: interval, queue: queue, isLocked: next.value.0, unlocked: next.value.1)
         }
     }
 }

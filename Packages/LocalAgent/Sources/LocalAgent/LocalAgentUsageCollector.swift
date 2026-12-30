@@ -40,7 +40,8 @@ public struct LocalAgentUsageEvent: Equatable {
     }
 }
 
-public final class LocalAgentUsageCollector {
+// Mutable state is used on `queue`, the observers on the main thread.
+public final class LocalAgentUsageCollector: @unchecked Sendable {
     public static let shared = LocalAgentUsageCollector()
 
     public static let capacity = 1000

@@ -13,7 +13,7 @@ public enum LocalAgentApprovalWindow {
     }
 }
 
-public struct LocalAgentDeferredCall: Codable, Equatable {
+public struct LocalAgentDeferredCall: Codable, Equatable, Sendable {
     public var action: String
     public var params: String
     public var chatKey: String?
@@ -36,7 +36,7 @@ public struct LocalAgentDeferredCall: Codable, Equatable {
     }
 }
 
-public struct LocalAgentApprovalFingerprint: Codable, Equatable {
+public struct LocalAgentApprovalFingerprint: Codable, Equatable, Sendable {
     public var title: String
     public var text: String
     public var action: String
@@ -56,7 +56,7 @@ public struct LocalAgentApprovalFingerprint: Codable, Equatable {
     }
 }
 
-public struct LocalAgentAwaitingApproval: Equatable {
+public struct LocalAgentAwaitingApproval: Equatable, Sendable {
     public var title: String
     public var expires: Date
 
@@ -77,7 +77,8 @@ public struct LocalAgentAwaitingApproval: Equatable {
     public static let note = "The user hasn't answered the confirmation card yet. It stays open in this chat for 12 hours. When they answer, Telegram carries out exactly what the card shows and you get a message here with the outcome. Don't ask again, don't retry and don't call this tool again for the same thing; tell the user in one line that it is waiting for their approval and end your turn."
 }
 
-public final class LocalAgentLateApprovals {
+// `lock` guards `grants`.
+public final class LocalAgentLateApprovals: @unchecked Sendable {
     public static let shared = LocalAgentLateApprovals()
 
     private struct Grant {
@@ -113,7 +114,8 @@ public final class LocalAgentLateApprovals {
     }
 }
 
-public final class LocalAgentAmbientCall {
+// `lock` guards the slot.
+public final class LocalAgentAmbientCall: @unchecked Sendable {
     public static let shared = LocalAgentAmbientCall()
 
     private final class Slot {

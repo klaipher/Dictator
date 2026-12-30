@@ -71,7 +71,11 @@ public extension LocalAgentAudienceEnvironment {
 }
 
 extension LocalAgentActionDispatcher {
-    static var audienceBudget: TimeInterval = 50
+    private static let audienceBudgetSetting = LocalAgentSetting<TimeInterval>(50)
+    static var audienceBudget: TimeInterval {
+        get { return audienceBudgetSetting.value }
+        set { audienceBudgetSetting.value = newValue }
+    }
     static let graphWait: TimeInterval = 15
     static let channelGraphNames = ["followers", "growth", "views", "views_by_source", "followers_by_source", "languages", "top_hours", "reactions", "muted", "story_views", "story_reactions", "instant_view"]
     static let groupGraphNames = ["growth", "members", "members_by_source", "messages", "actions", "languages", "top_hours", "top_weekdays"]

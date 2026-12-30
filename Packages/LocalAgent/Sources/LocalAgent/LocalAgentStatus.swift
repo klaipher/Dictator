@@ -202,7 +202,7 @@ public struct LocalAgentAppUpdate: Equatable {
     }
 }
 
-public struct LocalAgentProvider: Equatable {
+public struct LocalAgentProvider: Equatable, Sendable {
     public let id: String
     public let title: String
     public let defaultModel: String

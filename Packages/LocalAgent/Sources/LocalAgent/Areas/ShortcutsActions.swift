@@ -280,16 +280,16 @@ extension TelegramAgentEnvironment {
             return nil
         }
         let semaphore = DispatchSemaphore(value: 0)
-        var result: Result<AIShortcutOutcome, LocalAgentActionError> = .failure(.failed(L.shortcutsActions.timeout))
-        let lock = Mutex(())
+        let result = Mutex(LocalAgentHandOff<Result<AIShortcutOutcome, LocalAgentActionError>>(.failure(.failed(L.shortcutsActions.timeout))))
         self.onMainAsync { [context] in
             AppActions.perform(.localAgentRunShortcut, context, (id, peer, { outcome in
-                lock.withLock { _ in result = outcome }
+                let answer = LocalAgentHandOff(outcome)
+                result.withLock { $0 = answer }
                 semaphore.signal()
             }))
         }
         _ = waitForAgentOperation(semaphore, timeout: timeout)
-        return lock.withLock { _ in result }
+        return result.withLock { $0 }.value
     }
 
     func withShortcuts<T>(_ body: (AIShortcutStore) -> T) -> T? {

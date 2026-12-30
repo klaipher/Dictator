@@ -283,8 +283,8 @@ extension LocalAgentActionDispatcher {
 }
 
 extension TelegramAgentEnvironment {
-    private static let categoryKeys: [String: StorageUsageStats.CategoryKey] = ["photos": .photos, "videos": .videos, "files": .files, "music": .music, "stickers": .stickers, "avatars": .avatars, "stories": .stories, "misc": .misc]
-    private static let peerCategories: [String: CacheStorageSettings.PeerStorageCategory] = ["private": .privateChats, "groups": .groups, "channels": .channels, "stories": .stories]
+    private static var categoryKeys: [String: StorageUsageStats.CategoryKey] { return ["photos": .photos, "videos": .videos, "files": .files, "music": .music, "stickers": .stickers, "avatars": .avatars, "stories": .stories, "misc": .misc] }
+    private static var peerCategories: [String: CacheStorageSettings.PeerStorageCategory] { return ["private": .privateChats, "groups": .groups, "channels": .channels, "stories": .stories] }
 
     private func categorySizes(_ stats: StorageUsageStats) -> [String: Int64] {
         var sizes: [String: Int64] = [:]

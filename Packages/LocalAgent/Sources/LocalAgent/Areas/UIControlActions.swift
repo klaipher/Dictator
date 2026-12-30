@@ -25,11 +25,11 @@ public struct LocalAgentUIRoots {
 }
 
 public protocol LocalAgentUIControlEnvironment: AnyObject {
-    func withUIRoots<T>(_ body: (LocalAgentUIRoots) -> T) -> T?
+    func withUIRoots<T>(_ body: @MainActor (LocalAgentUIRoots) -> T) -> T?
 }
 
 public extension LocalAgentUIControlEnvironment {
-    func withUIRoots<T>(_ body: (LocalAgentUIRoots) -> T) -> T? {
+    func withUIRoots<T>(_ body: @MainActor (LocalAgentUIRoots) -> T) -> T? {
         return nil
     }
 }
@@ -37,29 +37,29 @@ public extension LocalAgentUIControlEnvironment {
 public enum LocalAgentUIControl {
     public static let actions: Set<String> = ["ui_snapshot", "ui_press", "ui_action", "ui_set_value", "ui_scroll", "ui_focus"]
     static let limiter = AXAgentRateLimiter()
-    private static let lock = Mutex(())
-    private static var waiting = 0
+    private static let waiting = Mutex(0)
 
     static var isWaitingForUser: Bool {
-        return lock.withLock { _ in waiting > 0 }
+        return waiting.withLock { $0 > 0 }
     }
 
     static func beginWaiting() {
-        lock.withLock { _ in waiting += 1 }
+        waiting.withLock { $0 += 1 }
     }
 
     static func endWaiting() {
-        lock.withLock { _ in waiting = max(0, waiting - 1) }
+        waiting.withLock { $0 = max(0, $0 - 1) }
     }
 
-    private static let coverageEngine = AXAgentEngine()
+    @MainActor private static let coverageEngine = AXAgentEngine()
 
+    @preconcurrency @MainActor
     public static func isFullyAccessible(_ root: NSView, screen: [String]) -> Bool {
         return coverageGap(root, screen: screen) == nil
     }
 
+    @preconcurrency @MainActor
     public static func coverageGap(_ root: NSView, screen: [String]) -> String? {
-        assert(Thread.isMainThread)
         guard unsafe root.window != nil, !root.isHiddenOrHasHiddenAncestor else {
             return "not on screen"
         }
@@ -84,7 +84,7 @@ public enum LocalAgentUIControl {
 }
 
 extension TelegramAgentEnvironment {
-    func withUIRoots<T>(_ body: (LocalAgentUIRoots) -> T) -> T? {
+    func withUIRoots<T>(_ body: @MainActor (LocalAgentUIRoots) -> T) -> T? {
         let context = self.context
         guard AppActions.isRegistered(.localAgentUIRoots) else {
             return nil
@@ -93,7 +93,9 @@ extension TelegramAgentEnvironment {
             guard let roots = AppActions.perform(.localAgentUIRoots, context) ?? nil else {
                 return nil
             }
-            return body(roots)
+            // onMain runs this on the main thread; the box carries the result past the Sendable bound.
+            let input = LocalAgentHandOff(roots)
+            return MainActor.assumeIsolated { LocalAgentHandOff(body(input.value)) }.value
         }
     }
 }
@@ -146,13 +148,14 @@ extension LocalAgentActionDispatcher {
         guard LocalAgentUIControl.actions.contains(action) else {
             return nil
         }
+        let input = LocalAgentHandOff(params)
         if action == "ui_snapshot" {
             return confirmIfNeeded(rule, request(L.uiControl.actionsSeeControls)).flatMap { () -> Result<Any, LocalAgentActionError> in
                 let result: Result<Any, LocalAgentActionError>? = self.environment.withUIRoots { roots in
                     if roots.locked {
                         return .failure(.failed(L.uiControlActions.telegramIsLockedWithAPasscodeTheAgentCanT))
                     }
-                    let snapshot = AXAgentEngine.shared.snapshot(self.uiRootList(roots, params: params), options: self.uiOptions(roots, params: params))
+                    let snapshot = AXAgentEngine.shared.snapshot(self.uiRootList(roots, params: input.value), options: self.uiOptions(roots, params: input.value))
                     return .success(self.uiSnapshotJSON(snapshot, roots: roots, short: false))
                 }
                 return result ?? .failure(.failed(L.uiControlActions.telegramSMainWindowIsnTOpen))
@@ -247,7 +250,9 @@ extension LocalAgentActionDispatcher {
                 verb = "focus \(what)"
             }
             return confirmIfNeeded(effective, request(L.uiControl.actionsActionInScreen(verb, screen))).flatMap { () -> Result<Any, LocalAgentActionError> in
+                let expected = LocalAgentHandOff(target)
                 let outcome: Result<String, AXAgentError>? = self.environment.withUIRoots { _ in
+                    let target = expected.value
                     switch AXAgentEngine.shared.target(id) {
                     case let .success(fresh):
                         guard fresh.info.label == target.info.label, fresh.info.role == target.info.role else {

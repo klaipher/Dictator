@@ -109,7 +109,11 @@ extension LocalAgentActionDispatcher {
         }
     }
 
-    static var historyRetryDelay: TimeInterval = 1
+    private static let historyRetryDelaySetting = LocalAgentSetting<TimeInterval>(1)
+    static var historyRetryDelay: TimeInterval {
+        get { return historyRetryDelaySetting.value }
+        set { historyRetryDelaySetting.value = newValue }
+    }
 
     func history(_ chat: LocalAgentChat, limit: Int) -> (messages: [LocalAgentMessage], problem: LocalAgentActionError?, cut: Bool) {
         var collected: [LocalAgentMessage] = []

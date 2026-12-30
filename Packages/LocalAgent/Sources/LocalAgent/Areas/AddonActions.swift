@@ -100,7 +100,8 @@ extension TelegramAgentEnvironment {
             }
             return result ?? ["ok": false, "error": "Telegram didn't finish in time"]
         }
-        DispatchQueue.main.async(execute: run)
+        let work = LocalAgentHandOff(run)
+        DispatchQueue.main.async { work.value() }
         guard done.wait(timeout: .now() + wait) == .success else {
             return ["ok": false, "error": "Telegram didn't finish in time; check addon_list before trying again"]
         }

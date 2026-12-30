@@ -120,7 +120,7 @@ extension LocalAgentActionDispatcher {
                 let perChat = LocalAgentActionDispatcher.int(params["messages"], default: 5, range: 0 ... permissions.maxMessages)
                 let chats = Array(self.visibleChats(limit: 300, permissions: permissions).filter { ($0.unread ?? 0) > 0 }.prefix(limit))
                 let environment = self.environment
-                let closed = { (chat: LocalAgentChat) in chat.kind == .saved && permissions.savedMessages != .allow }
+                let closed = { @Sendable (chat: LocalAgentChat) in chat.kind == .saved && permissions.savedMessages != .allow }
                 let read: [Int: Result<LocalAgentHistoryPage, LocalAgentActionError>] = perChat == 0 ? [:] : LocalAgentActionDispatcher.readAtOnce(chats.count, time: self.unreadReadTime) { index in
                     closed(chats[index]) ? .failure(.notAllowed(LocalAgentActionDispatcher.savedMessagesSubject)) : environment.page(in: chats[index], limit: min(perChat, Int(chats[index].unread ?? 0)), before: nil, topic: nil)
                 }

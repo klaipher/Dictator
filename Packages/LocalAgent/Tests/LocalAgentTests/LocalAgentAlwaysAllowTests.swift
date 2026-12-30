@@ -377,7 +377,8 @@ final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
 }
 
 final class LocalAgentAlwaysAllowRemoteTests: LocalAgentAlwaysAllowTestCase {
-    final class Recorder: LocalAgentRemoteConfirming {
+    // A test fake: its records are behind the lock.
+    final class Recorder: LocalAgentRemoteConfirming, @unchecked Sendable {
         let answer: String
         let lock = NSLock()
         var offered: [String?] = []

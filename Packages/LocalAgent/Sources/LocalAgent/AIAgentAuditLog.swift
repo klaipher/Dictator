@@ -57,7 +57,8 @@ public struct AIAgentAuditEntry: Codable, Equatable {
 
 }
 
-public final class AIAgentAuditLog {
+// `lock` serializes the file.
+public final class AIAgentAuditLog: @unchecked Sendable {
     public static let fileName = "telegram-actions.log"
     public static let shared = AIAgentAuditLog()
     public static let limit = 5000

@@ -45,8 +45,14 @@ let package = Package(
     ]
 )
 
-// Strict memory safety is an error. The language mode stays 5 until the Swift 6 stage.
-package.swiftLanguageModes = [.v5]
-for target in package.targets where target.type == .regular || target.type == .executable {
-    target.swiftSettings = (target.swiftSettings ?? []) + [.strictMemorySafety(), .treatWarning("StrictMemorySafety", as: .error)]
+// Swift 6 with strict memory safety. Without the dynamic isolation checks: a main actor closure handed to a Swift 5
+// or C API that calls it on another queue would trap at run time. Test targets keep the Swift 5 mode.
+for target in package.targets where [.regular, .executable].contains(target.type) {
+    target.swiftSettings = (target.swiftSettings ?? []) + [
+        .swiftLanguageMode(.v6),
+        .strictMemorySafety(),
+        .treatWarning("StrictMemorySafety", as: .error),
+        .unsafeFlags(["-Xfrontend", "-disable-dynamic-actor-isolation"]),
+    ]
 }
+package.swiftLanguageModes = [.v5]

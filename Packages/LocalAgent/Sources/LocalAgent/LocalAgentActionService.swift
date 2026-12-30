@@ -209,7 +209,8 @@ public extension AppAction where Input == Set<String>, Output == Signal<Void, No
     static var localAgentDoNotTranslateWrite: Self { .init("localAgent.doNotTranslateWrite") }
 }
 
-public struct LocalAgentHooks {
+// Installed once at launch, before an agent task runs; the closures are the app's and go to the main thread themselves where they need it.
+public struct LocalAgentHooks: @unchecked Sendable {
     public let folderPredicate: (ChatListFilter) -> ChatListFilterPredicate?
     public var miniApps: (() -> [LocalAgentMiniApp])?
     public var runInMiniApp: ((Int, String, [String: Any], Bool, @escaping (Any?, String?) -> Void) -> Void)?
@@ -230,7 +231,11 @@ public struct LocalAgentHooks {
         self.folderPredicate = folderPredicate
     }
 
-    public internal(set) static var shared: LocalAgentHooks?
+    private static let installed = LocalAgentSetting<LocalAgentHooks?>(nil)
+    public internal(set) static var shared: LocalAgentHooks? {
+        get { return installed.value }
+        set { installed.value = newValue }
+    }
 
     public static func install(_ hooks: LocalAgentHooks) {
         shared = hooks
@@ -238,7 +243,8 @@ public struct LocalAgentHooks {
     }
 }
 
-public final class LocalAgentActionService {
+// `lock` guards the registrations; `reportedTools` belongs to the one loop thread.
+public final class LocalAgentActionService: @unchecked Sendable {
     public static let shared = LocalAgentActionService()
     public static let assistantMessageEvent = "assistant_message"
     public static let taskProgressEvent = "task_progress"
@@ -517,9 +523,11 @@ public final class LocalAgentActionService {
             return
         }
         let operation = dispatcher.authorizedDispatcher(chatKey: chatKey)
+        let reply = LocalAgentHandOff(completion)
+        let input = LocalAgentHandOff(params)
         workers(for: action).async { [weak self] in
             guard operation.isAuthorized else {
-                DispatchQueue.main.async { completion(.failure(.passcodeLocked)) }
+                DispatchQueue.main.async { reply.value(.failure(.passcodeLocked)) }
                 return
             }
             let resolved = operation.operationAccess.flatMap { access in
@@ -527,9 +535,10 @@ public final class LocalAgentActionService {
             }
             let agent = resolved?.agent
             let policy = resolved?.policy
-            let result = operation.perform(action: LocalAgentActionDispatcher.actionName(action), params: params, permissions: policy, audit: LocalAgentActionService.auditor(chatKey: chatKey, agent: agent, source: source))
+            let result = operation.perform(action: LocalAgentActionDispatcher.actionName(action), params: input.value, permissions: policy, audit: LocalAgentActionService.auditor(chatKey: chatKey, agent: agent, source: source))
+            let outcome = LocalAgentHandOff(result)
             DispatchQueue.main.async {
-                completion(operation.authorizedResult(result))
+                reply.value(operation.authorizedResult(outcome.value))
             }
         }
     }
@@ -549,15 +558,18 @@ public final class LocalAgentActionService {
             return
         }
         let environment = owner.environment
+        let reply = LocalAgentHandOff(completion)
+        let request = LocalAgentHandOff(draft)
         workers.async { [weak self] in
+            let draft = request.value
             guard access.isValid else {
-                DispatchQueue.main.async { completion(.failure(.passcodeLocked)) }
+                DispatchQueue.main.async { reply.value(.failure(.passcodeLocked)) }
                 return
             }
             let data = file.flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
             guard let peer = draft.peer, let stored = LocalAgentActionDispatcher.storedDraft(draft, file: data) else {
                 DispatchQueue.main.async {
-                    completion(.failure(.failed(L.localAgent.actionServiceDraftCannotBeSentFromHereOpen)))
+                    reply.value(.failure(.failed(L.localAgent.actionServiceDraftCannotBeSentFromHereOpen)))
                 }
                 return
             }
@@ -568,8 +580,9 @@ public final class LocalAgentActionService {
             let agent = resolved?.agent
             let policy = resolved?.policy
             let result = access.isValid ? dispatcher.perform(action: stored.action, params: stored.params, permissions: policy, audit: LocalAgentActionService.auditor(chatKey: chatKey, agent: agent, source: "draft")) : .failure(.passcodeLocked)
+            let outcome = LocalAgentHandOff(result)
             DispatchQueue.main.async {
-                completion(access.isValid ? dispatcher.authorizedResult(result) : .failure(.passcodeLocked))
+                reply.value(access.isValid ? dispatcher.authorizedResult(outcome.value) : .failure(.passcodeLocked))
             }
         }
     }
@@ -593,11 +606,13 @@ public final class LocalAgentActionService {
             return
         }
         let environment = owner.environment
+        let reply = LocalAgentHandOff(completion)
+        let input = LocalAgentHandOff(params)
         LocalAgentLateApprovals.shared.grant(fingerprint)
         workers(for: call.action).async { [weak self] in
             guard access.isValid else {
                 LocalAgentLateApprovals.shared.revoke(fingerprint)
-                DispatchQueue.main.async { completion(.failure(.passcodeLocked)) }
+                DispatchQueue.main.async { reply.value(.failure(.passcodeLocked)) }
                 return
             }
             let dispatcher = access.perform {
@@ -614,10 +629,11 @@ public final class LocalAgentActionService {
                 }
                 policy = capped
             }
-            let result = access.isValid ? dispatcher.perform(action: call.action, params: params, permissions: policy, audit: LocalAgentActionService.auditor(chatKey: call.chatKey, agent: resolved?.agent, source: "approval")) : .failure(.passcodeLocked)
+            let result = access.isValid ? dispatcher.perform(action: call.action, params: input.value, permissions: policy, audit: LocalAgentActionService.auditor(chatKey: call.chatKey, agent: resolved?.agent, source: "approval")) : .failure(.passcodeLocked)
             LocalAgentLateApprovals.shared.revoke(fingerprint)
+            let outcome = LocalAgentHandOff(result)
             DispatchQueue.main.async {
-                completion(access.isValid ? dispatcher.authorizedResult(result) : .failure(.passcodeLocked))
+                reply.value(access.isValid ? dispatcher.authorizedResult(outcome.value) : .failure(.passcodeLocked))
             }
         }
     }
@@ -884,7 +900,9 @@ public final class LocalAgentActionService {
             let operation = dispatcher.authorizedDispatcher(chatKey: owner)
             operation.callerAgent = caller
             operation.fromHook = fromHook
+            let parameters = LocalAgentHandOff(rawParams)
             workers(for: request.action).async { [weak self] in
+                let rawParams = parameters.value
                 autoreleasepool {
                 guard operation.isAuthorized else {
                     _ = client.completeAction(id: request.id, result: .failure(.passcodeLocked))
@@ -915,11 +933,12 @@ public final class LocalAgentActionService {
                 _ = client.completeAction(id: request.id, result: result, isAuthorized: { operation.isAuthorized })
                 LocalAgentFileTransfer.relieve(after: (params["data"] as? Data)?.count ?? 0)
                 if case .success = result, let handler = self?.onAgentAction {
+                    let call = LocalAgentHandOff((handler, rawParams))
                     DispatchQueue.main.async {
                         guard operation.isAuthorized else {
                             return
                         }
-                        handler(owner, request.action, rawParams)
+                        call.value.0(owner, request.action, call.value.1)
                     }
                 }
                 }

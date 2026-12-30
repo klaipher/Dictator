@@ -42,8 +42,16 @@ struct LocalAgentCountPeriod {
 }
 
 extension LocalAgentActionDispatcher {
-    static var countsBudget: TimeInterval = 55
-    static var countSpacing: TimeInterval = 0.25
+    private static let countsBudgetSetting = LocalAgentSetting<TimeInterval>(55)
+    static var countsBudget: TimeInterval {
+        get { return countsBudgetSetting.value }
+        set { countsBudgetSetting.value = newValue }
+    }
+    private static let countSpacingSetting = LocalAgentSetting<TimeInterval>(0.25)
+    static var countSpacing: TimeInterval {
+        get { return countSpacingSetting.value }
+        set { countSpacingSetting.value = newValue }
+    }
     static let senderScanCap = 3000
     static let countPeriodCap = 31
     static let countGroupings = ["none", "type", "sender", "day", "week", "month"]

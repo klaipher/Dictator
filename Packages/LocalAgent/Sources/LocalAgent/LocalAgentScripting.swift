@@ -32,10 +32,11 @@ public enum LocalAgentScripting {
 
     public static func ask(_ text: String, client: LocalAgentClient = LocalAgentClient(), completion: @escaping (Result<String, LocalAgentError>) -> Void) {
         let access = LocalAgentOperationAccess(gates: [.shared])
+        let reply = LocalAgentHandOff(completion)
         queue.async {
             let result: Result<String, LocalAgentError> = access.isValid ? access.perform { client.isAvailable ? client.send(chat: chat, text: text) : .failure(.unavailable) } : .failure(.agent(LocalAgentActionError.passcodeLocked.text))
             DispatchQueue.main.async {
-                completion(access.isValid ? result : .failure(.agent(LocalAgentActionError.passcodeLocked.text)))
+                reply.value(access.isValid ? result : .failure(.agent(LocalAgentActionError.passcodeLocked.text)))
             }
         }
     }
@@ -46,10 +47,13 @@ public enum LocalAgentScripting {
 
     public static func perform(environment: LocalAgentEnvironment, action: String, params: [String: Any], completion: @escaping (Result<Any, LocalAgentActionError>) -> Void) {
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { permissions }).authorizedDispatcher()
+        let reply = LocalAgentHandOff(completion)
+        let input = LocalAgentHandOff(params)
         queue.async {
-            let result = dispatcher.perform(action: action, params: params)
+            let result = dispatcher.perform(action: action, params: input.value)
+            let outcome = LocalAgentHandOff(result)
             DispatchQueue.main.async {
-                completion(dispatcher.authorizedResult(result))
+                reply.value(dispatcher.authorizedResult(outcome.value))
             }
         }
     }

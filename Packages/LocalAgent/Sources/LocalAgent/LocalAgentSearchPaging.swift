@@ -57,7 +57,8 @@ final class LocalAgentSearchCursor<Item, Key: Hashable, State> {
     }
 }
 
-final class LocalAgentSearchCursorCache<Cursor: AnyObject> {
+// `lock` guards the entry; a cursor is taken out before it is used.
+final class LocalAgentSearchCursorCache<Cursor: AnyObject>: @unchecked Sendable {
     private let lock = Mutex(())
     private var entry: (key: String, cursor: Cursor, stored: Date)?
     let lifetime: TimeInterval
@@ -67,17 +68,18 @@ final class LocalAgentSearchCursorCache<Cursor: AnyObject> {
     }
 
     func take(_ key: String, now: Date = Date()) -> Cursor? {
-        return lock.withLock { _ in
+        return lock.withLock { _ -> LocalAgentHandOff<Cursor?> in
             guard let entry, entry.key == key, now.timeIntervalSince(entry.stored) < lifetime else {
-                return nil
+                return LocalAgentHandOff(nil)
             }
             self.entry = nil
-            return entry.cursor
-        }
+            return LocalAgentHandOff(entry.cursor)
+        }.value
     }
 
     func put(_ cursor: Cursor, for key: String, now: Date = Date()) {
-        lock.withLock { _ in entry = (key, cursor, now) }
+        let cursor = LocalAgentHandOff(cursor)
+        lock.withLock { _ in entry = (key, cursor.value, now) }
     }
 
     func clear() {
@@ -88,7 +90,11 @@ final class LocalAgentSearchCursorCache<Cursor: AnyObject> {
 extension LocalAgentActionDispatcher {
     static let searchOffsetCap = 1000
     static let searchScanSlack = 500
-    static var searchActionBudget: TimeInterval = 45
+    private static let searchActionBudgetSetting = LocalAgentSetting<TimeInterval>(45)
+    static var searchActionBudget: TimeInterval {
+        get { return searchActionBudgetSetting.value }
+        set { searchActionBudgetSetting.value = newValue }
+    }
     static let searchScanBudget: TimeInterval = 20
     static let searchUnreadReserve: TimeInterval = 10
     static let searchCursorLifetime: TimeInterval = 180

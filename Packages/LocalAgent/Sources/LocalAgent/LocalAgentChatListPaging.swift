@@ -2,13 +2,13 @@ import Foundation
 import Localization
 import struct Synchronization.Mutex
 
-public enum LocalAgentChatList: Equatable {
+public enum LocalAgentChatList: Equatable, Sendable {
     case main
     case archive
     case folder(Int32)
 }
 
-public enum LocalAgentChatListPosition: Equatable {
+public enum LocalAgentChatListPosition: Equatable, Sendable {
     case offset(Int)
     case index(pinningIndex: UInt16?, peerId: Int64, namespace: Int32, id: Int32, timestamp: Int32)
 }
@@ -66,7 +66,8 @@ public extension LocalAgentEnvironment {
     }
 }
 
-final class LocalAgentChatListCursors {
+// `lock` guards `stored`.
+final class LocalAgentChatListCursors: @unchecked Sendable {
     static let shared = LocalAgentChatListCursors()
     static let start = "start"
     static let lifetime: TimeInterval = 3600
@@ -95,7 +96,7 @@ final class LocalAgentChatListCursors {
         }
     }
 
-    enum Lookup: Equatable {
+    enum Lookup: Equatable, Sendable {
         case unknown
         case otherList
         case found(LocalAgentChatListPosition)

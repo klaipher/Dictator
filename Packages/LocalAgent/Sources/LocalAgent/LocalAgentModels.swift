@@ -1,8 +1,8 @@
 import Foundation
 import LockdownMode
 
-public struct LocalAgentChat: Equatable {
-    public enum Kind: String {
+public struct LocalAgentChat: Equatable, Sendable {
+    public enum Kind: String, Sendable {
         case user
         case bot
         case group
@@ -66,7 +66,7 @@ public enum LocalAgentDayEdge: Equatable {
     case unknown
 }
 
-public struct LocalAgentHistoryPage {
+public struct LocalAgentHistoryPage: Sendable {
     public var messages: [LocalAgentMessage]
     public var olderNotLoaded: Bool
     public var newerNotLoaded: Bool
@@ -80,7 +80,7 @@ public struct LocalAgentHistoryPage {
     }
 }
 
-public struct LocalAgentMessageDetails: Equatable {
+public struct LocalAgentMessageDetails: Equatable, Sendable {
     public var replyTo: Int32?
     public var forwardedFrom: String?
     public var reactions: String?
@@ -109,7 +109,7 @@ public struct LocalAgentMessageDetails: Equatable {
     }
 }
 
-public struct LocalAgentMessage: Equatable {
+public struct LocalAgentMessage: Equatable, Sendable {
     public let id: Int32
     public let date: Int32
     public let from: String
@@ -325,7 +325,7 @@ public enum LocalAgentMessageType: String, CaseIterable {
     case pinned
 }
 
-enum LocalAgentContentType: String, CaseIterable {
+enum LocalAgentContentType: String, CaseIterable, Sendable {
     case text, photo, video, voice, audio, file, link, sticker, poll
 
     var searchType: LocalAgentMessageType? {

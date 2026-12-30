@@ -10,7 +10,7 @@ public protocol AIShortcutHost: AnyObject {
     func say(_ text: String)
 }
 
-public enum AIShortcutOutcome: Equatable {
+public enum AIShortcutOutcome: Equatable, Sendable {
     case finished(String)
     case cancelled
     case failed(line: Int, message: String)

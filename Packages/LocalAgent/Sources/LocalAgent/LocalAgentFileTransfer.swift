@@ -30,21 +30,25 @@ import struct Synchronization.Mutex
         return self === rhs
     }
 
-    func chunks(size: Int, _ body: (UnsafeRawBufferPointer) -> Bool) -> Bool {
-        let buffer = UnsafeMutableRawPointer.allocate(byteCount: max(size, 1), alignment: 16)
-        defer { unsafe buffer.deallocate() }
+    func chunks(size: Int, _ body: (RawSpan) -> Bool) -> Bool {
+        var buffer = [UInt8](repeating: 0, count: max(min(size, count), 1))
         var offset = 0
         while offset < count {
             let wanted = min(size, count - offset)
             var filled = 0
             while filled < wanted {
-                let read = unsafe reader(buffer.advanced(by: filled), wanted - filled, Int64(offset + filled))
-                if read <= 0 {
+                let read = buffer.withUnsafeMutableBytes { raw -> Int in
+                    guard let base = raw.baseAddress else {
+                        return -1
+                    }
+                    return unsafe reader(base.advanced(by: filled), wanted - filled, Int64(offset + filled))
+                }
+                if read <= 0 || read > wanted - filled {
                     return false
                 }
                 filled += read
             }
-            guard unsafe body(UnsafeRawBufferPointer(start: buffer, count: filled)) else {
+            guard body(buffer.span.bytes.extracting(0 ..< filled)) else {
                 return false
             }
             offset += filled
@@ -54,16 +58,20 @@ import struct Synchronization.Mutex
 
     public func data() -> Data? {
         var result = Data(capacity: count)
-        guard unsafe chunks(size: LocalAgentFileTransfer.chunkSize, { unsafe result.append($0.bindMemory(to: UInt8.self)); return true }) else {
+        guard chunks(size: LocalAgentFileTransfer.chunkSize, { $0.withUnsafeBytes { unsafe result.append($0.bindMemory(to: UInt8.self)) }; return true }) else {
             return nil
         }
         return result
     }
 
     func appendBase64(to output: inout Data) -> Bool {
-        return unsafe chunks(size: LocalAgentFileTransfer.chunkSize / 3 * 3) { chunk in
+        return chunks(size: LocalAgentFileTransfer.chunkSize / 3 * 3) { chunk in
             autoreleasepool {
-                unsafe output.append(Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: chunk.baseAddress!), count: chunk.count, deallocator: .none).base64EncodedData())
+                chunk.withUnsafeBytes { raw in
+                    if let base = raw.baseAddress {
+                        unsafe output.append(Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: base), count: raw.count, deallocator: .none).base64EncodedData())
+                    }
+                }
             }
             return true
         }
@@ -165,8 +173,8 @@ public enum LocalAgentTransferError: Error, Equatable {
 struct LocalAgentSHA256 {
     private var context = SHA256()
 
-    mutating func update(_ bytes: UnsafeRawBufferPointer) {
-        unsafe context.update(bufferPointer: bytes)
+    mutating func update(_ bytes: RawSpan) {
+        bytes.withUnsafeBytes { unsafe context.update(bufferPointer: $0) }
     }
 
     mutating func hex() -> String {
@@ -199,13 +207,20 @@ struct LocalAgentSHA256 {
         }
     }
 
-    func apply(_ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawPointer) -> Bool {
-        guard input.count > 0 else {
+    func apply(_ input: RawSpan, into output: inout [UInt8]) -> Bool {
+        guard input.byteCount > 0 else {
             return true
         }
+        guard input.byteCount <= output.count else {
+            return false
+        }
         var moved = 0
-        let status = unsafe CCCryptorUpdate(cryptor, input.baseAddress, input.count, output, input.count, &moved)
-        return status == CCCryptorStatus(kCCSuccess) && moved == input.count
+        let status = input.withUnsafeBytes { source in
+            output.withUnsafeMutableBytes { target in
+                unsafe CCCryptorUpdate(cryptor, source.baseAddress, source.count, target.baseAddress, source.count, &moved)
+            }
+        }
+        return status == CCCryptorStatus(kCCSuccess) && moved == input.byteCount
     }
 
     static func randomBytes(_ count: Int) -> Data? {
@@ -237,10 +252,9 @@ extension Sequence where Element == UInt8 {
     }
 }
 
-private let excludedFoldersLock = Mutex(())
-private var excludedFolders: Set<String> = []
+private let excludedFolders = Mutex(Set<String>())
 
-public struct LocalAgentTransferFolder: Equatable {
+public struct LocalAgentTransferFolder: Equatable, Sendable {
     public let url: URL
 
     public init(url: URL) {
@@ -271,7 +285,7 @@ public struct LocalAgentTransferFolder: Equatable {
     }
 
     func excludeFromBackup() {
-        let fresh = excludedFoldersLock.withLock { _ in excludedFolders.insert(url.path).inserted }
+        let fresh = excludedFolders.withLock { $0.insert(url.path).inserted }
         guard fresh else {
             return
         }
@@ -302,16 +316,17 @@ public struct LocalAgentTransferFolder: Equatable {
         }
         fchmod(fd, 0o600)
         var hasher = LocalAgentSHA256()
-        let sealed = UnsafeMutableRawPointer.allocate(byteCount: LocalAgentFileTransfer.chunkSize, alignment: 16)
-        defer { unsafe sealed.deallocate() }
-        let written = unsafe payload.chunks(size: LocalAgentFileTransfer.chunkSize) { chunk in
-            unsafe hasher.update(chunk)
-            guard unsafe cipher.apply(chunk, into: sealed) else {
+        var sealed = [UInt8](repeating: 0, count: max(min(payload.count, LocalAgentFileTransfer.chunkSize), 1))
+        let written = payload.chunks(size: LocalAgentFileTransfer.chunkSize) { chunk in
+            hasher.update(chunk)
+            guard cipher.apply(chunk, into: &sealed) else {
                 return false
             }
             var offset = 0
-            while offset < chunk.count {
-                let count = unsafe Darwin.write(fd, sealed.advanced(by: offset), chunk.count - offset)
+            while offset < chunk.byteCount {
+                let count = sealed.withUnsafeBytes { raw in
+                    unsafe Darwin.write(fd, UnsafeRawBufferPointer(rebasing: raw[offset ..< chunk.byteCount]).baseAddress, chunk.byteCount - offset)
+                }
                 if count < 0 && errno == EINTR {
                     continue
                 }
@@ -330,7 +345,7 @@ public struct LocalAgentTransferFolder: Equatable {
         return LocalAgentTransferRef(name: name, bytes: payload.count, sha256: hasher.hex(), key: key, iv: iv)
     }
 
-    public func read(_ ref: LocalAgentTransferRef, limit: Int, consume: Bool = true, into sink: (UnsafeRawBufferPointer) -> Bool) -> LocalAgentTransferError? {
+    public func read(_ ref: LocalAgentTransferRef, limit: Int, consume: Bool = true, into sink: (RawSpan) -> Bool) -> LocalAgentTransferError? {
         guard LocalAgentTransferRef.isValidName(ref.name), let cipher = LocalAgentTransferCipher(key: ref.key, iv: ref.iv) else {
             return .malformed
         }
@@ -365,15 +380,14 @@ public struct LocalAgentTransferFolder: Equatable {
             return .sizeMismatch
         }
         var hasher = LocalAgentSHA256()
-        let buffer = UnsafeMutableRawPointer.allocate(byteCount: LocalAgentFileTransfer.chunkSize, alignment: 16)
-        let plain = UnsafeMutableRawPointer.allocate(byteCount: LocalAgentFileTransfer.chunkSize, alignment: 16)
-        defer {
-            unsafe buffer.deallocate()
-            unsafe plain.deallocate()
-        }
+        let capacity = max(min(ref.bytes, LocalAgentFileTransfer.chunkSize), 1)
+        var buffer = [UInt8](repeating: 0, count: capacity)
+        var plain = [UInt8](repeating: 0, count: capacity)
         var total = 0
         while true {
-            let count = unsafe Darwin.read(fd, buffer, LocalAgentFileTransfer.chunkSize)
+            let count = buffer.withUnsafeMutableBytes { raw in
+                unsafe Darwin.read(fd, raw.baseAddress, raw.count)
+            }
             if count < 0 && errno == EINTR {
                 continue
             }
@@ -387,12 +401,12 @@ public struct LocalAgentTransferFolder: Equatable {
             if total > ref.bytes {
                 return .sizeMismatch
             }
-            guard unsafe cipher.apply(UnsafeRawBufferPointer(start: buffer, count: count), into: plain) else {
+            guard cipher.apply(buffer.span.bytes.extracting(0 ..< count), into: &plain) else {
                 return .io
             }
-            let chunk = unsafe UnsafeRawBufferPointer(start: plain, count: count)
-            unsafe hasher.update(chunk)
-            guard unsafe sink(chunk) else {
+            let chunk = plain.span.bytes.extracting(0 ..< count)
+            hasher.update(chunk)
+            guard sink(chunk) else {
                 return .io
             }
         }
@@ -407,7 +421,7 @@ public struct LocalAgentTransferFolder: Equatable {
 
     public func data(_ ref: LocalAgentTransferRef, limit: Int) -> Result<Data, LocalAgentTransferError> {
         var result = Data(capacity: min(ref.bytes, limit, LocalAgentTransferRef.maximumBytes))
-        if let problem = unsafe read(ref, limit: limit, into: { unsafe result.append($0.bindMemory(to: UInt8.self)); return true }) {
+        if let problem = read(ref, limit: limit, into: { $0.withUnsafeBytes { unsafe result.append($0.bindMemory(to: UInt8.self)) }; return true }) {
             return .failure(problem)
         }
         return .success(result)
@@ -481,10 +495,26 @@ public enum LocalAgentFileTransfer {
     public static let refused = "parameters can't name transferred files"
 
     private static let lock = Mutex(())
-    private static var acceptingPeers: [LocalAgentPeerIdentity: Bool] = [:]
-    private static var configuredFolder: LocalAgentTransferFolder??
-    private static var sweeper: DispatchSourceTimer?
-    private static var reliefPending = false
+    private static let acceptingPeersBox = LocalAgentGuarded<[LocalAgentPeerIdentity: Bool]>([:]) // guarded by `lock`
+    private static var acceptingPeers: [LocalAgentPeerIdentity: Bool] {
+        _read { yield acceptingPeersBox.value }
+        _modify { yield &acceptingPeersBox.value }
+    }
+    private static let configuredFolderBox = LocalAgentGuarded<LocalAgentTransferFolder??>(nil) // guarded by `lock`
+    private static var configuredFolder: LocalAgentTransferFolder?? {
+        _read { yield configuredFolderBox.value }
+        _modify { yield &configuredFolderBox.value }
+    }
+    private static let sweeperBox = LocalAgentGuarded<DispatchSourceTimer?>(nil) // guarded by `lock`
+    private static var sweeper: DispatchSourceTimer? {
+        _read { yield sweeperBox.value }
+        _modify { yield &sweeperBox.value }
+    }
+    private static let reliefPendingBox = LocalAgentGuarded<Bool>(false) // guarded by `lock`
+    private static var reliefPending: Bool {
+        _read { yield reliefPendingBox.value }
+        _modify { yield &reliefPendingBox.value }
+    }
 
     public static var folder: LocalAgentTransferFolder? {
         get {

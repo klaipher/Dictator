@@ -1,7 +1,7 @@
 import Foundation
 
-public struct LocalAgentAppHook: Equatable {
-    public enum Event: String {
+public struct LocalAgentAppHook: Equatable, Sendable {
+    public enum Event: String, Sendable {
         case beforeSend = "before_send"
         case beforeEdit = "before_edit"
         case beforeCaption = "before_caption"

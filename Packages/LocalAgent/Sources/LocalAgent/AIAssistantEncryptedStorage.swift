@@ -13,31 +13,95 @@ public enum AIAssistantEncryptedStorage {
 
     // Recursive: configure calls clearDecryptedFiles, and migrateLegacyPreferences calls read and write, with the lock held.
     private static let lock = NSRecursiveLock()
-    private static var keys: [String: Data] = [:]
-    private static var previousKeys: [String: Data] = [:]
-    private static var legacyPreferences: [String: UserDefaults] = [:]
-    private static var locked = true
+    private static let keysBox = LocalAgentGuarded<[String: Data]>([:]) // guarded by `lock`
+    private static var keys: [String: Data] {
+        _read { yield keysBox.value }
+        _modify { yield &keysBox.value }
+    }
+    private static let previousKeysBox = LocalAgentGuarded<[String: Data]>([:]) // guarded by `lock`
+    private static var previousKeys: [String: Data] {
+        _read { yield previousKeysBox.value }
+        _modify { yield &previousKeysBox.value }
+    }
+    private static let legacyPreferencesBox = LocalAgentGuarded<[String: UserDefaults]>([:]) // guarded by `lock`
+    private static var legacyPreferences: [String: UserDefaults] {
+        _read { yield legacyPreferencesBox.value }
+        _modify { yield &legacyPreferencesBox.value }
+    }
+    private static let lockedBox = LocalAgentGuarded<Bool>(true) // guarded by `lock`
+    private static var locked: Bool {
+        _read { yield lockedBox.value }
+        _modify { yield &lockedBox.value }
+    }
     private static let legacyMarker = Data("TGASSISTENC000001".utf8)
     private static let marker = Data("TGASSISTENC000002".utf8)
     private static let encryptedPrefix = Data("TGASSIST".utf8)
     static let migratedMarkerName = ".assistant-migrated"
-    private static var migratedDirectories = Set<String>()
-    private static var migrationsDone = Set<String>()
-    private static var cache: URL?
-    private static var terminationObserver: NSObjectProtocol?
+    private static let migratedDirectoriesBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var migratedDirectories: Set<String> {
+        _read { yield migratedDirectoriesBox.value }
+        _modify { yield &migratedDirectoriesBox.value }
+    }
+    private static let migrationsDoneBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var migrationsDone: Set<String> {
+        _read { yield migrationsDoneBox.value }
+        _modify { yield &migrationsDoneBox.value }
+    }
+    private static let cacheBox = LocalAgentGuarded<URL?>(nil) // guarded by `lock`
+    private static var cache: URL? {
+        _read { yield cacheBox.value }
+        _modify { yield &cacheBox.value }
+    }
+    private static let terminationObserverBox = LocalAgentGuarded<NSObjectProtocol?>(nil) // guarded by `lock`
+    private static var terminationObserver: NSObjectProtocol? {
+        _read { yield terminationObserverBox.value }
+        _modify { yield &terminationObserverBox.value }
+    }
     private static let migrationQueue = DispatchQueue(label: "telegram.assistant.storage-migration", qos: .utility)
-    private static var scheduledMigrations = Set<String>()
-    private static var migrationGeneration: UInt64 = 0
+    private static let scheduledMigrationsBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var scheduledMigrations: Set<String> {
+        _read { yield scheduledMigrationsBox.value }
+        _modify { yield &scheduledMigrationsBox.value }
+    }
+    private static let migrationGenerationBox = LocalAgentGuarded<UInt64>(0) // guarded by `lock`
+    private static var migrationGeneration: UInt64 {
+        _read { yield migrationGenerationBox.value }
+        _modify { yield &migrationGenerationBox.value }
+    }
     private static let encryptedAttribute = "org.telegram.assistant.encrypted"
     private static let stagingPrefix = ".encrypted-"
     static let resealingDirectoryName = ".assistant-resealing"
     public static let previousKeyMigrationDidFinish = Notification.Name("AIAssistantEncryptedStorage.previousKeyMigrationDidFinish")
-    private static var knownFiles: [String: [String: FileStamp]] = [:]
-    private static var previousKeyReads: [String: Set<String>] = [:]
-    private static var completedRotations: [String: Data] = [:]
-    private static var rotationEpochs: [String: UInt64] = [:]
-    private static var unflushedRoots = Set<String>()
-    static var rotationHook: ((String) -> Void)?
+    private static let knownFilesBox = LocalAgentGuarded<[String: [String: FileStamp]]>([:]) // guarded by `lock`
+    private static var knownFiles: [String: [String: FileStamp]] {
+        _read { yield knownFilesBox.value }
+        _modify { yield &knownFilesBox.value }
+    }
+    private static let previousKeyReadsBox = LocalAgentGuarded<[String: Set<String>]>([:]) // guarded by `lock`
+    private static var previousKeyReads: [String: Set<String>] {
+        _read { yield previousKeyReadsBox.value }
+        _modify { yield &previousKeyReadsBox.value }
+    }
+    private static let completedRotationsBox = LocalAgentGuarded<[String: Data]>([:]) // guarded by `lock`
+    private static var completedRotations: [String: Data] {
+        _read { yield completedRotationsBox.value }
+        _modify { yield &completedRotationsBox.value }
+    }
+    private static let rotationEpochsBox = LocalAgentGuarded<[String: UInt64]>([:]) // guarded by `lock`
+    private static var rotationEpochs: [String: UInt64] {
+        _read { yield rotationEpochsBox.value }
+        _modify { yield &rotationEpochsBox.value }
+    }
+    private static let unflushedRootsBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var unflushedRoots: Set<String> {
+        _read { yield unflushedRootsBox.value }
+        _modify { yield &unflushedRootsBox.value }
+    }
+    private static let rotationHookSetting = LocalAgentSetting<(@Sendable (String) -> Void)?>(nil)
+    static var rotationHook: (@Sendable (String) -> Void)? {
+        get { return rotationHookSetting.value }
+        set { rotationHookSetting.value = newValue }
+    }
 
     private typealias Context = (key: Data, previous: Data?, binding: Data, root: String, path: String)
 

@@ -36,14 +36,15 @@ extension AIAssistantHistory {
     }
 
     public static func probe(_ directories: [Int32: URL], attention: [Int32: ([AIAssistantRecord]) -> Bool], on queue: DispatchQueue, completion: @escaping ([Int32: AIAssistantHistoryProbe]) -> Void) {
+        let request = LocalAgentHandOff((attention, completion))
         queue.async {
             var results: [Int32: AIAssistantHistoryProbe] = [:]
             for (id, directory) in directories {
-                if let probe = AIAssistantHistory.probe(directory: directory, attention: attention[id]) {
+                if let probe = AIAssistantHistory.probe(directory: directory, attention: request.value.0[id]) {
                     results[id] = probe
                 }
             }
-            completion(results)
+            request.value.1(results)
         }
     }
 }

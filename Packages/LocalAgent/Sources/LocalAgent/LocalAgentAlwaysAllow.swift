@@ -1,7 +1,7 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public struct LocalAgentAlwaysRule: Equatable {
+public struct LocalAgentAlwaysRule: Equatable, Sendable {
     public static let limit = 200
     public static let titleLimit = 128
 
@@ -178,8 +178,13 @@ public final class LocalAgentAlwaysOffer: Equatable {
     }
 }
 
-public final class LocalAgentAlwaysAllow {
-    public static var shared = LocalAgentAlwaysAllow()
+// `lock` guards `grants`.
+public final class LocalAgentAlwaysAllow: @unchecked Sendable {
+    private static let current = LocalAgentSetting(LocalAgentAlwaysAllow())
+    public static var shared: LocalAgentAlwaysAllow {
+        get { return current.value }
+        set { current.value = newValue }
+    }
     public static let window: TimeInterval = 120
 
     private struct Grant {
@@ -233,7 +238,8 @@ public final class LocalAgentAlwaysAllow {
             }
         }
         if let queue {
-            queue.async(execute: work)
+            let pending = LocalAgentHandOff(work)
+            queue.async { pending.value() }
         } else {
             work()
         }

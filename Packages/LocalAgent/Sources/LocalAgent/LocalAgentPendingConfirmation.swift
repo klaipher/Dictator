@@ -1,15 +1,16 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public final class LocalAgentPendingConfirmation {
-    public enum Outcome: String, Equatable {
+// `lock` guards the mutable state.
+public final class LocalAgentPendingConfirmation: @unchecked Sendable {
+    public enum Outcome: String, Equatable, Sendable {
         case approved
         case declined
         case expired
         case deferred
     }
 
-    public enum Source: Equatable {
+    public enum Source: Equatable, Sendable {
         case mac
         case bot
     }
@@ -78,7 +79,7 @@ public final class LocalAgentPendingConfirmation {
     }
 }
 
-public protocol LocalAgentRemoteConfirming {
+public protocol LocalAgentRemoteConfirming: Sendable {
     func remoteConfirm(id: String, kind: String, title: String, text: String, action: String) -> Result<String, LocalAgentError>
     func remoteConfirm(id: String, kind: String, title: String, text: String, action: String, lifetime: TimeInterval, resume: Bool) -> Result<String, LocalAgentError>
     func resolveRemoteConfirm(id: String, outcome: LocalAgentPendingConfirmation.Outcome) -> Result<Bool, LocalAgentError>
@@ -100,7 +101,8 @@ public extension LocalAgentRemoteConfirming {
 
 extension LocalAgentClient: LocalAgentRemoteConfirming {}
 
-final class LocalAgentPresentedPrompt {
+// `lock` guards the mutable state.
+final class LocalAgentPresentedPrompt: @unchecked Sendable {
     private let lock = Mutex(())
     private var dismiss: (() -> Void)?
     private var closed = false
@@ -130,7 +132,7 @@ final class LocalAgentPresentedPrompt {
 }
 
 public enum LocalAgentRemoteConfirmation {
-    public static func start(_ pending: LocalAgentPendingConfirmation, client: @escaping () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .userInitiated)) {
+    public static func start(_ pending: LocalAgentPendingConfirmation, client: @escaping @Sendable () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .userInitiated)) {
         guard pending.mayAskRemotely else { return }
         ask(pending, client: client, queue: queue, unanswered: {})
         pending.observe { outcome, source in
@@ -141,14 +143,15 @@ public enum LocalAgentRemoteConfirmation {
         }
     }
 
-    public static func prompt(_ pending: LocalAgentPendingConfirmation, client: @escaping () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .userInitiated), main: DispatchQueue = .main, show: @escaping (@escaping (Bool, Bool) -> Void) -> () -> Void, completion: @escaping (LocalAgentPendingConfirmation.Outcome) -> Void) {
+    public static func prompt(_ pending: LocalAgentPendingConfirmation, client: @escaping @Sendable () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .userInitiated), main: DispatchQueue = .main, show: @escaping (@escaping (Bool, Bool) -> Void) -> () -> Void, completion: @escaping (LocalAgentPendingConfirmation.Outcome) -> Void) {
         let presented = LocalAgentPresentedPrompt()
+        let finished = LocalAgentHandOff(completion)
         pending.observe { outcome, source in
             main.async {
                 if source != .mac || outcome == .expired {
                     presented.close()
                 }
-                completion(outcome)
+                finished.value(outcome)
             }
         }
         let fallback = {
@@ -170,11 +173,12 @@ public enum LocalAgentRemoteConfirmation {
             return
         }
         ask(pending, client: client, queue: queue, unanswered: {
-            main.async(execute: fallback)
+            let late = LocalAgentHandOff(fallback)
+            main.async { late.value() }
         })
     }
 
-    public static func resume(_ pending: LocalAgentPendingConfirmation, client: @escaping () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .utility)) {
+    public static func resume(_ pending: LocalAgentPendingConfirmation, client: @escaping @Sendable () -> LocalAgentRemoteConfirming = { LocalAgentClient() }, queue: DispatchQueue = DispatchQueue.global(qos: .utility)) {
         guard pending.mayAskRemotely else { return }
         ask(pending, client: client, queue: queue, resume: true, unanswered: {})
         pending.observe { outcome, source in
@@ -187,9 +191,11 @@ public enum LocalAgentRemoteConfirmation {
 
     static let longLivedThreshold: TimeInterval = 10 * 60
 
-    private static func ask(_ pending: LocalAgentPendingConfirmation, client: @escaping () -> LocalAgentRemoteConfirming, queue: DispatchQueue, resume: Bool = false, now: @escaping () -> Date = Date.init, unanswered: @escaping () -> Void) {
-        let confirmation = pending.confirmation
+    private static func ask(_ pending: LocalAgentPendingConfirmation, client: @escaping @Sendable () -> LocalAgentRemoteConfirming, queue: DispatchQueue, resume: Bool = false, now: @escaping @Sendable () -> Date = { Date() }, unanswered: @escaping () -> Void) {
+        let request = LocalAgentHandOff(pending.confirmation)
+        let declined = LocalAgentHandOff(unanswered)
         queue.async {
+            let confirmation = request.value
             var attached = resume
             while pending.outcome == nil {
                 let left = pending.expires.timeIntervalSince(now())
@@ -216,7 +222,7 @@ public enum LocalAgentRemoteConfirmation {
                 case .success("mac"):
                     return
                 default:
-                    unanswered()
+                    declined.value()
                     return
                 }
             }

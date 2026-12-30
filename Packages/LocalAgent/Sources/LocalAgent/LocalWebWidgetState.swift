@@ -201,7 +201,8 @@ public enum LocalWebWidgetState {
     }
 }
 
-public final class LocalWebWidgetStateStore {
+// `lock` guards the mutable state.
+public final class LocalWebWidgetStateStore: @unchecked Sendable {
     private let directory: URL?
     private let queue = DispatchQueue(label: "org.telegram.local-web-widget-state", qos: .utility)
     private let lock = Mutex(())
@@ -339,7 +340,7 @@ public final class LocalWebWidgetStateStore {
                 do {
                     try AIAssistantEncryptedStorage.write(data, to: url)
                 } catch {
-                    lock.withLock { _ in dirty.insert(page) }
+                    _ = lock.withLock { _ in dirty.insert(page) }
                 }
             }
         }

@@ -1,7 +1,8 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public final class AIAssistantRestoreTracker {
+// `lock` guards `names`; `observers` is set in init only.
+public final class AIAssistantRestoreTracker: @unchecked Sendable {
     private let lock = Mutex(())
     private var names = Set<String>()
     private var observers: [NSObjectProtocol] = []

@@ -65,9 +65,14 @@ public struct DictatorInstallerState: Equatable {
     }
 }
 
-public final class DictatorInstaller {
+// A screen's object: its state is read and changed on the main thread only.
+public final class DictatorInstaller: @unchecked Sendable {
     public static let shared = DictatorInstaller()
-    public static var updatesSource = "qwekfojklhr"
+    private static let updatesSourceSetting = LocalAgentSetting<String>("qwekfojklhr")
+    public static var updatesSource: String {
+        get { return updatesSourceSetting.value }
+        set { updatesSourceSetting.value = newValue }
+    }
     public static var runsOnThisMac: Bool {
         #if arch(arm64)
         return ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 14, minorVersion: 0, patchVersion: 0))
@@ -93,7 +98,7 @@ public final class DictatorInstaller {
         let initial = DictatorInstallerState(app: DictatorInstaller.lookup())
         current = initial
         statePromise = ValuePromise(initial, ignoreRepeated: true)
-        let refresh: (Notification) -> Void = { [weak self] _ in
+        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
             self?.refresh()
         }
         observers.append((NotificationCenter.default, NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main, using: refresh)))

@@ -12,7 +12,11 @@ public enum LocalAgentAppGroup {
         return text
     }
 
-    static var source: () -> Any? = { Bundle.main.object(forInfoDictionaryKey: infoKey) }
+    private static let sourceSetting = LocalAgentSetting<@Sendable () -> Any?>({ Bundle.main.object(forInfoDictionaryKey: infoKey) })
+    static var source: @Sendable () -> Any? {
+        get { return sourceSetting.value }
+        set { sourceSetting.value = newValue }
+    }
 
     public static var configured: String? {
         resolve(source())

@@ -36,13 +36,13 @@ final class LocalAgentAppGroupTests: LocalAgentTestCase {
 
     func testWatcherDoesNothingWhenDisabled() {
         let calls = NSLock()
-        var count = 0
-        let fs = LocalAgentSocketWatcher.FileSystem(stat: { _, _ in calls.lock(); count += 1; calls.unlock(); return -1 }, open: { _ in calls.lock(); count += 1; calls.unlock(); return -1 })
+        let count = LocalAgentGuarded(0)
+        let fs = LocalAgentSocketWatcher.FileSystem(stat: { _, _ in calls.lock(); count.value += 1; calls.unlock(); return -1 }, open: { _ in calls.lock(); count.value += 1; calls.unlock(); return -1 })
         let watcher = LocalAgentSocketWatcher(path: NSTemporaryDirectory() + "x/agent.sock", fileSystem: fs, retryDelay: 0.01, enabled: { false }, changed: {})
         watcher.start()
         Thread.sleep(forTimeInterval: 0.2)
         calls.lock()
-        XCTAssertEqual(count, 0)
+        XCTAssertEqual(count.value, 0)
         calls.unlock()
     }
 

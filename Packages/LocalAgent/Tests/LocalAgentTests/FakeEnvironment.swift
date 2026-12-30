@@ -1,7 +1,8 @@
 import XCTest
 @testable import LocalAgent
 
-final class FakeEnvironment: LocalAgentEnvironment {
+// A test fake: a test sets it up first and then drives one request at a time.
+final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     var miniAppPages: [LocalAgentMiniApp] = []
     var miniAppScriptRequests: [String] = []
     var onMiniAppScript: (() -> Void)?

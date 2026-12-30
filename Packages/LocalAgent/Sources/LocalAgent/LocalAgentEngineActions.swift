@@ -493,7 +493,7 @@ extension LocalAgentActionDispatcher {
     static let appLinkHosts = ["https://t.me/", "http://t.me/", "t.me/", "https://telegram.me/", "http://telegram.me/", "https://telegram.dog/", "http://telegram.dog/"]
     static let walletAppName = "sendgrams"
     static let chatAppLinks = ["user", "openmessage", "chat"]
-    static let appLinkOptions = InAppLinkParsingOptions(hasContext: true, hasOpenInfo: true, hasHashtag: true, hasCommand: true, hasApplyProxy: true)
+    static var appLinkOptions: InAppLinkParsingOptions { return InAppLinkParsingOptions(hasContext: true, hasOpenInfo: true, hasHashtag: true, hasCommand: true, hasApplyProxy: true) }
 
     static func appLinkCommand(_ link: String) -> String? {
         let lower = link.lowercased()
@@ -633,7 +633,11 @@ extension LocalAgentActionDispatcher {
     }
 
     private static let blockedAppLinkLock = Mutex(())
-    private static var blockedAppLinks: [String: String] = [:]
+    private static let blockedAppLinksBox = LocalAgentGuarded<[String: String]>([:]) // guarded by `blockedAppLinkLock`
+    private static var blockedAppLinks: [String: String] {
+        _read { yield blockedAppLinksBox.value }
+        _modify { yield &blockedAppLinksBox.value }
+    }
 
     static func blockedAppLink(_ link: String) -> String? {
         guard link.utf8.count <= 2048 else {

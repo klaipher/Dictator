@@ -9,7 +9,7 @@ public enum AIAssistantCallRecorderError: Error, Equatable {
     case coreAudio(String, OSStatus)
 }
 
-public struct AIAssistantCallChunk {
+public struct AIAssistantCallChunk: Sendable {
     public let url: URL
     public let start: Double
     public let seconds: Double
@@ -388,7 +388,7 @@ public final class AIAssistantCallRecorder {
         return object
     }
 
-    static func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
+    static func read<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T) throws -> T {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var value = initial
         var size = UInt32(MemoryLayout<T>.size)

@@ -134,15 +134,15 @@ extension TelegramAgentEnvironment {
             return nil
         }
         let semaphore = DispatchSemaphore(value: 0)
-        var result: Result<Any, LocalAgentActionError> = .failure(.failed(L.widgetActions.theWidgetDidnTAnswerInTime))
-        let lock = Mutex(())
+        let result = Mutex(LocalAgentHandOff<Result<Any, LocalAgentActionError>>(.failure(.failed(L.widgetActions.theWidgetDidnTAnswerInTime))))
         self.onMainAsync { [context] in
             AppActions.perform(.localAgentWidgetCommand, context, (target, command, { outcome in
-                lock.withLock { _ in result = outcome }
+                let answer = LocalAgentHandOff(outcome)
+                result.withLock { $0 = answer }
                 semaphore.signal()
             }))
         }
         _ = semaphore.wait(timeout: .now() + timeout)
-        return lock.withLock { _ in result }
+        return result.withLock { $0 }.value
     }
 }

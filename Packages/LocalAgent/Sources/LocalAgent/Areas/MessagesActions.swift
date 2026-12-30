@@ -5,7 +5,11 @@ extension LocalAgentActionDispatcher {
     static let dayNotFound = L.messagesActions.dayNotFound
     static let dayTooFar = L.messagesActions.dayTooFar
     static let dayBehindUnsent = L.messagesActions.dayBehindUnsent
-    static var dayWalkPages = 10
+    private static let dayWalkPagesSetting = LocalAgentSetting<Int>(10)
+    static var dayWalkPages: Int {
+        get { return dayWalkPagesSetting.value }
+        set { dayWalkPagesSetting.value = newValue }
+    }
 
     func dayEnd(_ until: Int32, in chat: LocalAgentChat, topic: Int64?, newest: [LocalAgentMessage]) -> Result<Int32, LocalAgentActionError> {
         let sent = newest.filter { !$0.details.sending }

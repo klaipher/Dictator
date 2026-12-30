@@ -24,7 +24,11 @@ public enum LocalAgentLanguages {
     }
 
     private static let cacheLock = Mutex(())
-    private static var cachedKeyboards: [String] = []
+    private static let cachedKeyboardsBox = LocalAgentGuarded<[String]>([]) // guarded by `cacheLock`
+    private static var cachedKeyboards: [String] {
+        _read { yield cachedKeyboardsBox.value }
+        _modify { yield &cachedKeyboardsBox.value }
+    }
 
     public static func keyboardLanguages() -> [String] {
         guard Thread.isMainThread else {

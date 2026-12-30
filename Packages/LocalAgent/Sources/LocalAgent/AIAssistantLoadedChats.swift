@@ -1,6 +1,6 @@
 import Foundation
 
-public struct AIAssistantChatHolds: OptionSet {
+public struct AIAssistantChatHolds: OptionSet, Sendable {
     public let rawValue: Int
 
     public init(rawValue: Int) {

@@ -1,7 +1,8 @@
 import XCTest
 @testable import LocalAgent
 
-final class EngineEnvironment: LocalAgentEnvironment {
+// A test fake: a test sets it up first and then drives one request at a time.
+final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     let passcodeGate = LocalAgentPasscodeGate(locked: false)
     let me = LocalAgentChat(id: "9", title: "Saved Messages", kind: .saved, username: nil, unread: 0)
     let alice = LocalAgentChat(id: "5", title: "Alice", kind: .user, username: "alice", unread: 0)

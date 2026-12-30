@@ -1,7 +1,7 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public struct LocalAgentHookDelivery: Codable, Equatable {
+public struct LocalAgentHookDelivery: Codable, Equatable, Sendable {
     public let id: String
     public let event: String
     public let chat: Int64
@@ -27,7 +27,7 @@ public struct LocalAgentHookDelivery: Codable, Equatable {
     }
 }
 
-public struct LocalAgentHookWatch: Codable, Equatable {
+public struct LocalAgentHookWatch: Codable, Equatable, Sendable {
     public let id: Int
     public let event: String
     public let chats: [Int64]?
@@ -52,7 +52,7 @@ public struct LocalAgentHookWatch: Codable, Equatable {
     }
 }
 
-public struct LocalAgentHookCursor: Codable, Equatable {
+public struct LocalAgentHookCursor: Codable, Equatable, Sendable {
     public var id: Int32
     public var kind: String
 
@@ -62,7 +62,7 @@ public struct LocalAgentHookCursor: Codable, Equatable {
     }
 }
 
-public struct LocalAgentHookState: Codable, Equatable {
+public struct LocalAgentHookState: Codable, Equatable, Sendable {
     public var outbox: [LocalAgentHookDelivery] = []
     public var cursors: [String: LocalAgentHookCursor] = [:]
     public var hooks: [LocalAgentHookWatch] = []
@@ -146,7 +146,8 @@ public enum LocalAgentHookCatchUp {
     }
 }
 
-public final class LocalAgentHookStore {
+// `lock` guards the state.
+public final class LocalAgentHookStore: @unchecked Sendable {
     public static let maximumOutbox = 1_000
     public static let maximumAge: TimeInterval = 48 * 3600
     public static let maximumAttempts = 200

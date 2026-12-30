@@ -4,13 +4,14 @@ private func statPath(_ path: String, _ info: UnsafeMutablePointer<stat>) -> Int
     return unsafe stat(path, info)
 }
 
-final class LocalAgentSocketWatcher {
+// Mutable state is used on `queue` only.
+final class LocalAgentSocketWatcher: @unchecked Sendable {
     static let retryDelay: TimeInterval = 5
     static let maxRearms = 16
 
-    @safe struct FileSystem {
-        var stat: (String, UnsafeMutablePointer<stat>) -> Int32
-        var open: (String) -> Int32
+    @safe struct FileSystem: Sendable {
+        var stat: @Sendable (String, UnsafeMutablePointer<stat>) -> Int32
+        var open: @Sendable (String) -> Int32
 
         static let live = unsafe FileSystem(stat: statPath, open: { unsafe Darwin.open($0, O_EVTONLY) })
     }

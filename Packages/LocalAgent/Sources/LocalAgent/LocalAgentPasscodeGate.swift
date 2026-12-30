@@ -1,11 +1,12 @@
 import Foundation
 import struct Synchronization.Mutex
 
-public final class LocalAgentPasscodeGate {
+// `lock` guards `locked` and `generation`.
+public final class LocalAgentPasscodeGate: @unchecked Sendable {
     public static let shared = LocalAgentPasscodeGate()
     public static let didChange = Notification.Name("LocalAgentPasscodeGate.didChange")
 
-    struct Lease {
+    struct Lease: Sendable {
         fileprivate let gate: LocalAgentPasscodeGate
         fileprivate let generation: UInt64
 
@@ -64,7 +65,7 @@ public final class LocalAgentPasscodeGate {
     }
 }
 
-final class LocalAgentOperationAccess: NSObject {
+final class LocalAgentOperationAccess: NSObject, Sendable {
     private static let threadKey = "LocalAgentOperationAccess.current"
     private let leases: [LocalAgentPasscodeGate.Lease?]
     private let parent: LocalAgentOperationAccess?

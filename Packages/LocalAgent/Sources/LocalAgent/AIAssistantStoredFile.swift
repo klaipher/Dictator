@@ -3,16 +3,15 @@ import TelegramCore
 import struct Synchronization.Mutex
 
 enum AIAssistantStorageLog {
-    private static let lock = Mutex(())
-    private static var sink: (String) -> Void = { Logger.shared.log("AIAssistant", $0) }
+    private static let sink = Mutex<@Sendable (String) -> Void>({ Logger.shared.log("AIAssistant", $0) })
 
     static func write(_ text: String) {
-        let sink = lock.withLock { _ in self.sink }
+        let sink = self.sink.withLock { $0 }
         sink(text)
     }
 
-    static func setSink(_ sink: @escaping (String) -> Void) {
-        lock.withLock { _ in self.sink = sink }
+    static func setSink(_ sink: @escaping @Sendable (String) -> Void) {
+        self.sink.withLock { $0 = sink }
     }
 }
 

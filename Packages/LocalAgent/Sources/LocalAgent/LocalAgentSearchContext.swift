@@ -1,7 +1,7 @@
 import Foundation
 import struct Synchronization.Mutex
 
-struct LocalAgentSurroundings {
+struct LocalAgentSurroundings: Sendable {
     let before: [LocalAgentMessage]
     let after: [LocalAgentMessage]
 
@@ -10,7 +10,8 @@ struct LocalAgentSurroundings {
     }
 }
 
-final class LocalAgentReads<Value> {
+// `lock` guards the mutable state.
+final class LocalAgentReads<Value>: @unchecked Sendable {
     private let lock = Mutex(())
     private var next = 0
     private var closed = false
@@ -48,7 +49,7 @@ extension LocalAgentActionDispatcher {
     static let readsAtOnce = 4
     private static let readQueue = DispatchQueue(label: "LocalAgentActionDispatcher.reads", qos: .userInitiated, attributes: .concurrent)
 
-    static func readAtOnce<Value>(_ count: Int, time: TimeInterval, read: @escaping (Int) -> Value?) -> [Int: Value] {
+    static func readAtOnce<Value: Sendable>(_ count: Int, time: TimeInterval, read: @escaping @Sendable (Int) -> Value?) -> [Int: Value] {
         guard count > 0 else {
             return [:]
         }

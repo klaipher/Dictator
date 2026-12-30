@@ -1,7 +1,7 @@
 import Foundation
 import LockdownMode
 
-public enum LocalAgentRule: String, Codable, CaseIterable {
+public enum LocalAgentRule: String, Codable, CaseIterable, Sendable {
     case allow
     case confirm
     case deny
@@ -18,8 +18,8 @@ public enum LocalAgentRule: String, Codable, CaseIterable {
     }
 }
 
-public struct LocalAgentPermissionsReset: Codable, Equatable {
-    public enum Reason: String, Codable {
+public struct LocalAgentPermissionsReset: Codable, Equatable, Sendable {
+    public enum Reason: String, Codable, Sendable {
         case sealLost
         case changedOutside
     }
@@ -39,7 +39,7 @@ public struct LocalAgentPermissionsReset: Codable, Equatable {
     }
 }
 
-public struct LocalAgentPermissions: Codable, Equatable {
+public struct LocalAgentPermissions: Codable, Equatable, Sendable {
     public static var defaultActions: [String: LocalAgentRule] {
         return LocalAgentCatalog.defaultRules
     }

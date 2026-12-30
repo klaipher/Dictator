@@ -112,7 +112,11 @@ public struct AIAssistantPlan: Equatable {
 
 public enum AIAssistantPlanning {
     private static let lock = Mutex(())
-    private static var chats: [String: Int] = [:]
+    private static let chatsBox = LocalAgentGuarded<[String: Int]>([:]) // guarded by `lock`
+    private static var chats: [String: Int] {
+        _read { yield chatsBox.value }
+        _modify { yield &chatsBox.value }
+    }
 
     public static let refusal = L.aiAssistant.planExecutionRefusal
 

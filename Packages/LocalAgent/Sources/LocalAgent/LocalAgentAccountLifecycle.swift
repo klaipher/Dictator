@@ -6,7 +6,11 @@ public enum LocalAgentAccountLifecycle {
     public static let accountsKey = "accounts"
 
     private static let lock = Mutex(())
-    private static var gates: [Int64: LocalAgentPasscodeGate] = [:]
+    private static let gatesBox = LocalAgentGuarded<[Int64: LocalAgentPasscodeGate]>([:]) // guarded by `lock`
+    private static var gates: [Int64: LocalAgentPasscodeGate] {
+        _read { yield gatesBox.value }
+        _modify { yield &gatesBox.value }
+    }
 
     public static func gate(for account: Int64) -> LocalAgentPasscodeGate {
         return lock.withLock { _ in

@@ -1,7 +1,8 @@
 import Foundation
 import struct Synchronization.Mutex
 
-final class LocalAgentReadPatience {
+// `lock` guards `spent`.
+final class LocalAgentReadPatience: @unchecked Sendable {
     static let remembered = 512
 
     private let lock = Mutex(())

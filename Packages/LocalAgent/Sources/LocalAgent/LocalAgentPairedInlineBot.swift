@@ -9,7 +9,8 @@ extension LocalAgentTelegramBotSource {
     public static let shared = LocalAgentTelegramBotSource(socketPath: { LocalAgentClient.defaultSocketPath }, fetch: { LocalAgentClient().telegramBot() })
 }
 
-public final class LocalAgentPairedInlineBot {
+// `lock` guards the mutable state.
+public final class LocalAgentPairedInlineBot: @unchecked Sendable {
     public static let shared = LocalAgentPairedInlineBot(source: .shared)
     public static let retryInterval: TimeInterval = 600
 
@@ -25,7 +26,7 @@ public final class LocalAgentPairedInlineBot {
 
     private let source: LocalAgentTelegramBotSource
     private let lock = Mutex(())
-    private weak var context: AccountContextProtocol?
+    private weak var context: (any AccountContextProtocol)?
     private var stopObserving: (() -> Void)?
     private var resolved: [PeerId: Resolved] = [:]
     private var attempts: [PeerId: Attempt] = [:]
@@ -179,6 +180,6 @@ public final class LocalAgentPairedInlineBot {
     }
 
     private func complete(account: PeerId) {
-        lock.withLock { _ in inFlight.remove(account) }
+        _ = lock.withLock { _ in inFlight.remove(account) }
     }
 }

@@ -960,7 +960,11 @@ public final class AIAssistantHistory {
         return result
     }
 
-    static var copyRetryInterval: TimeInterval = 2
+    private static let copyRetryIntervalSetting = LocalAgentSetting<TimeInterval>(2)
+    static var copyRetryInterval: TimeInterval {
+        get { return copyRetryIntervalSetting.value }
+        set { copyRetryIntervalSetting.value = newValue }
+    }
     private var uncopied = false
     private var storageUnavailable = false
 
@@ -1420,10 +1424,15 @@ struct AIAssistantWidgetPages {
     }
 }
 
-final class AIAssistantHistorySaver {
+// `lock` guards the mutable state, `registryLock` the registry.
+final class AIAssistantHistorySaver: @unchecked Sendable {
     private static let queue = DispatchQueue(label: "ai-assistant-history-save", qos: .utility)
     private static let registryLock = Mutex(())
-    private static var savers: [URL: AIAssistantHistorySaver] = [:]
+    private static let saversBox = LocalAgentGuarded<[URL: AIAssistantHistorySaver]>([:]) // guarded by `registryLock`
+    private static var savers: [URL: AIAssistantHistorySaver] {
+        _read { yield saversBox.value }
+        _modify { yield &saversBox.value }
+    }
     static let delay: TimeInterval = 0.3
 
     private let file: URL

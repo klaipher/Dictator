@@ -2,7 +2,8 @@ import Foundation
 import Security
 import struct Synchronization.Mutex
 
-final class LocalAgentPeerTrust {
+// `lock` guards the mutable state.
+final class LocalAgentPeerTrust: @unchecked Sendable {
     static let shared = LocalAgentPeerTrust()
     static let maxEntries = 16
     static let lifetime: TimeInterval = 60

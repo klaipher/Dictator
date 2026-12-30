@@ -5,8 +5,16 @@ import struct Synchronization.Mutex
 
 public enum AIAssistantNativeTranscriber {
     private static let lock = Mutex(())
-    private static var installing = Set<String>()
-    private static var unsupported = Set<String>()
+    private static let installingBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var installing: Set<String> {
+        _read { yield installingBox.value }
+        _modify { yield &installingBox.value }
+    }
+    private static let unsupportedBox = LocalAgentGuarded<Set<String>>(Set<String>()) // guarded by `lock`
+    private static var unsupported: Set<String> {
+        _read { yield unsupportedBox.value }
+        _modify { yield &unsupportedBox.value }
+    }
 
     public static var isSupported: Bool {
         if #available(macOS 26, *) {
@@ -86,7 +94,7 @@ public enum AIAssistantNativeTranscriber {
     }
 
     @available(macOS 26, *)
-    private static func analyze<Results: AsyncSequence>(url: URL, module: any SpeechModule, results: Results) async -> String? where Results.Element == (Bool, String) {
+    private static func analyze<Results: AsyncSequence>(url: URL, module: any SpeechModule, results: Results) async -> String? where Results.Element == (Bool, String), Results: Sendable {
         do {
             let file = try AVAudioFile(forReading: url)
             let analyzer = SpeechAnalyzer(modules: [module])
@@ -107,7 +115,7 @@ public enum AIAssistantNativeTranscriber {
     }
 
     private static func finishInstall(_ key: String) {
-        lock.withLock { _ in installing.remove(key) }
+        _ = lock.withLock { _ in installing.remove(key) }
     }
 
     @available(macOS 26, *)

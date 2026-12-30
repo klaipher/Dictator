@@ -80,7 +80,8 @@ public enum AIAssistantConnection: Equatable {
     }
 }
 
-public final class AIAssistantService {
+// Poll state is used on `queue`; the pairing and app callbacks on the main thread; the rest is Atomic.
+public final class AIAssistantService: @unchecked Sendable {
     public static let shared = AIAssistantService()
 
     public static let harnessBundleIdentifier = "org.telegram.agent-harness"
@@ -446,13 +447,14 @@ public final class AIAssistantService {
     private func perform<T>(gates: [LocalAgentPasscodeGate], _ body: @escaping (LocalAgentClient) -> Result<T, LocalAgentError>) -> Signal<T, LocalAgentError> {
         let makeClient = self.makeClient
         let access = LocalAgentOperationAccess(gates: gates)
+        let request = LocalAgentHandOff((body, makeClient))
         return Signal { subscriber in
             DispatchQueue.global(qos: .default).async(qos: .default, flags: .enforceQoS) {
                 guard access.isValid else {
                     subscriber.putError(.agent(LocalAgentActionError.passcodeLocked.text))
                     return
                 }
-                let result = access.perform { body(makeClient()) }
+                let result = access.perform { request.value.0(request.value.1()) }
                 guard access.isValid else {
                     subscriber.putError(.agent(LocalAgentActionError.passcodeLocked.text))
                     return

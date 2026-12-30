@@ -108,7 +108,8 @@ public enum LocalAgentTelegramBotFetch: Equatable {
     }
 }
 
-public final class LocalAgentTelegramBotSource {
+// `lock` guards the mutable state.
+public final class LocalAgentTelegramBotSource: @unchecked Sendable {
     public static let ttl: TimeInterval = 60
     public static let failureTTL: TimeInterval = 10
     public static let settleDelay: TimeInterval = 0.5
@@ -215,7 +216,7 @@ public final class LocalAgentTelegramBotSource {
             guard let self else {
                 return
             }
-            self.lock.withLock { _ in self.observers.removeValue(forKey: id) }
+            _ = self.lock.withLock { _ in self.observers.removeValue(forKey: id) }
         }
     }
 

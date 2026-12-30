@@ -336,7 +336,8 @@ public struct DictatorAssetDocument: Equatable {
     }
 }
 
-public final class DictatorAssetFetcher {
+// The job table is used on the main queue only.
+public final class DictatorAssetFetcher: @unchecked Sendable {
     public static let shared = DictatorAssetFetcher()
     public static let setupAssets = ["golden-base", "memory-pack", "toolbox-pack", "opencode-pack"]
     static let stallTimeout: Double = 120

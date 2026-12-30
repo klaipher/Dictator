@@ -6,7 +6,8 @@ public enum LocalAgentTurnEvent: Equatable {
     case started
 }
 
-public final class LocalAgentTurnSink {
+// Immutable; `onEvent` is called on the request's thread and moves where it needs to.
+public final class LocalAgentTurnSink: @unchecked Sendable {
     public let clientTurn: String
     public let onEvent: (LocalAgentTurnEvent) -> Void
 
@@ -141,9 +142,9 @@ extension LocalAgentClient {
             attempt += 1
             stream.beginAttach()
             let before = stream.progress
-            result = request(method: "POST", path: "/v1/turns/attach", json: body, timeout: 600) { chunk in
+            result = request(method: "POST", path: "/v1/turns/attach", json: body, timeout: 600, onStream: { chunk in
                 stream.feed(chunk)
-            }
+            })
             if case let .success((status, _)) = result, status == 404 {
                 break
             }
@@ -181,9 +182,9 @@ extension LocalAgentClient {
 
     public func attach(turn: String, afterText: Int = 0, onTranscript: @escaping (String) -> Void = { _ in }, onProgress: @escaping ([String: Any]) -> Void = { _ in }, onDelta: @escaping (String) -> Void) -> Result<String, LocalAgentError> {
         let stream = LocalAgentTurnStream(turn: turn, textBytes: afterText, sink: turnSink, onTranscript: onTranscript, onProgress: onProgress, onDelta: onDelta)
-        let first = request(method: "POST", path: "/v1/turns/attach", json: ["turn": turn, "after_text": afterText], timeout: 600) { chunk in
+        let first = request(method: "POST", path: "/v1/turns/attach", json: ["turn": turn, "after_text": afterText], timeout: 600, onStream: { chunk in
             stream.feed(chunk)
-        }
+        })
         return follow(first, stream: stream, onTranscript: onTranscript)
     }
 

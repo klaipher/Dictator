@@ -104,8 +104,16 @@ struct LocalAgentStarsQuery {
 extension LocalAgentActionDispatcher {
     static let starsHistoryReadCap = 1000
     static let starsExportCap = 5000
-    static var starsReadBudget: TimeInterval = 55
-    static var starsExportBudget: TimeInterval = 170
+    private static let starsReadBudgetSetting = LocalAgentSetting<TimeInterval>(55)
+    static var starsReadBudget: TimeInterval {
+        get { return starsReadBudgetSetting.value }
+        set { starsReadBudgetSetting.value = newValue }
+    }
+    private static let starsExportBudgetSetting = LocalAgentSetting<TimeInterval>(170)
+    static var starsExportBudget: TimeInterval {
+        get { return starsExportBudgetSetting.value }
+        set { starsExportBudgetSetting.value = newValue }
+    }
     static let starsShortestLoad: TimeInterval = 5
 
     func performStarsHistory(action: String, params: [String: Any], rule: LocalAgentRule, permissions: LocalAgentPermissions) -> Result<Any, LocalAgentActionError>? {

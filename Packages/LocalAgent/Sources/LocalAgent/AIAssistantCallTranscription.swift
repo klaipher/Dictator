@@ -1,18 +1,23 @@
 import Foundation
 
-public final class AIAssistantCallTranscription {
+// Mutable state is used on `queue` only.
+public final class AIAssistantCallTranscription: @unchecked Sendable {
     public enum Outcome {
         case done
         case failed(String)
         case deferred
     }
 
-    public struct Item {
+    public struct Item: Sendable {
         public let chunk: AIAssistantCallChunk
         public let speaker: String?
     }
 
-    public static var retryPause: TimeInterval = 20
+    private static let retryPauseSetting = LocalAgentSetting<TimeInterval>(20)
+    public static var retryPause: TimeInterval {
+        get { return retryPauseSetting.value }
+        set { retryPauseSetting.value = newValue }
+    }
     public static let retryRounds = 4
 
     private let gate: LocalAgentPasscodeGate
