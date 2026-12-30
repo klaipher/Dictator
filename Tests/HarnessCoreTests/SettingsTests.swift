@@ -69,7 +69,6 @@ final class SettingsTests: XCTestCase {
             return (200, Data(#"{"data":[{"id":"gpt-5.5"}]}"#.utf8))
         })
         XCTAssertTrue(try harness.loadConfig().internet)
-        let harness = try XCTUnwrap(harness)
         let done = DispatchSemaphore(value: 0)
         var status = 0
         Thread {
