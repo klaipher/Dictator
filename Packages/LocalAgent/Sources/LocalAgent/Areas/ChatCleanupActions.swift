@@ -117,7 +117,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return L.chatCleanupActions.chatUnavailable
         }
-        let signal = context.engine.peers.setChannelForumMode(id: peerId, isForum: mode.isForum, displayForumAsTabs: mode.tabs) |> map { _ in () } |> then(.single(()))
+        let signal = context.engine.peers.setChannelForumMode(id: peerId, isForum: mode.isForum, displayForumAsTabs: mode.tabs) |> retypedNever() |> then(.single(()))
         guard wait(signal, timeout: 15) != nil else {
             return L.chatCleanupActions.answerTimedOut
         }

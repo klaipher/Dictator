@@ -66,7 +66,7 @@ extension TelegramAgentEnvironment {
 
     func setCloseFriends(_ friends: [LocalAgentChat]) -> String? {
         let ids = friends.compactMap { peerId($0) }
-        let signal = context.engine.privacy.updateCloseFriends(peerIds: ids) |> map { _ in true } |> `catch` { _ in Signal<Bool, NoError>.single(false) } |> then(.single(true))
+        let signal = context.engine.privacy.updateCloseFriends(peerIds: ids) |> retypedNever() |> `catch` { _ in Signal<Bool, NoError>.single(false) } |> then(.single(true))
         return wait(signal |> take(1), timeout: 20) == true ? nil : L.closeFriends.actionsUpdateFailed
     }
 }

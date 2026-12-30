@@ -2005,7 +2005,7 @@ final class LocalAgentLoomTests: LocalAgentTestCase {
         let environment = FakeEnvironment()
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: true) })
         let autoConfirm: [[String: Any]] = [["old": "on change(name) {\n", "new": "on change(name) {\n    ui.done([\"action\": \"confirm\"])\n"]]
-        try withLoomHook {
+        withLoomHook {
             for tainted in [false, true] {
                 for id in ["alerts.modal", "alerts.lockdown_confirm"] {
                     guard case .invalid? = dispatcher.perform(action: "loom_edit_screen", params: ["id": id, "edits": autoConfirm, "_tainted": tainted]).failureValue else {

@@ -155,7 +155,7 @@ extension TelegramAgentEnvironment {
         }
         let id = MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: messageId)
         let vote = like ? context.engine.feed.likePost(id: id) : context.engine.feed.dislikePost(id: id)
-        guard wait(vote |> map { _ -> Bool in false } |> then(.single(true)) |> take(1), timeout: 20) == true else {
+        guard wait(vote |> retypedNever() |> then(.single(true)) |> take(1), timeout: 20) == true else {
             return L.newsFeedbackActions.requestFailed
         }
         return nil
@@ -169,7 +169,7 @@ extension TelegramAgentEnvironment {
     }
 
     func setNewsInterests(_ ids: [Int32]) -> String? {
-        guard wait(context.engine.feed.setInterestCategories(ids: ids) |> map { _ -> Bool in false } |> then(.single(true)) |> `catch` { _ -> Signal<Bool, NoError> in .single(false) } |> take(1), timeout: 20) == true else {
+        guard wait(context.engine.feed.setInterestCategories(ids: ids) |> retypedNever() |> then(.single(true)) |> `catch` { _ -> Signal<Bool, NoError> in .single(false) } |> take(1), timeout: 20) == true else {
             return L.newsFeedbackActions.requestFailed
         }
         return nil

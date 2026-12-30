@@ -176,7 +176,7 @@ public struct LocalAgentClient: Sendable {
         if isSandboxed {
             return shared.map { [$0] } ?? []
         }
-        let home = unsafe getpwuid(getuid()).flatMap { unsafe String(validatingUTF8: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        let home = unsafe getpwuid(getuid()).flatMap { unsafe String(validatingCString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
         let support = (home as NSString).appendingPathComponent("Library/Application Support/AgentHarness/agent.sock")
         return [support] + (shared.map { [$0] } ?? [])
     }

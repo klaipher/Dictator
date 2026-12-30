@@ -82,9 +82,7 @@ extension TelegramAgentEnvironment {
             return "unknown chat"
         }
         let signal: Signal<CommunityPeerRequestApprovalError?, NoError> = context.engine.peers.toggleCommunityPeerLinkRequestApproval(communityId: communityId, peerId: chatId, approve: approve)
-            |> map { _ -> CommunityPeerRequestApprovalError? in
-                return nil
-            }
+            |> retypedNever()
             |> `catch` { error -> Signal<CommunityPeerRequestApprovalError?, NoError> in
                 return .single(error)
             }

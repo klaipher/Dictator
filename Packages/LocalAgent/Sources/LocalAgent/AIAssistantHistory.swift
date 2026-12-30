@@ -117,7 +117,7 @@ public struct AIAssistantRecord: Codable, Equatable {
         }
     }
 
-    public struct IncomingFile: Equatable {
+    public struct IncomingFile: Equatable, Sendable {
         public var name: String
         public var mimeType: String
         public var data: Data
@@ -132,6 +132,8 @@ public struct AIAssistantRecord: Codable, Equatable {
         }
 
         public func prepareImageMetadata(client: ImageDecodeClient = .shared, completion: @escaping (IncomingFile) -> Void) {
+            // The completion is only passed on: the decoder calls it once, on its own queue.
+            let completion = LocalAgentHandOff(completion)
             client.decode(data, options: ImageDecodeOptions(probeOnly: true)) { metadata in
                 var result = self
                 result.imageMetadataPrepared = true
@@ -139,7 +141,7 @@ public struct AIAssistantRecord: Codable, Equatable {
                     result.imageWidth = Int32(exactly: metadata.originalSize.width)
                     result.imageHeight = Int32(exactly: metadata.originalSize.height)
                 }
-                completion(result)
+                completion.value(result)
             }
         }
 
@@ -1218,6 +1220,7 @@ public final class AIAssistantHistory {
         return changed
     }
 
+    // The synchronous AVFoundation reads are deprecated but stay: `appendIncoming` returns the finished record to its caller.
     func videoInfo(_ url: URL) -> (width: Int32, height: Int32, duration: Double, thumbnail: Data?)? {
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracks(withMediaType: .video).first else {

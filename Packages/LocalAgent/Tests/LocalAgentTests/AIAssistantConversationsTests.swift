@@ -5,7 +5,7 @@ import ImageDecodeServer
 
 final class AIAssistantConversationsTests: LocalAgentTestCase {
     func testWidgetAskSendsOnlyPlainFollowUps() {
-        XCTAssertNil(AIAssistantHistory.widgetAsk("refresh"), "other requests go to the widget's handler")
+        XCTAssertTrue(AIAssistantHistory.widgetAsk("refresh") == nil, "other requests go to the widget's handler")
         XCTAssertEqual(AIAssistantHistory.widgetAsk("ask: Book the 7 pm one "), .some("Book the 7 pm one"))
         XCTAssertEqual(AIAssistantHistory.widgetAsk("ask:/new"), .some(nil), "commands are refused")
         XCTAssertEqual(AIAssistantHistory.widgetAsk("ask:Retry"), .some(nil))

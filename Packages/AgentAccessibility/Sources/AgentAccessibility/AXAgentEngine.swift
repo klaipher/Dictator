@@ -635,6 +635,7 @@ public final class AXAgentEngine {
     private static func pagedScrollArea(_ object: NSObject) -> NSObject? {
         func pages(_ o: NSObject) -> Bool {
             guard (o as? NSAccessibilityProtocol)?.accessibilityRole() == .scrollArea else { return false }
+            // Deprecated, kept: the page actions are named actions, which the NSAccessibility protocol cannot list or perform.
             let names = o.accessibilityActionNames()
             return names.contains(pageUp) && names.contains(pageDown)
         }
@@ -664,6 +665,7 @@ public final class AXAgentEngine {
         let start = position()
         var last = start
         for _ in 0..<repeats {
+            // Deprecated, kept: see `pagedScrollArea`.
             area.accessibilityPerformAction(action)
             let now = position()
             if repeats > 1, now == last { break }

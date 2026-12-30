@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSignalKit
 import struct Synchronization.Mutex
 
 // A process-wide value that the app or a test replaces while tasks on any thread read it.
@@ -34,5 +35,14 @@ struct LocalAgentHandOff<Value>: @unchecked Sendable {
 
     init(_ value: Value) {
         self.value = value
+    }
+}
+
+// Gives a signal that never sends a value the value type that `then` appends.
+func retypedNever<T, E>() -> (Signal<Never, E>) -> Signal<T, E> {
+    return { signal in
+        Signal { subscriber in
+            signal.start(error: { subscriber.putError($0) }, completed: { subscriber.putCompletion() })
+        }
     }
 }

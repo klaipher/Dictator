@@ -95,7 +95,7 @@ extension LocalAgentActionDispatcher {
                 if first != nil || last != nil || bio != nil, let problem = self.environment.updateProfile(firstName: first, lastName: last, bio: bio) {
                     return .failure(.failed(problem))
                 }
-                if let birthdayText {
+                if birthdayText != nil {
                     let problem = birthday.map { self.environment.setBirthday(day: $0.day, month: $0.month, year: $0.year) } ?? self.environment.removeBirthday()
                     if let problem {
                         return .failure(.failed(problem))

@@ -379,7 +379,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return L.storiesAndStickersActions.unknownChat
         }
-        _ = wait(context.engine.messages.setStoryReaction(peerId: peerId, id: id, reaction: emoji.map { .builtin($0) }) |> map { _ in () } |> then(.single(())), timeout: 15)
+        _ = wait(context.engine.messages.setStoryReaction(peerId: peerId, id: id, reaction: emoji.map { .builtin($0) }) |> retypedNever() |> then(.single(())), timeout: 15)
         return nil
     }
 
@@ -567,6 +567,23 @@ extension TelegramAgentEnvironment {
         return wait(context.engine.stickers.removeStickerPackInteractively(id: id, option: archive ? .archive : .delete), timeout: 20) == nil ? "removing the set timed out" : nil
     }
 
+    // The length and the displayed size of the first video track, `nil` without one.
+    private static func storyVideo(_ url: URL) -> Signal<(duration: Double, size: CGSize)?, NoError> {
+        return Signal { subscriber in
+            let task = Task.detached {
+                let asset = AVURLAsset(url: url)
+                var video: (duration: Double, size: CGSize)?
+                if let track = try? await asset.loadTracks(withMediaType: .video).first, let (naturalSize, transform) = try? await track.load(.naturalSize, .preferredTransform) {
+                    let duration = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+                    video = (duration, naturalSize.applying(transform))
+                }
+                subscriber.putNext(video)
+                subscriber.putCompletion()
+            }
+            return ActionDisposable { task.cancel() }
+        }
+    }
+
     func storyMedia(_ file: LocalAgentFile) -> Result<EngineStoryInputMedia, LocalAgentActionError> {
         if file.kind == .video {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("agent-files/\(UUID().uuidString)", isDirectory: true)
@@ -580,15 +597,14 @@ extension TelegramAgentEnvironment {
             DispatchQueue.global().asyncAfter(deadline: .now() + 3600) {
                 try? FileManager.default.removeItem(at: folder)
             }
-            let asset = AVURLAsset(url: url)
-            let duration = CMTimeGetSeconds(asset.duration)
-            guard let track = asset.tracks(withMediaType: .video).first, duration > 0 else {
+            guard let video = wait(Self.storyVideo(url), timeout: 30) ?? nil, video.duration > 0 else {
                 return .failure(.invalid("that file has no video Telegram can read"))
             }
+            let duration = video.duration
             guard duration.isFinite, duration <= 60.5 else {
                 return .failure(.invalid(duration.isFinite ? "story videos are at most 60 seconds; this one is \(Int(min(duration, 1e9))) s" : "that file has no video length Telegram can read"))
             }
-            let size = track.naturalSize.applying(track.preferredTransform)
+            let size = video.size
             let resource = LocalFileReferenceMediaResource(localFilePath: url.path, randomId: Int64.random(in: Int64.min ... Int64.max), size: Int64(file.data.count))
             guard size.width.isFinite, size.height.isFinite else {
                 return .failure(.invalid("that file has no video Telegram can read"))

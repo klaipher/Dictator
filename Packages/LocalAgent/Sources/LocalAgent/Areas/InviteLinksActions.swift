@@ -297,7 +297,7 @@ extension TelegramAgentEnvironment {
             return L.inviteLinks.actionsChatUnavailable
         }
         guard let link else {
-            let signal = context.engine.peers.deleteAllRevokedPeerExportedInvitations(peerId: peerId, adminId: context.peerId) |> map { _ in () } |> then(.single(()))
+            let signal = context.engine.peers.deleteAllRevokedPeerExportedInvitations(peerId: peerId, adminId: context.peerId) |> retypedNever() |> then(.single(()))
             return wait(signal, timeout: 15) == nil ? L.inviteLinks.actionsDeleteLinksTimedOut : nil
         }
         switch finish(context.engine.peers.deletePeerExportedInvitation(peerId: peerId, link: link), timeout: 15) {

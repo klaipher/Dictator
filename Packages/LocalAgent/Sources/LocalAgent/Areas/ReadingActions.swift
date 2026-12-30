@@ -249,7 +249,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return nil
         }
-        _ = wait(context.engine.peers.requestRecommendedChannels(peerId: peerId, forceUpdate: true) |> map { _ in true } |> then(.single(true)), timeout: 20)
+        _ = wait(context.engine.peers.requestRecommendedChannels(peerId: peerId, forceUpdate: true) |> retypedNever() |> then(.single(true)), timeout: 20)
         let found = context.engine.peers.recommendedChannels(peerId: peerId) |> filter { $0 != nil }
         guard let recommended = wait(found, timeout: 10).flatMap({ $0 }), !recommended.channels.isEmpty else {
             return nil

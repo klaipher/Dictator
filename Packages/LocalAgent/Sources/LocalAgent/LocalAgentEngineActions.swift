@@ -432,7 +432,7 @@ extension LocalAgentActionDispatcher {
             }
             return confirmIfNeeded(rule, openInAppConfirmation(raw)).flatMap { () -> Result<Any, LocalAgentActionError> in
                 if let name = LocalAgentActionDispatcher.appLinkUsername(raw) {
-                    guard let found = self.environment.resolveUsername(name) else {
+                    guard self.environment.resolveUsername(name) != nil else {
                         return .failure(.failed(L.localAgent.engineActionsDidnTResolveToAChatOrBotItMay(name)))
                     }
                 }

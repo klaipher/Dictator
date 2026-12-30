@@ -250,12 +250,12 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         XCTAssertEqual(entry.agent, 7)
         XCTAssertEqual(entry.outcome, .blocked)
         XCTAssertNil(entry.detail)
-        let stored = try String(contentsOf: url)
+        let stored = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(stored.contains("secret"))
         XCTAssertFalse(stored.contains("private"))
         log.append(AIAgentAuditEntry(action: "send_message", chat: "private", detail: "secret", chatKey: nil, agent: nil, source: "assistant", outcome: .failed, error: "sensitive failure"))
-        XCTAssertFalse(try String(contentsOf: url).contains("secret"))
-        XCTAssertFalse(try String(contentsOf: url).contains("sensitive"))
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("secret"))
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("sensitive"))
         XCTAssertEqual(log.all.count, 2)
     }
     func testRandomIVAndPrivateFilePermissions() throws {
@@ -277,17 +277,17 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: original)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: link))
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.write(Data("replaced".utf8), to: link))
-        XCTAssertEqual(try String(contentsOf: original), "secret source")
+        XCTAssertEqual(try String(contentsOf: original, encoding: .utf8), "secret source")
     }
 
     func testMaterializedAttachmentReflectsUpdatedEncryptedContent() throws {
         let file = directory.appendingPathComponent("file-current.txt")
         try AIAssistantEncryptedStorage.write(Data("first".utf8), to: file)
         let materialized = AIAssistantEncryptedStorage.materializedURL(for: file)
-        XCTAssertEqual(try String(contentsOf: materialized), "first")
+        XCTAssertEqual(try String(contentsOf: materialized, encoding: .utf8), "first")
         try AIAssistantEncryptedStorage.write(Data("second".utf8), to: file)
         XCTAssertEqual(AIAssistantEncryptedStorage.materializedURL(for: file), materialized)
-        XCTAssertEqual(try String(contentsOf: materialized), "second")
+        XCTAssertEqual(try String(contentsOf: materialized, encoding: .utf8), "second")
     }
 
     func testBackgroundMigrationIncludesUnopenedAccountsAndLeavesOtherFilesAlone() throws {
@@ -300,7 +300,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         for file in [history, hooks, unrelated] { try Data("legacy private content".utf8).write(to: file) }
         AIAssistantEncryptedStorage.setLocked(true)
         AIAssistantEncryptedStorage.migrateAccounts(in: directory)
-        XCTAssertEqual(try String(contentsOf: history), "legacy private content")
+        XCTAssertEqual(try String(contentsOf: history, encoding: .utf8), "legacy private content")
         AIAssistantEncryptedStorage.setLocked(false)
         let migrated = expectation(description: "background account migration")
         DispatchQueue.global().async {
@@ -317,7 +317,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         wait(for: [migrated], timeout: 6)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: history), Data("legacy private content".utf8))
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: hooks), Data("legacy private content".utf8))
-        XCTAssertEqual(try String(contentsOf: unrelated), "legacy private content")
+        XCTAssertEqual(try String(contentsOf: unrelated, encoding: .utf8), "legacy private content")
     }
 
     func testLegacyPromptArchiveMergesBeforeRemovingPreferencesAndPreservesLookup() throws {

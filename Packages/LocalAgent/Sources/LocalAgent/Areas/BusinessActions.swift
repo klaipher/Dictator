@@ -684,12 +684,12 @@ extension TelegramAgentEnvironment {
 
     func setBusinessHours(_ hours: LocalAgentBusinessHours?) -> String? {
         let value = hours.map { TelegramBusinessHours(timezoneId: $0.timezone, weeklyTimeIntervals: $0.intervals.map { TelegramBusinessHours.WorkingTimeInterval(startMinute: $0.lowerBound, endMinute: $0.upperBound) }) }
-        return wait(context.engine.accountData.updateAccountBusinessHours(businessHours: value) |> map { _ in true } |> then(.single(true)), timeout: 15) == nil ? L.businessActions.openingHoursSaveFailed : nil
+        return wait(context.engine.accountData.updateAccountBusinessHours(businessHours: value) |> retypedNever() |> then(.single(true)), timeout: 15) == nil ? L.businessActions.openingHoursSaveFailed : nil
     }
 
     func setBusinessLocation(address: String?, latitude: Double?, longitude: Double?) -> String? {
         let value = address.map { TelegramBusinessLocation(address: $0, coordinates: latitude.flatMap { lat in longitude.map { TelegramBusinessLocation.Coordinates(latitude: lat, longitude: $0) } }) }
-        return wait(context.engine.accountData.updateAccountBusinessLocation(businessLocation: value) |> map { _ in true } |> then(.single(true)), timeout: 15) == nil ? L.businessActions.locationSaveFailed : nil
+        return wait(context.engine.accountData.updateAccountBusinessLocation(businessLocation: value) |> retypedNever() |> then(.single(true)), timeout: 15) == nil ? L.businessActions.locationSaveFailed : nil
     }
 
     func setAutoMessage(greeting: Bool, _ message: LocalAgentAutoMessage?, quickReplyId: Int32?) -> String? {
@@ -711,17 +711,17 @@ extension TelegramAgentEnvironment {
                 return TelegramBusinessAwayMessage(shortcutId: id, recipients: TelegramAgentEnvironment.recipients(message), schedule: schedule, sendWhenOffline: message.onlyWhenOffline)
             } })
         }
-        return wait(signal |> map { _ in true } |> then(.single(true)), timeout: 15) == nil ? (greeting ? L.businessActions.greetingSaveFailed : L.businessActions.awayMessageSaveFailed) : nil
+        return wait(signal |> retypedNever() |> then(.single(true)), timeout: 15) == nil ? (greeting ? L.businessActions.greetingSaveFailed : L.businessActions.awayMessageSaveFailed) : nil
     }
 
     func setBusinessIntro(title: String?, text: String?) -> String? {
         let intro = (title != nil || text != nil) ? TelegramBusinessIntro(title: title ?? "", text: text ?? "", stickerFile: nil) : nil
-        return wait(context.engine.accountData.updateBusinessIntro(intro: intro) |> map { _ in true } |> then(.single(true)), timeout: 15) == nil ? L.businessActions.introSaveFailed : nil
+        return wait(context.engine.accountData.updateBusinessIntro(intro: intro) |> retypedNever() |> then(.single(true)), timeout: 15) == nil ? L.businessActions.introSaveFailed : nil
     }
 
     func businessLinks() -> [LocalAgentBusinessLink]? {
         let accountData = context.engine.accountData
-        _ = wait(accountData.refreshBusinessChatLinks() |> map { _ in true } |> then(.single(true)), timeout: 15)
+        _ = wait(accountData.refreshBusinessChatLinks() |> retypedNever() |> then(.single(true)), timeout: 15)
         guard let links = wait(context.engine.data.get(TelegramEngine.EngineData.Item.Peer.BusinessChatLinks(id: context.account.peerId)), timeout: 15) else {
             return nil
         }
@@ -745,10 +745,10 @@ extension TelegramAgentEnvironment {
     }
 
     func deleteBusinessLink(url: String) -> Bool {
-        return wait(context.engine.accountData.deleteBusinessChatLink(url: url) |> map { _ in true } |> then(.single(true)), timeout: 15) != nil
+        return wait(context.engine.accountData.deleteBusinessChatLink(url: url) |> retypedNever() |> then(.single(true)), timeout: 15) != nil
     }
 
     func disconnectBusinessBot() -> String? {
-        return wait(context.engine.accountData.setAccountConnectedBot(bot: nil) |> map { _ in true } |> then(.single(true)), timeout: 15) == nil ? L.businessActions.chatbotDisconnectFailed : nil
+        return wait(context.engine.accountData.setAccountConnectedBot(bot: nil) |> retypedNever() |> then(.single(true)), timeout: 15) == nil ? L.businessActions.chatbotDisconnectFailed : nil
     }
 }

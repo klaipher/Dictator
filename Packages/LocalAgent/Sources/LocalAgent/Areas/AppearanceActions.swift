@@ -691,7 +691,7 @@ extension TelegramAgentEnvironment {
     func appLanguage() -> [String: Any]? {
         let current = wait(context.sharedContext.accountManager.transaction { $0.getSharedData(SharedDataKeys.localizationSettings)?.get(LocalizationSettings.self) })
         let listed = wait(context.account.postbox.transaction { $0.getPreferencesEntry(key: PreferencesKeys.localizationListState)?.get(LocalizationListState.self) })
-        _ = wait(context.engine.localization.synchronizedLocalizationListState() |> map { _ in () } |> then(.single(())), timeout: 10)
+        _ = wait(context.engine.localization.synchronizedLocalizationListState() |> retypedNever() |> then(.single(())), timeout: 10)
         let list = wait(context.account.postbox.transaction { $0.getPreferencesEntry(key: PreferencesKeys.localizationListState)?.get(LocalizationListState.self) }).flatMap { $0 } ?? listed.flatMap { $0 }
         let code = current.flatMap { $0 }?.primaryComponent.languageCode ?? "en"
         let languages = (list?.availableOfficialLocalizations ?? []).map { ["code": $0.languageCode, "title": $0.title, "native": $0.localizedTitle] }

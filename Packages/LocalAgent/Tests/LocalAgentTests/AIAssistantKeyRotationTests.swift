@@ -228,7 +228,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             XCTAssertEqual(try modified(file), stamp, file.lastPathComponent)
         }
         XCTAssertEqual(try Data(contentsOf: fresh), freshBytes)
-        XCTAssertEqual(try String(contentsOf: unrelatedFile), "not assistant storage")
+        XCTAssertEqual(try String(contentsOf: unrelatedFile, encoding: .utf8), "not assistant storage")
     }
 
     func testAPassInterruptedByACrashLeavesNoStagingFilesAndFinishesLater() throws {
@@ -255,7 +255,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         for leftover in leftovers {
             XCTAssertFalse(FileManager.default.fileExists(atPath: leftover.path), leftover.path)
         }
-        XCTAssertEqual(try String(contentsOf: foreign), "unrelated")
+        XCTAssertEqual(try String(contentsOf: foreign, encoding: .utf8), "unrelated")
         XCTAssertEqual(try readWithCurrentOnly(pending), "still on the previous key")
         XCTAssertEqual(try readWithCurrentOnly(hooks), "hook outbox")
         XCTAssertEqual(try readWithCurrentOnly(resealed), "already resealed")

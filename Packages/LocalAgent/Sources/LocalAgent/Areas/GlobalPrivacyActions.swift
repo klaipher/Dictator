@@ -188,7 +188,7 @@ extension TelegramAgentEnvironment {
         default:
             global.nonContactChatsPrivacy = .everybody
         }
-        guard wait(context.engine.privacy.updateGlobalPrivacySettings(settings: global) |> map { _ -> Bool in false } |> then(.single(true)) |> take(1), timeout: 20) == true else {
+        guard wait(context.engine.privacy.updateGlobalPrivacySettings(settings: global) |> retypedNever() |> then(.single(true)) |> take(1), timeout: 20) == true else {
             return L.globalPrivacy.actionsRequestTimedOut
         }
         return nil
@@ -201,7 +201,7 @@ extension TelegramAgentEnvironment {
         var global = settings.globalSettings
         global.disallowedGifts = TelegramAgentEnvironment.disallowedGifts(accepting: accept)
         global.displayGiftButton = giftButton
-        guard wait(context.engine.privacy.updateGlobalPrivacySettings(settings: global) |> map { _ -> Bool in false } |> then(.single(true)) |> take(1), timeout: 20) == true else {
+        guard wait(context.engine.privacy.updateGlobalPrivacySettings(settings: global) |> retypedNever() |> then(.single(true)) |> take(1), timeout: 20) == true else {
             return L.globalPrivacy.actionsRequestTimedOut
         }
         return nil

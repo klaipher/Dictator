@@ -257,7 +257,7 @@ extension TelegramAgentEnvironment {
             return L.channelMessagesActions.channelUnavailable
         }
         let amount = stars > 0 ? StarsAmount(value: stars, nanos: 0) : nil
-        let done = context.engine.peers.updateChannelPaidMessagesStars(peerId: channel.id, stars: amount, broadcastMessagesAllowed: enabled) |> map { _ in true } |> then(.single(true))
+        let done = context.engine.peers.updateChannelPaidMessagesStars(peerId: channel.id, stars: amount, broadcastMessagesAllowed: enabled) |> retypedNever() |> then(.single(true))
         return wait(done, timeout: 15) == nil ? L.channelMessagesActions.settingSaveFailed : nil
     }
 
@@ -303,7 +303,7 @@ extension TelegramAgentEnvironment {
         }
         let messageId = MessageId(peerId: monoforum.id, namespace: Namespaces.Message.Cloud, id: id)
         let action: TelegramEngine.Messages.MonoforumSuggestedPostAction = approve ? .approve(timestamp: publishAt) : .reject(comment: comment)
-        let done = context.engine.messages.monoforumPerformSuggestedPostAction(id: messageId, action: action) |> map { _ in true } |> then(.single(true))
+        let done = context.engine.messages.monoforumPerformSuggestedPostAction(id: messageId, action: action) |> retypedNever() |> then(.single(true))
         return wait(done, timeout: 15) == nil ? L.channelMessagesActions.answerFailed : nil
     }
 }

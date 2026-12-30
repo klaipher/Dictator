@@ -236,7 +236,7 @@ extension TelegramAgentEnvironment {
     }
 
     func savedTags() -> [LocalAgentSavedTag]? {
-        _ = wait(context.engine.stickers.refreshSavedMessageTags(subPeerId: nil) |> map { _ in true } |> then(.single(true)), timeout: 10)
+        _ = wait(context.engine.stickers.refreshSavedMessageTags(subPeerId: nil) |> retypedNever() |> then(.single(true)), timeout: 10)
         guard let (tags, files) = wait(context.engine.stickers.savedMessageTags(), timeout: 10) else {
             return nil
         }
@@ -247,6 +247,6 @@ extension TelegramAgentEnvironment {
         guard let reaction = savedTagReaction(emoji) else {
             return L.lists.actionsTagsLoadFailed
         }
-        return wait(context.engine.stickers.setSavedMessageTagTitle(reaction: reaction, title: title) |> map { _ in true } |> then(.single(true)), timeout: 10) == true ? nil : L.lists.actionsNameTagTimedOut
+        return wait(context.engine.stickers.setSavedMessageTagTitle(reaction: reaction, title: title) |> retypedNever() |> then(.single(true)), timeout: 10) == true ? nil : L.lists.actionsNameTagTimedOut
     }
 }
