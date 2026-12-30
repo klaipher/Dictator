@@ -257,7 +257,7 @@ extension TelegramAgentEnvironment {
             guard let map = message.media.compactMap({ $0 as? TelegramMediaMap }).first, let timeout = map.liveBroadcastingTimeout, let author = message.author else {
                 return nil
             }
-            let until: Int32 = timeout == liveLocationIndefinitePeriod ? Int32.max : message.timestamp + timeout
+            let until = timeout == liveLocationIndefinitePeriod ? Int32.max : Int32(clamping: Int64(message.timestamp) + Int64(timeout))
             guard until > now else {
                 return nil
             }
