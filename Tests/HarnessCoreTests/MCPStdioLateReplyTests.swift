@@ -30,7 +30,7 @@ final class MCPStdioLateReplyTests: XCTestCase {
     func testRepliesToTimedOutRequestsAreNotKept() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-late-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let script = root.appendingPathComponent("slow_server.py")
         try MCPStdioLateReplyTests.server.write(to: script, atomically: true, encoding: .utf8)
         let client = MCPStdioClient(command: "python3", args: [script.path], environment: ProcessInfo.processInfo.environment)
@@ -46,7 +46,7 @@ final class MCPStdioLateReplyTests: XCTestCase {
     func testFragmentedProgressAndRepliesStillArriveAfterAnUnstructuredLine() throws {
         let script = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-progress-\(UUID().uuidString).py")
         try Self.server.write(to: script, atomically: true, encoding: .utf8)
-        defer { try? FileManager.default.removeItem(at: script) }
+        defer { FileManager.default.removeIfPresent(at: script) }
         let client = MCPStdioClient(command: "python3", args: [script.path], environment: ProcessInfo.processInfo.environment)
         defer { client.stop() }
         try client.start(timeout: 20)

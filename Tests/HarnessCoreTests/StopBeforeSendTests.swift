@@ -58,7 +58,7 @@ final class StopBeforeSendTests: XCTestCase {
         let queued = DispatchSemaphore(value: 0)
         var user: Result<AgentReply, any Error>?
         Thread {
-            _ = try? link.message(chat: "7", text: "goal step", onDelta: { _ in })
+            attempt("send a message") { _ = try link.message(chat: "7", text: "goal step", onDelta: { _ in }) }
             holderDone.signal()
         }.start()
         XCTAssertTrue(waitFor { link.isRunning(chat: "7") })
@@ -264,7 +264,7 @@ final class ClaudeCodeJobTests: XCTestCase {
         let root = manager.temporaryDirectory.appendingPathComponent("claude-stop-\(UUID().uuidString)")
         let project = root.appendingPathComponent("Project")
         try manager.createDirectory(at: project, withIntermediateDirectories: true)
-        defer { try? manager.removeItem(at: root) }
+        defer { manager.removeIfPresent(at: root) }
         let fake = root.appendingPathComponent("claude")
         let script = """
         #!/bin/sh
@@ -301,7 +301,7 @@ final class ClaudeCodeJobTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-jobs-\(UUID().uuidString)")
         let project = root.appendingPathComponent("Project")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let fake = root.appendingPathComponent("claude")
         try "#!/bin/sh\nsleep 30\n".write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
@@ -383,7 +383,7 @@ final class RunFailureTests: XCTestCase {
 final class HostileToolArgumentsTests: XCTestCase {
     func testHugeNumbersFromTheAgentAreRefusedInsteadOfCrashingTeleharness() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("media-hostile-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let media = MediaToolHandler(journal: Journal(url: nil), directory: directory)
         for offset in [Int.max, Int.max - 2] {
             let body = try JSONSerialization.data(withJSONObject: ["upload": "abcdef0123456789", "offset": offset, "data": Data([1, 2, 3]).base64EncodedString()])
@@ -404,7 +404,7 @@ final class VideoUploadSweepTests: XCTestCase {
     func testAbandonedVideoUploadsDontPileUp() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("media-sweep-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let saved = MediaToolHandler.folderLimit
         MediaToolHandler.folderLimit = 500
         defer { MediaToolHandler.folderLimit = saved }
@@ -490,9 +490,9 @@ final class UsageDayTests: XCTestCase {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("usage-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let now = Date()
-        try? JSONSerialization.data(withJSONObject: ["day": formatter.string(from: now), "count": 7]).write(to: url)
+        attempt("write a file") { try JSONSerialization.data(withJSONObject: ["day": formatter.string(from: now), "count": 7]).write(to: url) }
         XCTAssertEqual(UsageCounter.usedToday(url: url, now: now), 7, "a count saved by an earlier version is still today's")
     }
 }
@@ -501,8 +501,8 @@ final class UnreadableMCPTokensTests: XCTestCase {
     func testSignInsTeleharnessCantReadAreKeptAsideBeforeTheNextSave() throws {
         let secrets = SecretStore(service: "org.telegram.agent-harness.tests.mcp-unreadable.\(getpid())")
         defer {
-            try? secrets.remove(.mcp)
-            try? secrets.remove(account: MCPTokenStore.unreadableAccount)
+            attempt("remove the item") { try secrets.remove(.mcp) }
+            attempt("remove the item") { try secrets.remove(account: MCPTokenStore.unreadableAccount) }
         }
         try secrets.set(.mcp, value: "{\"written by\": \"a newer Dictator\"}")
         let store = MCPTokenStore(secrets: secrets)
@@ -535,7 +535,7 @@ final class ClaudeCodeStreamTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-stream-\(UUID().uuidString)")
         let project = root.appendingPathComponent("App")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let lines = [
             #"{"type":"system","session_id":"11111111-2222-3333-4444-555555555555"}"#,
             #"{"type":"assistant","message":{"content":[{"type":"text","text":"Looking at the build."}]}}"#,
@@ -570,7 +570,7 @@ final class ClaudeCodeStreamTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-login-\(UUID().uuidString)")
         let project = root.appendingPathComponent("App")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let fake = root.appendingPathComponent("claude")
         try "#!/bin/sh\necho 'Invalid API key · Please run /login' >&2\nexit 1\n".write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)

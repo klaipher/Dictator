@@ -205,11 +205,11 @@ final class LocalAgentDeferredApprovalTests: LocalAgentTestCase {
     func testAPendingApprovalSurvivesARelaunch() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("deferred-approval-\(UUID().uuidString)")
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         let call = try XCTUnwrap(LocalAgentDeferredCall(action: "addon_apply", params: ["id": "assistant.fox", "summary": "Mail fox"], chatKey: "438078-6", agent: 4))
         let asked = Date()
-        let approval = AIAssistantRecord.Approval(call: call, fingerprint: LocalAgentApprovalFingerprint(title: "Install Лисёнок-почтальон?", text: "By Dictator", action: "Install"), asked: Int32(asked.timeIntervalSince1970), expires: Int32(asked.addingTimeInterval(LocalAgentApprovalWindow.lifetime).timeIntervalSince1970), remote: "remote-0001")
+        let approval = AIAssistantRecord.Approval(call: call, fingerprint: LocalAgentApprovalFingerprint(title: "Install Лисёнок-почтальон?", text: "By Dictator", action: "Install"), asked: Int32(saturating: asked.timeIntervalSince1970), expires: Int32(saturating: asked.addingTimeInterval(LocalAgentApprovalWindow.lifetime).timeIntervalSince1970), remote: "remote-0001")
         let record = history.append(outgoing: false, text: "")
         history.update(id: record.id) { $0.approval = approval }
         AIAssistantHistory.flushAll()

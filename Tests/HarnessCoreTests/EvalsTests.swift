@@ -64,7 +64,7 @@ final class EvalsTests: XCTestCase {
     func testAppendingToAReadOnlyHistoryLeavesThePreviousRunIntact() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("history.jsonl")
         let first = EvalRun(date: Date(timeIntervalSince1970: 1_000), suite: "example", model: "fixture", results: [])
         let second = EvalRun(date: Date(timeIntervalSince1970: 2_000), suite: "example", model: "fixture", results: [])
@@ -79,7 +79,7 @@ final class EvalsTests: XCTestCase {
 
     func testStoreRoundTripTableAndRegressions() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("evals-\(UUID().uuidString).jsonl")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = EvalRun(date: Date(timeIntervalSince1970: 1_000), suite: "default", model: "m", results: [result("fact-check", seconds: 10), result("math", seconds: 2), result("code", seconds: 3)])
         let second = EvalRun(date: Date(timeIntervalSince1970: 2_000), suite: "default", model: "m", results: [result("fact-check", seconds: 20), result("math", passed: false, seconds: 2), result("code", seconds: 3.5)])
         try EvalStore.append(first, to: url)
@@ -97,7 +97,7 @@ final class EvalsTests: XCTestCase {
 
     func testLatestComparisonSkipsOtherSuitesAndAnIncompleteTail() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("evals-\(UUID().uuidString).jsonl")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         XCTAssertNil(EvalStore.latestComparison(at: url).latest)
         let first = EvalRun(date: Date(timeIntervalSince1970: 1), suite: "default", model: "fixture", results: [])
         var large = result("large", seconds: 1)
@@ -112,7 +112,7 @@ final class EvalsTests: XCTestCase {
         try EvalStore.append(otherSuite, to: url)
         try EvalStore.append(last, to: url)
         let handle = try FileHandle(forWritingTo: url)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         try handle.seekToEnd()
         try handle.write(contentsOf: Data("{\"suite\":".utf8))
 

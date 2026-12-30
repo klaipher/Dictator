@@ -72,7 +72,6 @@ final class FakeResponsesServer {
 
 final class ChatGPTSocketTests: XCTestCase {
     var server: FakeResponsesServer!
-
     override func setUp() {
         ProxyServer.chatGPTFirstByteTimeout = 0.5
     }
@@ -227,16 +226,16 @@ final class ChatGPTSocketTests: XCTestCase {
         var token = "old-token"
         sockets.keepWarm(interval: 0.2) { (base, lock.withLock { token }, "gpt-6.1-sol") }
         defer { sockets.closeAll() }
-        func waitFor(_ count: Int) {
+        func waitFor(_ count: Int) throws {
             let deadline = Date().addingTimeInterval(5)
             while server.connectionCount < count, Date() < deadline {
                 Thread.sleep(forTimeInterval: 0.05)
             }
         }
-        waitFor(ChatGPTSockets.warmWhileIdle)
+        try waitFor(ChatGPTSockets.warmWhileIdle)
         XCTAssertEqual(server.connectionCount, ChatGPTSockets.warmWhileIdle)
         lock.withLock { token = "new-token" }
-        waitFor(ChatGPTSockets.warmWhileIdle * 2)
+        try waitFor(ChatGPTSockets.warmWhileIdle * 2)
         XCTAssertEqual(server.connectionCount, ChatGPTSockets.warmWhileIdle * 2, "connections on the old token aren't counted as warm; new ones replace them")
         let socket = try XCTUnwrap(sockets.checkout(base: base, token: "new-token"))
         XCTAssertEqual(socket.token, "new-token")

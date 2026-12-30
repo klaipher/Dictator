@@ -5,7 +5,7 @@ import LoomWidgetKit
 final class LoomWidgetBundleTests: XCTestCase {
     func testPackagedAppFindsTheWidgetGuideInsideItsResources() throws {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("Dictator.app")
-        defer { try? FileManager.default.removeItem(at: temporary.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: temporary.deletingLastPathComponent()) }
         let contents = temporary.appendingPathComponent("Contents")
         let resources = contents.appendingPathComponent("Resources")
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -22,7 +22,7 @@ final class LoomWidgetBundleTests: XCTestCase {
 
     func testPackagedAppFindsTheGuestRequestContextInsideItsResources() throws {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("Dictator.app")
-        defer { try? FileManager.default.removeItem(at: temporary.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: temporary.deletingLastPathComponent()) }
         let contents = temporary.appendingPathComponent("Contents")
         let resources = contents.appendingPathComponent("Resources")
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)

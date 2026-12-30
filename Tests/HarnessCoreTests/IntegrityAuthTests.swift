@@ -16,7 +16,7 @@ final class IntegrityAuthTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("integrity-auth-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder.appendingPathComponent(".hermes"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("no-tools"), withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: folder) }
         return folder
     }
 
@@ -41,7 +41,7 @@ final class IntegrityAuthTests: XCTestCase {
             process.standardInput = feed
             do { try process.run() } catch { return .failure(HarnessFailure("\(error)")) }
             feed.fileHandleForWriting.write(input ?? Data())
-            try? feed.fileHandleForWriting.close()
+            attempt("close a file") { try feed.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             return process.terminationStatus == 0 ? .success(String(decoding: data, as: UTF8.self)) : .failure(HarnessFailure("exit \(process.terminationStatus)"))

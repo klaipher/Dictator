@@ -2,22 +2,22 @@ import XCTest
 @testable import HarnessCore
 
 final class BatchInstallTests: XCTestCase {
-    private var root: URL!
-
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("batch-\(UUID().uuidString)", isDirectory: true)
+        _root = FileManager.default.temporaryDirectory.appendingPathComponent("batch-\(UUID().uuidString)", isDirectory: true)
         for folder in ["bin", "log", "run", "addons"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(folder, isDirectory: true), withIntermediateDirectories: true)
         }
         let stubs = [
             "getent": "exit 0",
             "timeout": "shift; exec \"$@\"",
-            "apt-get": "echo \"$*\" >> \"\(root.path)/apt.calls\"",
+            "apt-get": "echo \"$*\" >> \"\(try root.path)/apt.calls\"",
             "flock": "shift; exec \"$@\"",
             "sync": "exit 0",
             "poweroff": "exit 0",
             "systemctl": "exit 0",
-            "harness-log": "cat >> \"\(root.path)/guest.log\"",
+            "harness-log": "cat >> \"\(try root.path)/guest.log\"",
         ]
         for (name, body) in stubs {
             try stub(name, body)
@@ -25,13 +25,13 @@ final class BatchInstallTests: XCTestCase {
     }
 
     private func stub(_ name: String, _ body: String) throws {
-        let file = root.appendingPathComponent("bin").appendingPathComponent(name)
+        let file = try root.appendingPathComponent("bin").appendingPathComponent(name)
         try "#!/bin/bash\n\(body)\n".write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try root)
     }
 
     private func plugin(_ id: String, _ script: String, memory: UInt64 = 0) -> HarnessPlugin {
@@ -44,18 +44,18 @@ final class BatchInstallTests: XCTestCase {
 
     private func run(script source: String) throws -> String {
         let script = source
-            .replacingOccurrences(of: "/etc/", with: root.appendingPathComponent("etc").path + "/")
-            .replacingOccurrences(of: "/usr/local/bin/harness-log", with: root.appendingPathComponent("bin/harness-log").path)
-            .replacingOccurrences(of: "/var/log/", with: root.appendingPathComponent("log").path + "/")
-            .replacingOccurrences(of: HarnessPlugins.addonMarkers, with: root.appendingPathComponent("addons").path)
-            .replacingOccurrences(of: "/run/", with: root.appendingPathComponent("run").path + "/")
-        let file = root.appendingPathComponent("batch.sh")
+            .replacingOccurrences(of: "/etc/", with: try root.appendingPathComponent("etc").path + "/")
+            .replacingOccurrences(of: "/usr/local/bin/harness-log", with: try root.appendingPathComponent("bin/harness-log").path)
+            .replacingOccurrences(of: "/var/log/", with: try root.appendingPathComponent("log").path + "/")
+            .replacingOccurrences(of: HarnessPlugins.addonMarkers, with: try root.appendingPathComponent("addons").path)
+            .replacingOccurrences(of: "/run/", with: try root.appendingPathComponent("run").path + "/")
+        let file = try root.appendingPathComponent("batch.sh")
         try script.write(to: file, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = [file.path]
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = root.appendingPathComponent("bin").path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
+        environment["PATH"] = try root.appendingPathComponent("bin").path + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
         process.environment = environment
         let output = Pipe()
         process.standardOutput = output
@@ -65,12 +65,12 @@ final class BatchInstallTests: XCTestCase {
         return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     }
 
-    private func marker(_ id: String) -> Bool {
-        return FileManager.default.fileExists(atPath: root.appendingPathComponent("addons/\(id)").path)
+    private func marker(_ id: String) throws -> Bool {
+        return FileManager.default.fileExists(atPath: try root.appendingPathComponent("addons/\(id)").path)
     }
 
     func testMaintenanceStartsInstalledNetworkServicesAndLogsAnOfflineGuestBeforePoweroff() throws {
-        let units = root.appendingPathComponent("etc/systemd/system")
+        let units = try root.appendingPathComponent("etc/systemd/system")
         try FileManager.default.createDirectory(at: units, withIntermediateDirectories: true)
         for unit in ["harness-resolver", "harness-egress"] {
             try Data().write(to: units.appendingPathComponent("\(unit).service"))
@@ -98,13 +98,13 @@ final class BatchInstallTests: XCTestCase {
                 XCTAssertTrue(installLog.contains("start --no-block \(service).service"))
             }
             XCTAssertTrue(journal.hasSuffix(": no network\npowered-off\n"), journal)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("apt.calls").path))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: try root.appendingPathComponent("apt.calls").path))
         }
     }
 
     func testPluginsInstallAtTheSameTimeInOneBoot() throws {
-        func job(_ id: String, waitsFor other: String, package: String) -> HarnessPlugin {
-            let flags = root.path
+        func job(_ id: String, waitsFor other: String, package: String) throws -> HarnessPlugin {
+            let flags = try root.path
             return plugin(id, """
             report "plugin \(id): working"
             touch "\(flags)/\(id).started"
@@ -116,8 +116,8 @@ final class BatchInstallTests: XCTestCase {
         }
         let output = try run([job("first", waitsFor: "second", package: "one"), job("second", waitsFor: "first", package: "two")])
         XCTAssertTrue(output.contains("\(GuestScripts.provisionSucceeded) first second"), "each job saw the other one running: \(output)")
-        XCTAssertTrue(marker("first"))
-        XCTAssertTrue(marker("second"))
+        XCTAssertTrue(try marker("first"))
+        XCTAssertTrue(try marker("second"))
         let calls = try String(contentsOf: root.appendingPathComponent("apt.calls"), encoding: .utf8).split(separator: "\n").map(String.init)
         XCTAssertEqual(calls.first, "update", "the package lists are refreshed once, before the jobs")
         XCTAssertEqual(Set(calls.dropFirst()), ["install -y one", "install -y two", "clean"])
@@ -139,13 +139,13 @@ final class BatchInstallTests: XCTestCase {
         XCTAssertFalse(output.contains("plugin bad: never"))
         XCTAssertTrue(output.contains("\(GuestScripts.provisionFailed) bad"), output)
         XCTAssertFalse(output.contains(GuestScripts.provisionSucceeded))
-        XCTAssertFalse(marker("good"), "a failed boot is thrown away, so nothing is marked installed")
+        XCTAssertFalse(try marker("good"), "a failed boot is thrown away, so nothing is marked installed")
     }
 
     func testDefaultPluginsMakeValidBash() throws {
         let defaults = HarnessPlugins.defaults.compactMap { $0 == HarnessPlugins.toolboxId ? HarnessPlugins.toolbox() : HarnessPlugins.plugin(id: $0) }
         XCTAssertEqual(defaults.count, HarnessPlugins.defaults.count)
-        let file = root.appendingPathComponent("defaults.sh")
+        let file = try root.appendingPathComponent("defaults.sh")
         try HarnessPlugins.maintenanceScript(together: defaults).write(to: file, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -172,14 +172,14 @@ final class BatchInstallTests: XCTestCase {
         XCTAssertFalse(output.contains("plugin memory: installed"), output)
         XCTAssertFalse(output.contains(GuestScripts.provisionSucceeded), "the provision script reports the result, not this one")
         XCTAssertFalse(output.contains(GuestScripts.provisionFailed))
-        XCTAssertTrue(marker("toolbox"))
-        XCTAssertFalse(marker("memory"))
+        XCTAssertTrue(try marker("toolbox"))
+        XCTAssertFalse(try marker("memory"))
         let calls = try String(contentsOf: root.appendingPathComponent("apt.calls"), encoding: .utf8).split(separator: "\n").map(String.init)
         XCTAssertFalse(calls.contains("update"), "cloud-init refreshed the package lists moments ago")
     }
 
     func testDuringSetupSmallAptStepsRunFirstAndEachPluginReportsWhenItEnds() throws {
-        let flags = root.path
+        let flags = try root.path
         var slow = plugin("memory", """
         apt-get install -y small >>"$LOG" 2>&1 || fail "apt"
         for attempt in $(seq 1 50); do [ -f "\(flags)/toolbox.done" ] && break; sleep 0.1; done
@@ -208,7 +208,7 @@ final class BatchInstallTests: XCTestCase {
         let lines = userData[start.upperBound ..< end.lowerBound].split(separator: "\n", omittingEmptySubsequences: false).dropFirst(3)
         let body = lines.map { $0.hasPrefix("      ") ? String($0.dropFirst(6)) : String($0) }.joined(separator: "\n")
         XCTAssertTrue(body.hasPrefix("#!/bin/bash"), String(body.prefix(80)))
-        let file = root.appendingPathComponent("provision.sh")
+        let file = try root.appendingPathComponent("provision.sh")
         try body.write(to: file, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -218,7 +218,7 @@ final class BatchInstallTests: XCTestCase {
         try process.run()
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0, String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
-        let setup = root.appendingPathComponent("setup.sh")
+        let setup = try root.appendingPathComponent("setup.sh")
         let defaults = HarnessPlugins.defaults.compactMap { $0 == HarnessPlugins.toolboxId ? HarnessPlugins.toolbox() : HarnessPlugins.plugin(id: $0) }
         try HarnessPlugins.setupScript(together: defaults).write(to: setup, atomically: true, encoding: .utf8)
         let check = Process()

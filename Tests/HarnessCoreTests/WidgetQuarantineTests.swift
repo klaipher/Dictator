@@ -4,7 +4,7 @@ import XCTest
 final class WidgetQuarantineTests: XCTestCase {
     func testSavedWidgetArchivesCarryTheQuarantineAttribute() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("widget-quarantine-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let library = WidgetLibrary(directory: directory)
         XCTAssertTrue(library.save("weather", bundle: Data([0x1f, 0x8b, 0x08, 0x00])))
         let archive = directory.appendingPathComponent("weather.tar.gz")

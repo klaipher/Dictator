@@ -284,7 +284,7 @@ final class UpdateNetworkWindowTests: XCTestCase {
 
         let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("unit-command-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".harness"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let bin = home.appendingPathComponent("bin", isDirectory: true)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         let getent = bin.appendingPathComponent("getent")
@@ -364,7 +364,7 @@ print("guardian starts the unit")
     func testEndingTheUpdateClosesTheWindow() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("update-window-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update-window.\(getpid())"))
         harness.handlesSignals = false

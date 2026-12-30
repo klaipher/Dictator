@@ -151,7 +151,7 @@ final class LocalizationTests: XCTestCase {
     func testMissingTranslationFallsBackToEnglish() throws {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("bundle")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: temporary) }
+        defer { FileManager.default.removeIfPresent(at: temporary) }
         for language in ["en", "ru"] {
             let folder = temporary.appendingPathComponent("\(language).lproj")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -165,7 +165,7 @@ final class LocalizationTests: XCTestCase {
 
     func testPackagedResourceBundles() throws {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("Dictator.app")
-        defer { try? FileManager.default.removeItem(at: temporary.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: temporary.deletingLastPathComponent()) }
         let contents = temporary.appendingPathComponent("Contents")
         let resources = contents.appendingPathComponent("Resources")
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)

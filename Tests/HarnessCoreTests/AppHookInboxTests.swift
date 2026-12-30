@@ -2,28 +2,28 @@ import XCTest
 @testable import HarnessCore
 
 final class AppHookInboxTests: XCTestCase {
-    private var directory: URL!
-
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
     override func setUp() {
         super.setUp()
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("hook-inbox-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _directory = FileManager.default.temporaryDirectory.appendingPathComponent("hook-inbox-\(UUID().uuidString)", isDirectory: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
-        super.tearDown()
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
+        try super.tearDownWithError()
     }
 
-    private func make() -> AppHooks {
-        let hooks = AppHooks(url: directory.appendingPathComponent("hooks.json"), inboxURL: directory.appendingPathComponent("hook-inbox.json"), journal: Journal(url: nil))
+    private func make() throws -> AppHooks {
+        let hooks = AppHooks(url: try directory.appendingPathComponent("hooks.json"), inboxURL: try directory.appendingPathComponent("hook-inbox.json"), journal: Journal(url: nil))
         hooks.coalesce = 0.05
         hooks.retryDelay = 0.05
         return hooks
     }
 
     func testRemovingHooksDropsTheirQueuedMessagesFromDisk() throws {
-        let hooks = make()
+        let hooks = try make()
         hooks.coalesce = 60
         func create(agent: Int?) throws -> AppHook {
             try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: agent, chats: ["11"], reportTo: "1-1").get()
@@ -35,14 +35,14 @@ final class AppHookInboxTests: XCTestCase {
 
         XCTAssertTrue(hooks.remove(id: removed.id))
         XCTAssertEqual(hooks.removeAll(agent: 1), 1)
-        let reopened = make()
+        let reopened = try make()
         XCTAssertEqual(reopened.pending(hook: removed.id), 0)
         XCTAssertEqual(reopened.pending(hook: agentHook.id), 0)
         XCTAssertEqual(reopened.pending(hook: kept.id), 1)
     }
 
-    func testADeliveryIsAcceptedOnceAndRunsOnce() {
-        let hooks = make()
+    func testADeliveryIsAcceptedOnceAndRunsOnce() throws {
+        let hooks = try make()
         _ = hooks.create(event: "message_received", instructions: "Bugs only", title: nil, agent: nil, chats: ["-100"], reportTo: "1-2")
         var runs = 0
         hooks.run = { _, _ in
@@ -59,8 +59,8 @@ final class AppHookInboxTests: XCTestCase {
         XCTAssertEqual(hooks.pending(hook: 1), 0)
     }
 
-    func testNewMessagesWaitForTheRunStillGoingInTheSameChatAndGoTogether() {
-        let hooks = make()
+    func testNewMessagesWaitForTheRunStillGoingInTheSameChatAndGoTogether() throws {
+        let hooks = try make()
         _ = hooks.create(event: "message_received", instructions: "Bugs only", title: nil, agent: nil, chats: ["-100"], reportTo: "1-2")
         let lock = NSLock()
         var prompts: [String] = []
@@ -113,8 +113,8 @@ final class AppHookInboxTests: XCTestCase {
         return condition()
     }
 
-    func testWaitingBatchesSurviveARestartAndRunAfterIt() {
-        let before = make()
+    func testWaitingBatchesSurviveARestartAndRunAfterIt() throws {
+        let before = try make()
         _ = before.create(event: "message_received", instructions: "Bugs only", title: nil, agent: nil, chats: ["-100"], reportTo: "1-2")
         before.isReady = { false }
         before.run = { _, _ in
@@ -125,7 +125,7 @@ final class AppHookInboxTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.2)
         XCTAssertEqual(before.pending(hook: 1), 1)
 
-        let after = make()
+        let after = try make()
         var prompts: [String] = []
         let ran = expectation(description: "ran after the restart")
         after.run = { _, prompt in
@@ -142,8 +142,8 @@ final class AppHookInboxTests: XCTestCase {
         XCTAssertEqual(after.pending(hook: 1), 0)
     }
 
-    func testABatchWaitsForTheAgentInsteadOfBeingDropped() {
-        let hooks = make()
+    func testABatchWaitsForTheAgentInsteadOfBeingDropped() throws {
+        let hooks = try make()
         _ = hooks.create(event: "message_received", instructions: "Tell me", title: nil, agent: nil, chats: nil, reportTo: "1-2")
         var ready = false
         let lock = NSLock()
@@ -166,8 +166,8 @@ final class AppHookInboxTests: XCTestCase {
         wait(for: [ran], timeout: 2)
     }
 
-    func testAReportWaitsForTelegramWithoutRunningTheAgentAgain() {
-        let hooks = make()
+    func testAReportWaitsForTelegramWithoutRunningTheAgentAgain() throws {
+        let hooks = try make()
         _ = hooks.create(event: "message_received", instructions: "Tell me", title: nil, agent: nil, chats: nil, reportTo: "1-2")
         var runs = 0
         hooks.run = { _, _ in
@@ -199,7 +199,7 @@ final class AppHookInboxTests: XCTestCase {
     }
 
     func testNarrowingTheChatListDropsWaitingMessagesFromTheRemovedChatAfterReopen() throws {
-        let hooks = make()
+        let hooks = try make()
         hooks.coalesce = 60
         let hook = try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: nil,
                                     chats: ["11", "12"], reportTo: "1-1").get()
@@ -207,9 +207,9 @@ final class AppHookInboxTests: XCTestCase {
         hooks.receive(.messageReceived, chat: "12", kind: "private", title: "Kept", message: ["text": "new fixture"])
         _ = try hooks.update(id: hook.id, chats: .some(["12"])).get()
 
-        let inboxURL = directory.appendingPathComponent("hook-inbox.json")
+        let inboxURL = try directory.appendingPathComponent("hook-inbox.json")
         let inbox = try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true))
-        let reopened = make()
+        let reopened = try make()
         var ran: [String] = []
         reopened.run = { session, _ in
             ran.append(session)
@@ -224,13 +224,13 @@ final class AppHookInboxTests: XCTestCase {
     }
 
     func testNarrowingTheChatListDropsAnUndeliveredReportOnRetry() throws {
-        let hooks = make()
+        let hooks = try make()
         hooks.coalesce = 60
         hooks.retryDelay = 60
         let hook = try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: nil,
                                     chats: ["11", "12"], reportTo: "1-1").get()
         hooks.receive(.messageReceived, chat: "11", kind: "private", title: "Removed", message: ["text": "fixture"])
-        let inboxURL = directory.appendingPathComponent("hook-inbox.json")
+        let inboxURL = try directory.appendingPathComponent("hook-inbox.json")
         let inbox = try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true))
         let batch = try XCTUnwrap(inbox.batches.first)
         hooks.run = { _, _ in .success("Fixture report") }
@@ -248,8 +248,8 @@ final class AppHookInboxTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true)).batches.isEmpty)
     }
 
-    func testAFailingRunIsRetriedAndRecordsTheError() {
-        let hooks = make()
+    func testAFailingRunIsRetriedAndRecordsTheError() throws {
+        let hooks = try make()
         _ = hooks.create(event: "message_received", instructions: "Tell me", title: nil, agent: nil, chats: nil, reportTo: "1-2")
         var attempts = 0
         let ran = expectation(description: "second attempt")

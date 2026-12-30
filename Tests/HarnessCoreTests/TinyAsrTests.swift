@@ -492,7 +492,7 @@ final class TinyAsrTests: XCTestCase {
         func check(_ manifest: String?) throws -> (Int32, String) {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tinyasr-rust-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: folder) }
+            defer { FileManager.default.removeIfPresent(at: folder) }
             if let manifest {
                 try manifest.write(to: folder.appendingPathComponent("Cargo.toml"), atomically: true, encoding: .utf8)
             }
@@ -520,7 +520,7 @@ final class TinyAsrTests: XCTestCase {
         func flags(_ library: String) throws -> String {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tinyasr-events-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder.appendingPathComponent("src"), withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: folder) }
+            defer { FileManager.default.removeIfPresent(at: folder) }
             try library.write(to: folder.appendingPathComponent("src/lib.rs"), atomically: true, encoding: .utf8)
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -564,7 +564,7 @@ final class TinyAsrTests: XCTestCase {
             let script = HarnessPlugins.maintenanceScript(for: plugin)
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("tinyasr-\(UUID().uuidString).sh")
             try script.write(to: url, atomically: true, encoding: .utf8)
-            defer { try? FileManager.default.removeItem(at: url) }
+            defer { FileManager.default.removeIfPresent(at: url) }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = ["-n", url.path]

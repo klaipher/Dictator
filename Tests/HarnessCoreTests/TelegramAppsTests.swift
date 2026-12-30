@@ -3,19 +3,19 @@ import XCTest
 @testable import HarnessCore
 
 final class TelegramAppsTests: XCTestCase {
-    private var root: URL!
-
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("TelegramAppsTests-\(UUID().uuidString)")
+        _root = FileManager.default.temporaryDirectory.appendingPathComponent("TelegramAppsTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: try root)
     }
 
     private func makeApp(_ name: String, identifier: String = TelegramApps.bundleIdentifier, build: String, version: String = "12.10", localAgent: Bool = false, appStore: Bool = false) throws -> URL {
-        let url = root.appendingPathComponent("\(name).app")
+        let url = try root.appendingPathComponent("\(name).app")
         let contents = url.appendingPathComponent("Contents")
         try FileManager.default.createDirectory(at: contents.appendingPathComponent("Resources"), withIntermediateDirectories: true)
         let info: [String: Any] = ["CFBundleIdentifier": identifier, "CFBundleVersion": build, "CFBundleShortVersionString": version]
@@ -51,7 +51,7 @@ final class TelegramAppsTests: XCTestCase {
         let desktop = try XCTUnwrap(TelegramApps.app(at: makeApp("Telegram Desktop", identifier: "com.tdesktop.Telegram", build: "1.2", localAgent: true)))
         XCTAssertFalse(desktop.isHarness)
         XCTAssertEqual(desktop.title, "Telegram Desktop")
-        XCTAssertNil(TelegramApps.app(at: root.appendingPathComponent("Missing.app")))
+        XCTAssertNil(TelegramApps.app(at: try root.appendingPathComponent("Missing.app")))
     }
 
     func testReadsAppStoreReceipt() throws {

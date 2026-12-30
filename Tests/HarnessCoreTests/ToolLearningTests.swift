@@ -126,7 +126,7 @@ final class ToolLearningTests: XCTestCase {
 
     func testSuccessfulToolDropsOnlyItsFailureOnlyLessonsAcrossRestarts() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let learning = ToolLearning(url: url, catalog: [:])
         let request = "show the last messages from Mom"
         let failure = bridged("fail", "mcp__telegram__get_messages", "{}", #"{"error":"lookup failed"}"#)
@@ -188,7 +188,7 @@ final class ToolLearningTests: XCTestCase {
 
     func testOldProfilesWithSuccessesAndSavedServiceFailures() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let store = ToolLearning(url: url, catalog: [:])
         let request = "check the widget"
         let tool = "widgets_check_widget"
@@ -254,7 +254,7 @@ final class ToolLearningTests: XCTestCase {
 
     func testAChangedToolSchemaDropsItsLessonsAndShortcuts() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let recipes = TurnRecipes(url: nil)
         let learning = ToolLearning(url: url, recipes: recipes, catalog: ["telegram_get_messages": "v1", "tasks_set_timer": "t1"])
         turn(learning, user: "show the last messages from Mom", calls: messagesFailThenWork("1"))
@@ -378,7 +378,7 @@ final class ToolLearningTests: XCTestCase {
 
     func testLessonsAndProfilesPersist() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let learning = ToolLearning(url: url, catalog: [:])
         turn(learning, user: "show the last messages from Mom", calls: messagesFailThenWork("1"))
         let reloaded = ToolLearning(url: url, catalog: [:])
@@ -395,9 +395,9 @@ final class ToolLearningTests: XCTestCase {
     func testAnUnreadableFileStartsEmpty() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
         defer {
-            try? FileManager.default.removeItem(at: url)
+            FileManager.default.removeIfPresent(at: url)
             for file in (try? FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? [] where file.lastPathComponent.hasPrefix(url.deletingPathExtension().lastPathComponent + ".unreadable") {
-                try? FileManager.default.removeItem(at: file)
+                FileManager.default.removeIfPresent(at: file)
             }
         }
         try Data("{broken".utf8).write(to: url)
@@ -546,7 +546,7 @@ final class ToolLearningTests: XCTestCase {
 
     func testTurningLessonsOffKeepsLearningButSendsNothing() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-learning-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let recipes = TurnRecipes(url: nil)
         let learning = ToolLearning(url: url, recipes: recipes, catalog: [:])
         let timer = bridged("t", "mcp_tasks_set_timer", #"{"seconds": 10}"#, ok)

@@ -47,7 +47,7 @@ final class ToolAttributionTests: XCTestCase {
     }
 
     private func begin(_ link: AgentLink, _ chat: String, _ text: String) {
-        Thread.detachNewThread { _ = try? link.message(chat: chat, text: text, onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: chat, text: text, onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: chat) })
         addTeardownBlock {
             _ = link.cancel(chat: chat)
@@ -409,7 +409,7 @@ final class ToolAttributionTests: XCTestCase {
     func testACallThatAStoppedJobAndAChatBothHaveAStepForIsRefusedWithoutTakingEither() {
         let (link, _) = oneChat()
         let job = "background-task-7-1700000000"
-        Thread.detachNewThread { _ = try? link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: job) })
         addTeardownBlock {
             _ = link.cancel(chat: job)
@@ -452,7 +452,7 @@ final class ToolAttributionTests: XCTestCase {
         XCTAssertTrue(waitFor { !link.isRunning(chat: "42") })
         XCTAssertEqual(link.activeCaller(tool: "send_message", wait: 0.3, resolve: { $0 }).session, "42", "nobody is answering, so the last chat it is")
         let job = "background-task-7-1700000000"
-        Thread.detachNewThread { _ = try? link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: job) })
         addTeardownBlock {
             _ = link.cancel(chat: job)
@@ -583,7 +583,7 @@ final class ToolAttributionTests: XCTestCase {
     func testACallThatMatchesAStepOfAStoppedJobDoesNotRun() {
         let (link, _) = oneChat()
         let job = "background-task-7-1700000000"
-        Thread.detachNewThread { _ = try? link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: job) })
         addTeardownBlock {
             _ = link.cancel(chat: job)
@@ -600,7 +600,7 @@ final class ToolAttributionTests: XCTestCase {
     func testAStepThatNamesNoToolDecidesNothingWhileAStoppedJobMayBeCalling() {
         let (link, _) = oneChat()
         let job = "background-task-7-1700000000"
-        Thread.detachNewThread { _ = try? link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: job, text: "a job", remember: false, onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: job) })
         addTeardownBlock {
             _ = link.cancel(chat: job)

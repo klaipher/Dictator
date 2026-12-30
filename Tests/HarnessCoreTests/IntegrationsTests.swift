@@ -22,7 +22,7 @@ final class IntegrationsTests: XCTestCase {
 
     func testBuiltInSetupsAreValidBashAndWriteValidPython() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         for plugin in Integrations.builtIn {
             let (syntax, message) = try run(["bash", "-n"], input: plugin.setup)
             XCTAssertEqual(syntax, 0, "\(plugin.id): \(message)")
@@ -51,7 +51,7 @@ final class IntegrationsTests: XCTestCase {
 
     func testXHelperWaitsOutAShortRateLimitAndReportsALongOne() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("x-plugin-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let x = try XCTUnwrap(Integrations.builtIn.first { $0.id == "x" })
         XCTAssertEqual(try run(["env", "HOME=\(home.path)", "bash", "-e"], input: x.setup).0, 0)
         let helper = home.appendingPathComponent(".local/bin/x").path
@@ -100,7 +100,7 @@ final class IntegrationsTests: XCTestCase {
 
     func testCustomPluginsAreValidatedPersistedAndRemoved() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("integrations-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let integrations = Integrations(url: url, journal: Journal(url: nil))
         XCTAssertThrowsError(try integrations.create(id: "Bad Id", name: "x", summary: "", secrets: [], setup: "", guide: "g").get())
         XCTAssertThrowsError(try integrations.create(id: "gmail", name: "x", summary: "", secrets: [], setup: "", guide: "g").get())
@@ -123,7 +123,7 @@ final class IntegrationsTests: XCTestCase {
     func testAnExistingCustomCalendarCannotDuplicateTheBuiltInConnection() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let storage = directory.appendingPathComponent("integrations.json")
         let custom: [String: Any] = ["id": "googlecalendar", "name": "Old custom plugin", "summary": "", "secrets": [], "setup": "", "guide": "", "custom": true]
         try JSONSerialization.data(withJSONObject: ["custom": [custom], "installed": [:]]).write(to: storage)
@@ -136,7 +136,7 @@ final class IntegrationsTests: XCTestCase {
 
     func testBridgeScriptCompilesAndKnowsThePluginsService() throws {
         let script = FileManager.default.temporaryDirectory.appendingPathComponent("harness_mcp-\(UUID().uuidString).py")
-        defer { try? FileManager.default.removeItem(at: script) }
+        defer { FileManager.default.removeIfPresent(at: script) }
         try GuestFiles.harnessMCP.write(to: script, atomically: true, encoding: .utf8)
         let (status, output) = try run(["python3", "-m", "py_compile", script.path])
         XCTAssertEqual(status, 0, output)
@@ -146,7 +146,7 @@ final class IntegrationsTests: XCTestCase {
 
     func testWidgetRunnerInstallsAPluginInUserSpace() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("runner-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let script = home.appendingPathComponent("runner.py")
         try GuestWidgets.server.write(to: script, atomically: true, encoding: .utf8)

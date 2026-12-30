@@ -2,10 +2,10 @@ import XCTest
 @testable import HarnessCore
 
 final class MacFilesTests: XCTestCase {
-    var home: URL!
-
+    var _home: URL?
+    var home: URL { get throws { try XCTUnwrap(_home) } }
     override func setUpWithError() throws {
-        home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+        _home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
         try FileManager.default.createDirectory(at: home.appendingPathComponent("render"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".ssh"), withIntermediateDirectories: true)
         try Data("png".utf8).write(to: home.appendingPathComponent("render/cat.png"))
@@ -14,29 +14,29 @@ final class MacFilesTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: home)
+        FileManager.default.removeIfPresent(at: try home)
     }
 
-    func testGrantsMatchOnlyTheExactResolvedFile() {
-        let gate = MacFileGate(home: home.path)
-        gate.grantHostProduced(home.path + "/render/cat.png")
-        XCTAssertTrue(gate.isGranted(home.path + "/render/cat.png"))
-        XCTAssertFalse(gate.isGranted(home.path + "/render"))
-        XCTAssertFalse(gate.isGranted(home.path + "/render/other.png"))
-        XCTAssertFalse(gate.isGranted(home.path + "/render/nested/cat.png"))
-        XCTAssertFalse(gate.isGranted(home.path + "/notes.txt"))
+    func testGrantsMatchOnlyTheExactResolvedFile() throws {
+        let gate = MacFileGate(home: try home.path)
+        gate.grantHostProduced(try home.path + "/render/cat.png")
+        XCTAssertTrue(gate.isGranted(try home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/render"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/render/other.png"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/render/nested/cat.png"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/notes.txt"))
     }
 
-    func testAGrantedFolderOpensNothingBelowIt() {
-        let gate = MacFileGate(home: home.path)
-        gate.grantHostProduced(home.path + "/render")
-        XCTAssertFalse(gate.isGranted(home.path + "/render/cat.png"))
-        XCTAssertFalse(gate.isGranted(home.path + "/render/deeper/cat.png"))
+    func testAGrantedFolderOpensNothingBelowIt() throws {
+        let gate = MacFileGate(home: try home.path)
+        gate.grantHostProduced(try home.path + "/render")
+        XCTAssertFalse(gate.isGranted(try home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/render/deeper/cat.png"))
     }
 
     func testAGrantedPathThatBecomesALinkDoesNotOpenItsTarget() throws {
-        let gate = MacFileGate(home: home.path)
-        gate.grantHostProduced(home.path + "/render/cat.png")
+        let gate = MacFileGate(home: try home.path)
+        gate.grantHostProduced(try home.path + "/render/cat.png")
         try FileManager.default.removeItem(at: home.appendingPathComponent("render/cat.png"))
         try FileManager.default.createSymbolicLink(atPath: home.path + "/render/cat.png", withDestinationPath: home.path + "/notes.txt")
         let resolved = try gate.check(home.path + "/render/cat.png").get()
@@ -44,16 +44,16 @@ final class MacFilesTests: XCTestCase {
         XCTAssertFalse(gate.isGranted(resolved.path))
     }
 
-    func testOldGrantsExpire() {
+    func testOldGrantsExpire() throws {
         var now = Date()
-        let gate = MacFileGate(home: home.path) { now }
-        gate.grantHostProduced(home.path + "/render/cat.png")
+        let gate = MacFileGate(home: try home.path) { now }
+        gate.grantHostProduced(try home.path + "/render/cat.png")
         now = now.addingTimeInterval(MacFileGate.memory + 1)
-        XCTAssertFalse(gate.isGranted(home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(try home.path + "/render/cat.png"))
     }
 
     func testPrivateFoldersAndMissingFilesAreRefused() throws {
-        let gate = MacFileGate(home: home.path)
+        let gate = MacFileGate(home: try home.path)
         XCTAssertEqual(try gate.check(home.path + "/render/cat.png").get().lastPathComponent, "cat.png")
         XCTAssertThrowsError(try gate.check(home.path + "/.ssh/id_ed25519").get())
         XCTAssertThrowsError(try gate.check(home.path + "/render/../.ssh/id_ed25519").get())
@@ -67,14 +67,14 @@ final class MacFilesTests: XCTestCase {
     }
 
     func testAMissingFileErrorEchoesTheGivenPathWithoutTheHomeFolder() throws {
-        let gate = MacFileGate(home: home.path)
+        let gate = MacFileGate(home: try home.path)
         let name = "definitely-missing-\(UUID().uuidString)"
         guard case let .failure(failure) = gate.check("~/\(name)") else {
             return XCTFail("a missing file must be refused")
         }
         XCTAssertTrue(failure.message.contains("~/definitely-missing"))
         XCTAssertTrue(failure.message.contains(name))
-        XCTAssertFalse(failure.message.contains(home.path))
+        XCTAssertFalse(failure.message.contains(try home.path))
     }
 
     private func makeSharedFolder() throws -> URL {
@@ -99,7 +99,7 @@ final class MacFilesTests: XCTestCase {
 
     func testAToolResultNamingAFolderDoesNotOpenFilesBelowIt() throws {
         let folder = try makeSharedFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         var asked: [String] = []
         let servers = try makeServers(echoIn: folder) { asked.append($0) }
         defer { servers.stopAll() }
@@ -113,7 +113,7 @@ final class MacFilesTests: XCTestCase {
 
     func testPathsInAgentSuppliedArgumentsDoNotOpenFiles() throws {
         let folder = try makeSharedFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         var asked: [String] = []
         let servers = try makeServers(echoIn: folder) { asked.append($0) }
         defer { servers.stopAll() }
@@ -125,7 +125,7 @@ final class MacFilesTests: XCTestCase {
 
     func testAnExactFileNamedInAToolResultDoesNotOpenIt() throws {
         let folder = try makeSharedFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         var asked: [String] = []
         let servers = try makeServers(echoIn: folder) { asked.append($0) }
         defer { servers.stopAll() }
@@ -136,7 +136,7 @@ final class MacFilesTests: XCTestCase {
 
     func testAHostProducedFileIsFetchedWithoutAskingButNothingAroundIt() throws {
         let folder = try makeSharedFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         var asked: [String] = []
         let servers = try makeServers(echoIn: folder) { asked.append($0) }
         defer { servers.stopAll() }
@@ -150,7 +150,7 @@ final class MacFilesTests: XCTestCase {
 
     func testAFileApprovalIsNeverRememberedForOtherFiles() throws {
         let folder = try makeSharedFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let servers = MacMCPServers(url: nil, journal: Journal(url: nil))
         var asked: [MacConfirmation] = []
         servers.confirm = { confirmation in
@@ -173,7 +173,7 @@ final class MacFilesTests: XCTestCase {
         XCTAssertTrue(asked.isEmpty)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("harness-\(UUID().uuidString).txt").resolvingSymlinksInPath()
         try Data("hello".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         XCTAssertThrowsError(try servers.fetchFile(file.path).get())
         if file.path.hasPrefix("/private/tmp") || file.path.hasPrefix(NSHomeDirectory()) {
             XCTAssertEqual(asked, [file.path])

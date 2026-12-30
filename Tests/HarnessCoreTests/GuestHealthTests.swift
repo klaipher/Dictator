@@ -33,7 +33,7 @@ final class GuestHealthTests: XCTestCase {
 
     func testSkillRepairAddsFrontMatterOnlyWhereMissing() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("skills-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let broken = root.appendingPathComponent("devops/github")
         let fine = root.appendingPathComponent("video")
         try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)

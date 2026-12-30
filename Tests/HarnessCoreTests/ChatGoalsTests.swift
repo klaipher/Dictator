@@ -353,7 +353,7 @@ final class ChatGoalsTests: XCTestCase {
 
     func testAGoalSurvivesARestart() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("goals-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let fake = Fake()
         fake.busy = true
         let goals = fake.goals(url: url)
@@ -375,7 +375,7 @@ final class ChatGoalsTests: XCTestCase {
     func testResetForgetsTheCurrentAndPreviousGoalsAcrossRestart() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("goal-reset-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("goals.json")
         let goals = ChatGoals(url: url, journal: Journal(url: nil))
         goals.set(chat: "11", key: "11", agent: nil, condition: "previous fixture goal", turns: 2, seconds: 60)

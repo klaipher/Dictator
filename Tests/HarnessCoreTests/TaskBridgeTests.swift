@@ -7,7 +7,6 @@ final class TaskBridgeTests: XCTestCase {
     private var proxy: ProxyServer!
     private var agents: CustomAgents!
     private var scriptURL: URL!
-
     override func setUpWithError() throws {
         agents = CustomAgents(url: nil, journal: Journal(url: nil))
         _ = try agents.create(name: "Researcher", instructions: "Find facts about hotels and prices. Cite sources.").get()
@@ -41,9 +40,9 @@ final class TaskBridgeTests: XCTestCase {
         try GuestFiles.harnessMCP.write(to: scriptURL, atomically: true, encoding: .utf8)
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         close(listenFd)
-        try? FileManager.default.removeItem(at: scriptURL)
+        FileManager.default.removeIfPresent(at: scriptURL)
     }
 
     private func runServer(_ messages: [[String: Any]], arguments: [String]) throws -> [[String: Any]] {

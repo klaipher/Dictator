@@ -31,7 +31,7 @@ final class OnDeviceTimeoutTests: XCTestCase {
 final class MediaToolsTests: XCTestCase {
     func testAnotherAnalysisCannotRemoveAnInUseUpload() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let handler = MediaToolHandler(journal: Journal(url: nil), directory: directory)
         let upload = "fixture1234"
         let args = ToolArguments(try JSONSerialization.data(withJSONObject: ["upload": upload, "name": "clip.mov"]))
@@ -249,7 +249,7 @@ final class MediaToolsTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("media-tests-\(UUID().uuidString)")
         let video = directory.appendingPathExtension("mov")
         try MediaToolsTests.writeVideo(to: video, frames: 6, size: CGSize(width: 320, height: 240))
-        defer { try? FileManager.default.removeItem(at: video) }
+        defer { FileManager.default.removeIfPresent(at: video) }
         let data = try Data(contentsOf: video)
         let handler = MediaToolHandler(journal: Journal(url: nil), directory: directory)
         let token = "abcdef0123456789"
@@ -272,7 +272,7 @@ final class MediaToolsTests: XCTestCase {
     func testAbandonedMediaUploadExpiresWithoutAnotherRequest() throws {
         let manager = FileManager.default
         let directory = manager.temporaryDirectory.appendingPathComponent("media-expiry-\(UUID().uuidString)")
-        defer { try? manager.removeItem(at: directory) }
+        defer { manager.removeIfPresent(at: directory) }
         let handler = MediaToolHandler(journal: Journal(url: nil), directory: directory, sweepInterval: 0.02)
         func upload(_ name: String) throws -> URL {
             let body = try JSONSerialization.data(withJSONObject: [
@@ -301,7 +301,7 @@ final class MediaToolsTests: XCTestCase {
 
     func testRepeatedVideoSamplesReuseAnalysisAtTheSameSourceTime() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("media-\(UUID().uuidString).mov")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Self.writeVideo(to: url, frames: 6, size: CGSize(width: 320, height: 240))
         var analyzed = 0
         let result = try offMain {
@@ -349,7 +349,7 @@ final class MediaToolsTests: XCTestCase {
     func testSpeechIsTranscribedOnDevice() throws {
         try XCTSkipUnless(OnDeviceAI.speechAvailable, "speech recognition unavailable")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("speech-\(UUID().uuidString).aiff")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
         say.arguments = ["-v", "Samantha", "-o", url.path, "Hello harness, the meeting starts at nine tomorrow."]
@@ -365,7 +365,7 @@ final class MediaToolsTests: XCTestCase {
     }
 
     static func writeVideo(to url: URL, frames: Int, size: CGSize) throws {
-        try? FileManager.default.removeItem(at: url)
+        FileManager.default.removeIfPresent(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB, kCVPixelBufferWidthKey as String: Int(size.width), kCVPixelBufferHeightKey as String: Int(size.height)])

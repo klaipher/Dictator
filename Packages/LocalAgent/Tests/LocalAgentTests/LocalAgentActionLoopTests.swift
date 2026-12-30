@@ -27,7 +27,7 @@ private final class ClosingServer {
         let stopped = self.stopped
         Thread.detachNewThread {
             while !stopped.with({ $0 }) {
-                var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                var descriptor = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
                 if poll(&descriptor, 1, 20) > 0 {
                     let client = accept(fd, nil, nil)
                     if client >= 0 {
@@ -63,7 +63,7 @@ final class LocalAgentActionLoopTests: LocalAgentTestCase {
         let directory = (NSTemporaryDirectory() as NSString).appendingPathComponent("la-loop-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         defer {
-            try? FileManager.default.removeItem(atPath: directory)
+            FileManager.default.removeIfPresent(atPath: directory)
         }
         let path = (directory as NSString).appendingPathComponent("agent.sock")
         let service = LocalAgentActionService()
@@ -93,7 +93,7 @@ final class LocalAgentActionLoopTests: LocalAgentTestCase {
         let directory = (NSTemporaryDirectory() as NSString).appendingPathComponent("la-loop-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         defer {
-            try? FileManager.default.removeItem(atPath: directory)
+            FileManager.default.removeIfPresent(atPath: directory)
         }
         let path = (directory as NSString).appendingPathComponent("agent.sock")
         let server = ClosingServer(path: path)

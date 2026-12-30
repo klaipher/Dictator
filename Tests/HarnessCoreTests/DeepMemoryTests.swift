@@ -191,7 +191,7 @@ final class DeepMemoryTests: XCTestCase {
     func testRebuildAfterDataLossResendsEverything() throws {
         let server = FakeHindsight()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("deep-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let old = Date().addingTimeInterval(-86400)
         let memory = makeMemory(turns: (0 ..< 4).map { ("1:100", old.addingTimeInterval(Double($0))) })
         let first = DeepMemory(stateURL: url, journal: Journal(url: nil)) { try server.connect() }
@@ -328,7 +328,7 @@ final class DeepMemoryTests: XCTestCase {
 
     func testHowFastDeepMemoryAnswersIsRememberedAcrossRestarts() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("deep-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("deep-memory.json")
         let first = DeepMemory(stateURL: url, journal: Journal(url: nil), connect: { throw HarnessFailure("no vm") })
         XCTAssertEqual(first.contextWait, DeepMemory.contextTimeout, "with nothing known yet, messages wait")
@@ -499,7 +499,7 @@ final class UsageLogTests: XCTestCase {
 
     func testReopeningUsageLogPersistsExpiryWithoutAnotherEvent() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let file = directory.appendingPathComponent("usage.json")
         let journal = Journal(url: nil)
         let log = UsageLog(url: file, journal: journal, now: { self.clock })

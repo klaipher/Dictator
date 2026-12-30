@@ -151,11 +151,11 @@ final class AIShortcutRunnerTests: LocalAgentTestCase {
         XCTAssertEqual(host.actions.first?.1["chat"] as? Int64, 42)
     }
 
-    func testFocusedRunWorksOnTheRepliedMessageOnly() {
+    func testFocusedRunWorksOnTheRepliedMessageOnly() throws {
         let host = Host()
         let quote = AIAssistantRecord.Quote(peer: 42, namespace: 0, id: 7, chat: "News", author: "Anna", text: "KuCoin leaves Russia")
         var outcome: AIShortcutOutcome?
-        AIShortcutRunner(shortcut: AIShortcutSuggester.template("factcheck")!.shortcut, chat: ("News", 42), host: host, focus: quote).start { outcome = $0 }
+        AIShortcutRunner(shortcut: try XCTUnwrap(AIShortcutSuggester.template("factcheck")).shortcut, chat: ("News", 42), host: host, focus: quote).start { outcome = $0 }
         XCTAssertEqual(outcome, .finished("answer"))
         XCTAssertEqual(host.actions.map(\.0), ["get_messages"], "only the picked message is fetched")
         XCTAssertEqual(host.actions[0].1["message_ids"] as? [Int], [7])
@@ -164,11 +164,11 @@ final class AIShortcutRunnerTests: LocalAgentTestCase {
         XCTAssertTrue(host.asked[0].0.contains("Anna (message 7): KuCoin leaves Russia"))
     }
 
-    func testShortcutOnAnAssistantChatMessageUsesItsTextWithoutFetching() {
+    func testShortcutOnAnAssistantChatMessageUsesItsTextWithoutFetching() throws {
         let host = Host()
         let quote = AIAssistantRecord.Quote(peer: 9_990_777_001, namespace: AIAssistantRecord.Quote.assistantNamespace, id: 12, chat: "Trip plans", author: "AI Assistant", text: "Book the 9:40 train to Lyon")
         var outcome: AIShortcutOutcome?
-        AIShortcutRunner(shortcut: AIShortcutSuggester.template("factcheck")!.shortcut, chat: ("Trip plans", 42), host: host, focus: quote).start { outcome = $0 }
+        AIShortcutRunner(shortcut: try XCTUnwrap(AIShortcutSuggester.template("factcheck")).shortcut, chat: ("Trip plans", 42), host: host, focus: quote).start { outcome = $0 }
         XCTAssertEqual(outcome, .finished("answer"))
         XCTAssertTrue(host.actions.isEmpty, "nothing is fetched from Telegram: \(host.actions.map(\.0))")
         XCTAssertEqual(host.asked.count, 1)
@@ -192,11 +192,11 @@ final class AIShortcutRunnerTests: LocalAgentTestCase {
         }
     }
 
-    func testWriteRunsOneModelCallOnTheFetchedDataWithoutTheAgent() {
+    func testWriteRunsOneModelCallOnTheFetchedDataWithoutTheAgent() throws {
         let host = Host()
         host.results["read_messages"] = .success(["messages": [["from": "Anna", "text": "lunch at 2?"]]])
         host.replies = ["Anna asks about lunch at 2."]
-        let summary = AIShortcutSuggester.template("summary")!.shortcut
+        let summary = try XCTUnwrap(AIShortcutSuggester.template("summary")).shortcut
         var outcome: AIShortcutOutcome?
         AIShortcutRunner(shortcut: summary, chat: ("Anna", 42), host: host).start { outcome = $0 }
         XCTAssertEqual(outcome, .finished("Anna asks about lunch at 2."))
@@ -215,7 +215,7 @@ final class AIShortcutRunnerTests: LocalAgentTestCase {
         let empty = Host()
         empty.results["search_messages"] = .success(["messages": [Any]()])
         var linksOutcome: AIShortcutOutcome?
-        AIShortcutRunner(shortcut: AIShortcutSuggester.template("links")!.shortcut, chat: ("Anna", 42), host: empty).start { linksOutcome = $0 }
+        AIShortcutRunner(shortcut: try XCTUnwrap(AIShortcutSuggester.template("links")).shortcut, chat: ("Anna", 42), host: empty).start { linksOutcome = $0 }
         guard case .failed = linksOutcome else {
             return XCTFail("no links stops before spending tokens")
         }
@@ -398,7 +398,7 @@ final class AIShortcutStoreTests: LocalAgentTestCase {
     func testStartersAreAddedToEveryChatOnce() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("shortcuts.json")
         AIAssistantTestStorage.configure(file.deletingLastPathComponent())
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: file.deletingLastPathComponent()) }
         let store = AIShortcutStore(file: file)
         let titles = ["Fact-check", "Summary", "What did I miss", "Draft reply"]
         XCTAssertEqual(store.shortcuts.map(\.title), titles)
@@ -417,7 +417,7 @@ final class AIShortcutStoreTests: LocalAgentTestCase {
     func testStartersSkipOnesTheUserAlreadyHasUnderTheSameName() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("shortcuts.json")
         AIAssistantTestStorage.configure(file.deletingLastPathComponent())
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: file.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let mine = #"{"shortcuts":[{"id":"mine","title":"Fact-check","icon":"🔎","script":"ask: check {{chat}}","created":0,"updated":0}],"pins":{"all":["mine"]},"hidden":{},"usage":{},"repeats":{}}"#
         try Data(mine.utf8).write(to: file)
@@ -446,7 +446,7 @@ final class AIShortcutStoreTests: LocalAgentTestCase {
     func testLibraryPinsAndPersistence() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("shortcuts.json")
         AIAssistantTestStorage.configure(file.deletingLastPathComponent())
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: file.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("{\"shortcuts\":[],\"pins\":{},\"hidden\":{},\"usage\":{},\"repeats\":{},\"startersAdded\":true}".utf8).write(to: file)
         let store = AIShortcutStore(file: file)
@@ -485,7 +485,7 @@ final class AIShortcutStoreTests: LocalAgentTestCase {
     func testPinsFromSeparateChatsMergeIntoOneListForAllChats() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("shortcuts.json")
         AIAssistantTestStorage.configure(file.deletingLastPathComponent())
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: file.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let legacy = #"{"shortcuts":[{"id":"a","title":"A","icon":"","script":"say: a","created":0,"updated":0}],"pins":{"peer:2":["template-summary","a"],"peer:1":["a"],"chat:3":["template-factcheck"]},"hidden":{},"usage":{},"repeats":{}}"#
         try Data(legacy.utf8).write(to: file)
@@ -549,7 +549,7 @@ final class AIShortcutEditingTests: LocalAgentTestCase {
         XCTAssertEqual(saved.script, "write: Plan my week")
         XCTAssertEqual(store.pinned.map(\.id), [saved.id])
 
-        let starter = AIShortcutSuggester.template("summary")!.shortcut
+        let starter = try XCTUnwrap(AIShortcutSuggester.template("summary")).shortcut
         store.pin(starter.id)
         let adopted = try AIShortcutEditing.save(starter, title: "My summary", icon: "", script: starter.script, in: store, showInChats: true, tools: LocalAgentCatalog.tools).get()
         XCTAssertNotEqual(adopted.id, starter.id, "an edited starter becomes the user's own shortcut")
@@ -565,10 +565,10 @@ final class AIShortcutEditingTests: LocalAgentTestCase {
 }
 
 final class AIShortcutLibraryTests: LocalAgentTestCase {
-    func testLibraryRowsAndStarters() {
+    func testLibraryRowsAndStarters() throws {
         let store = AIShortcutStore(file: nil)
         XCTAssertEqual(store.starters.count, AIShortcutSuggester.templates.count)
-        let summary = AIShortcutSuggester.template("summary")!.shortcut
+        let summary = try XCTUnwrap(AIShortcutSuggester.template("summary")).shortcut
         store.save(summary)
         XCTAssertFalse(store.starters.contains { $0.script == summary.script }, "a starter the user saved isn't offered twice")
         XCTAssertEqual(store.starters.count, AIShortcutSuggester.templates.count - 1)

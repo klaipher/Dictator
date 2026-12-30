@@ -4,11 +4,11 @@ import XCTest
 final class AIAssistantActivityFactsTests: LocalAgentTestCase {
     private static let goalPrefix = "◎ Goal · "
 
-    private func card(_ fields: [String: Any], steps: Int = 3) -> String {
+    private func card(_ fields: [String: Any], steps: Int = 3) throws -> String {
         var object = fields
         object["steps"] = (0 ..< steps).map { ["t": "Reading messages", "e": "💬", "d": "Work Team · 20 messages", "s": 1, "k": "telegram.read_messages#\($0)"] as [String: Any] }
         object["total"] = steps
-        return String(decoding: try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
+        return String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
     }
 
     private func object(_ data: String) -> [String: Any]? {
@@ -23,31 +23,33 @@ final class AIAssistantActivityFactsTests: LocalAgentTestCase {
     }
 
     private var corpus: [String] {
-        return [
-            card(["state": "running", "start": 1_700_000_000]),
-            card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "ti": "Catching up on Work Team"]),
-            card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "task": 7]),
-            card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "task": NSNull()]),
-            card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "keep": 1]),
-            card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "ti": AIAssistantActivityFactsTests.goalPrefix + "ship it"]),
-            card(["state": "done", "start": 1_700_000_000, "end": "1700000030"]),
-            card(["state": "done", "start": 1_700_000_000]),
-            card(["state": "stopped", "start": 1_700_000_000, "end": 1_700_000_030, "continue": 12]),
-            card(["state": "failed", "start": 1_700_000_000, "end": 1_700_000_030, "ti": "Не получилось 🙈"]),
-            card(["state": 1, "ti": 2, "task": "seven", "continue": "x"]),
-            "{\"state\":\"runn\\u0069ng\"}",
-            "{\"state\": \"running\", \"steps\": []}",
-            "{\"state\":\"done\",\"end\":1700000030}",
-            "[1, 2, 3]",
-            "{\"state\":\"done\"",
-            "not json",
-            ""
-        ]
+        get throws {
+            return [
+                try card(["state": "running", "start": 1_700_000_000]),
+                try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "ti": "Catching up on Work Team"]),
+                try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "task": 7]),
+                try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "task": NSNull()]),
+                try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "keep": 1]),
+                try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030, "ti": AIAssistantActivityFactsTests.goalPrefix + "ship it"]),
+                try card(["state": "done", "start": 1_700_000_000, "end": "1700000030"]),
+                try card(["state": "done", "start": 1_700_000_000]),
+                try card(["state": "stopped", "start": 1_700_000_000, "end": 1_700_000_030, "continue": 12]),
+                try card(["state": "failed", "start": 1_700_000_000, "end": 1_700_000_030, "ti": "Не получилось 🙈"]),
+                try card(["state": 1, "ti": 2, "task": "seven", "continue": "x"]),
+                "{\"state\":\"runn\\u0069ng\"}",
+                "{\"state\": \"running\", \"steps\": []}",
+                "{\"state\":\"done\",\"end\":1700000030}",
+                "[1, 2, 3]",
+                "{\"state\":\"done\"",
+                "not json",
+                ""
+            ]
+        }
     }
 
-    func testFactsReadFromMemoryAreTheFactsOfAFreshParse() {
+    func testFactsReadFromMemoryAreTheFactsOfAFreshParse() throws {
         AIAssistantActivityFacts.forgetAll()
-        for data in corpus {
+        for data in try corpus {
             let parsed = AIAssistantActivityFacts.parse(data)
             for _ in 0 ..< 3 {
                 XCTAssertEqual(AIAssistantActivityFacts.read(data), parsed, data)
@@ -65,33 +67,33 @@ final class AIAssistantActivityFactsTests: LocalAgentTestCase {
                 XCTAssertEqual(facts?.isFinishedTurn(now: now, settle: 1, goalPrefix: AIAssistantActivityFactsTests.goalPrefix) == true, oldFinishedTurn(data, now: now), "\(data) at \(now)")
             }
         }
-        XCTAssertEqual(AIAssistantActivityFacts.read(corpus[0])?.isRunning, true)
-        XCTAssertEqual(AIAssistantActivityFacts.read(corpus[11])?.isRunning, true, "an escaped letter is still the same word")
-        XCTAssertEqual(AIAssistantActivityFacts.read(corpus[3])?.hasTask, true, "a task that is null is still a task key")
-        XCTAssertNil(AIAssistantActivityFacts.read(corpus[3])?.task)
-        XCTAssertEqual(AIAssistantActivityFacts.read(corpus[8])?.continueTarget, 12)
+        XCTAssertEqual(AIAssistantActivityFacts.read(try corpus[0])?.isRunning, true)
+        XCTAssertEqual(AIAssistantActivityFacts.read(try corpus[11])?.isRunning, true, "an escaped letter is still the same word")
+        XCTAssertEqual(AIAssistantActivityFacts.read(try corpus[3])?.hasTask, true, "a task that is null is still a task key")
+        XCTAssertNil(AIAssistantActivityFacts.read(try corpus[3])?.task)
+        XCTAssertEqual(AIAssistantActivityFacts.read(try corpus[8])?.continueTarget, 12)
     }
 
-    func testAFinishedCardIsParsedOnceAndARunningOneIsNeverKept() {
+    func testAFinishedCardIsParsedOnceAndARunningOneIsNeverKept() throws {
         AIAssistantActivityFacts.forgetAll()
-        let done = card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030])
+        let done = try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_030])
         for _ in 0 ..< 5 {
             _ = AIAssistantActivityFacts.read(done)
         }
         XCTAssertEqual(AIAssistantActivityFacts.rememberedCount, 1)
         for second in 0 ..< 50 {
-            _ = AIAssistantActivityFacts.read(card(["state": "running", "start": 1_700_000_000 + second]))
+            _ = AIAssistantActivityFacts.read(try card(["state": "running", "start": 1_700_000_000 + second]))
         }
         XCTAssertEqual(AIAssistantActivityFacts.rememberedCount, 1, "a running card changes with every step, so keeping each version would only hold dead text")
         _ = AIAssistantActivityFacts.read("not json")
         XCTAssertEqual(AIAssistantActivityFacts.rememberedCount, 2, "text that isn't a card is not parsed again either")
     }
 
-    func testTheMemoryOfCardsIsBounded() {
+    func testTheMemoryOfCardsIsBounded() throws {
         AIAssistantActivityFacts.forgetAll()
         for second in 0 ..< AIAssistantActivityFacts.remembered + 40 {
-            let data = card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_000 + second], steps: 1)
-            XCTAssertEqual(AIAssistantActivityFacts.read(data)?.end, Int32(1_700_000_000 + second))
+            let data = try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_000 + second], steps: 1)
+            XCTAssertEqual(AIAssistantActivityFacts.read(data)?.end, Int32(clamping: 1_700_000_000 + second))
         }
         XCTAssertLessThanOrEqual(AIAssistantActivityFacts.rememberedCount, AIAssistantActivityFacts.remembered)
         XCTAssertGreaterThan(AIAssistantActivityFacts.rememberedCount, 0)
@@ -123,9 +125,9 @@ final class AIAssistantActivityFactsTests: LocalAgentTestCase {
         XCTAssertEqual(AIAssistantActivityFacts.read("{\"state\":\"done\",\"end\":1e40}")?.isFinishedTurn(now: 1_700_000_000, settle: 1, goalPrefix: prefix) != nil, true)
     }
 
-    func testReadsFromSeveralThreadsAgree() {
+    func testReadsFromSeveralThreadsAgree() throws {
         AIAssistantActivityFacts.forgetAll()
-        let cards = (0 ..< 64).map { card(["state": $0 % 5 == 0 ? "running" : "done", "start": 1_700_000_000, "end": 1_700_000_000 + $0]) }
+        let cards = try (0 ..< 64).map { try card(["state": $0 % 5 == 0 ? "running" : "done", "start": 1_700_000_000, "end": 1_700_000_000 + $0]) }
         let expected = cards.map(AIAssistantActivityFacts.parse)
         let wrong = NSLock()
         var mismatches = 0
@@ -143,9 +145,9 @@ final class AIAssistantActivityFactsTests: LocalAgentTestCase {
         XCTAssertEqual(mismatches, 0)
     }
 
-    func testBenchmarkOnePublishOfALongChat() {
+    func testBenchmarkOnePublishOfALongChat() throws {
         AIAssistantActivityFacts.forgetAll()
-        let cards = (0 ..< 250).map { card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_000 + $0, "ti": "Catching up on Work Team"], steps: 12) }
+        let cards = try (0 ..< 250).map { try card(["state": "done", "start": 1_700_000_000, "end": 1_700_000_000 + $0, "ti": "Catching up on Work Team"], steps: 12) }
         let shown = Array(cards.suffix(25))
         let rounds = 20
         func time(_ body: () -> Void) -> TimeInterval {

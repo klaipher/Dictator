@@ -10,7 +10,7 @@ final class LocalWebWidgetTests: LocalAgentTestCase {
 
     func testAWebWidgetIsStoredBesideTheChatAndSurvivesAReload() throws {
         let directory = folder()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let widget = try XCTUnwrap(AIAssistantRecord.Widget(["html": "<p>fallback</p>", "web": page, "width": 420, "height": 0]))
         XCTAssertTrue(widget.isWeb)
         XCTAssertEqual(widget.pendingWeb, page)
@@ -64,7 +64,7 @@ final class LocalWebWidgetTests: LocalAgentTestCase {
         XCTAssertFalse(exceptions.contains { $0.contains("http:") })
     }
 
-    func testThePolicyHasNoNetworkBeyondScripts() {
+    func testThePolicyHasNoNetworkBeyondScripts() throws {
         let policy = LocalWebWidget.contentSecurityPolicy
         XCTAssertTrue(policy.contains("connect-src 'none'"))
         XCTAssertTrue(policy.contains("default-src 'none'"))
@@ -77,7 +77,7 @@ final class LocalWebWidgetTests: LocalAgentTestCase {
         let meta = injected.range(of: "Content-Security-Policy")
         let script = injected.range(of: "<script")
         XCTAssertNotNil(meta)
-        XCTAssertLessThan(try! XCTUnwrap(meta).lowerBound, try! XCTUnwrap(script).lowerBound, "the policy comes before any script")
+        XCTAssertLessThan(try XCTUnwrap(meta).lowerBound, try XCTUnwrap(script).lowerBound, "the policy comes before any script")
         XCTAssertTrue(LocalWebWidget.page("<canvas></canvas>").hasPrefix("<head><meta http-equiv=\"Content-Security-Policy\""))
         XCTAssertTrue(LocalWebWidget.page("<html lang=\"en\"><body></body></html>").contains("<html lang=\"en\"><head><meta"))
     }

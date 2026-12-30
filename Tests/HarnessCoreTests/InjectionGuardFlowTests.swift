@@ -315,7 +315,7 @@ extension InjectionGuardTests {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("integrity-tools-\(UUID().uuidString)")
         let emptyPath = home.appendingPathComponent(".no-tools")
         try FileManager.default.createDirectory(at: emptyPath, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         func write(_ path: String, _ text: String) throws {
             let url = home.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -347,7 +347,7 @@ extension InjectionGuardTests {
                 return .failure(HarnessFailure("\(error)"))
             }
             feed.fileHandleForWriting.write(input ?? Data())
-            try? feed.fileHandleForWriting.close()
+            attempt("close a file") { try feed.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             return process.terminationStatus == 0 ? .success(String(decoding: data, as: UTF8.self)) : .failure(HarnessFailure("exit \(process.terminationStatus)"))
@@ -391,7 +391,7 @@ extension InjectionGuardTests {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("integrity-\(UUID().uuidString)")
         let emptyPath = home.appendingPathComponent(".no-tools")
         try FileManager.default.createDirectory(at: emptyPath, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         func write(_ path: String, _ text: String) throws {
             let url = home.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -433,7 +433,7 @@ extension InjectionGuardTests {
                 return .failure(HarnessFailure("\(error)"))
             }
             feed.fileHandleForWriting.write(input ?? Data())
-            try? feed.fileHandleForWriting.close()
+            attempt("close a file") { try feed.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             return process.terminationStatus == 0 ? .success(String(decoding: data, as: UTF8.self)) : .failure(HarnessFailure("exit \(process.terminationStatus)"))

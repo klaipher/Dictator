@@ -87,7 +87,7 @@ final class ClientCommandsTests: XCTestCase {
         XCTAssertTrue(ClientServer.commandList.allSatisfy { registered.contains($0.command) && !$0.description.isEmpty })
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("command-list-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         _ = try integrations.save(markdown: "---\nid: standup\nname: Standup\nsummary: Notes.\ncommands:\n  standup: Write my standup.\n---\nGuide.").get()
@@ -106,7 +106,7 @@ final class ClientCommandsTests: XCTestCase {
     func testMCPServersPluginFilesAndAnyToolFromChat() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("commands-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         let servers = MacMCPServers(url: root.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
         let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil, integrations: integrations)

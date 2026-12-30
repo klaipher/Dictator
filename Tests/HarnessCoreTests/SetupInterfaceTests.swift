@@ -241,7 +241,7 @@ final class SetupScopeTests: XCTestCase {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hu-\(UUID().uuidString.prefix(8))")
         let folders = root.appendingPathComponent("made")
         try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let socket = root.appendingPathComponent("a.sock")
         let hooks = ClientHooks(link: { nil }, status: { [:] }, pair: { _ in (200, [:]) }, credentials: { _ in (200, [:]) }, disconnect: { (200, [:]) })
         let done = DispatchSemaphore(value: 0)
@@ -250,7 +250,7 @@ final class SetupScopeTests: XCTestCase {
             var index = 0
             while true {
                 if stopped.withLock({ $0 }) { break }
-                try? FileManager.default.createDirectory(at: folders.appendingPathComponent("\(index)"), withIntermediateDirectories: true)
+                attempt("create a folder") { try FileManager.default.createDirectory(at: folders.appendingPathComponent("\(index)"), withIntermediateDirectories: true) }
                 index += 1
             }
             done.signal()
@@ -276,7 +276,7 @@ final class SetupScopeTests: XCTestCase {
     func testASetupPeerIsRefusedOverTheSocketAndReachesOnlyTheSetupRoutes() throws {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hs-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let socket = root.appendingPathComponent("a.sock")
         var hooks = ClientHooks(link: { nil }, status: { ["phase": "stopped"] }, pair: { _ in (200, ["paired": true]) }, credentials: { _ in (200, ["ok": true]) }, disconnect: { (200, ["ok": true]) })
         var lockdownChanged = false
@@ -365,19 +365,18 @@ final class PairingSecurityTests: XCTestCase {
     private var root: URL!
     private var secrets: SecretStore!
     private var harness: Harness!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-seal-\(UUID().uuidString)")
         secrets = SecretStore(service: "org.telegram.agent-harness.tests.seal.\(getpid())")
-        try? secrets.remove(account: PairingSeal.keyAccount)
+        attempt("remove the item") { try secrets.remove(account: PairingSeal.keyAccount) }
         harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
         harness.handlesSignals = false
     }
 
-    override func tearDown() {
-        try? secrets.remove(account: PairingSeal.keyAccount)
-        try? secrets.remove(.llm)
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        attempt("remove the item") { try secrets.remove(account: PairingSeal.keyAccount) }
+        attempt("remove the item") { try secrets.remove(.llm) }
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func writeConfig(_ change: (inout HarnessConfig) -> Void) throws {
@@ -474,13 +473,12 @@ final class FakeKeychain {
 
 final class PairingKeychainTests: XCTestCase {
     private var root: URL!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-keychain-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func harness(_ keychain: FakeKeychain) throws -> Harness {
@@ -604,15 +602,14 @@ final class PairingKeychainTests: XCTestCase {
 final class PermissionCommandLineTests: XCTestCase {
     private var root: URL!
     private var files: PermissionFiles!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("perm-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         files = PermissionFiles(telegram: root.appendingPathComponent("telegram-permissions.json"), telegramMirror: nil, mac: root.appendingPathComponent("mac-permissions.json"))
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func testLooseningsAreFound() {

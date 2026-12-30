@@ -11,7 +11,7 @@ final class ToolServicesTests: XCTestCase {
     private func temporaryRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tools-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: root) }
         return root
     }
 
@@ -303,7 +303,7 @@ final class ToolServicesTests: XCTestCase {
         XCTAssertEqual(created["ok"] as? Bool, true, "\(created)")
         XCTAssertEqual(integrations.find("surf")?.setup, "echo ok")
         let exported = post(proxy, "/harness/plugins/export_plugin", ["id": "surf"])
-        XCTAssertEqual(((exported["result"] as? [String: Any])?["markdown"] as? String).flatMap { try? PluginManifest.parse($0).get() }, try PluginManifest.parse(markdown).get())
+        XCTAssertEqual(((exported["result"] as? [String: Any])?["markdown"] as? String).flatMap { return try? PluginManifest.parse($0).get() }, try PluginManifest.parse(markdown).get())
         XCTAssertEqual(post(proxy, "/harness/plugins/create_plugin", ["markdown": "no front matter"])["ok"] as? Bool, false)
         let mcp = post(proxy, "/harness/plugins/create_plugin", ["markdown": "---\nid: shop\nname: Shop\nkind: mcp\ncommand: shop-mcp --stdio\n---\nRun it."])
         XCTAssertEqual(mcp["ok"] as? Bool, true, "\(mcp)")

@@ -3,9 +3,9 @@ import XCTest
 @testable import LocalAgent
 
 final class LockdownAssistantRuleTests: LocalAgentTestCase {
-    private func withDefaults(_ test: () -> Void) {
+    private func withDefaults(_ test: () -> Void) throws {
         let suite = "LockdownAssistantRuleTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let previousDefaults = LockdownMode.defaults
         LockdownMode.defaults = defaults
         defer {
@@ -15,9 +15,9 @@ final class LockdownAssistantRuleTests: LocalAgentTestCase {
         test()
     }
 
-    func testAssistantRuleControlsAccessAndIsInactiveWhenModeIsOff() {
+    func testAssistantRuleControlsAccessAndIsInactiveWhenModeIsOff() throws {
         let suite = "LockdownAssistantRuleTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let previousDefaults = LockdownMode.defaults
         LockdownMode.defaults = defaults
         defer {
@@ -41,8 +41,8 @@ final class LockdownAssistantRuleTests: LocalAgentTestCase {
         XCTAssertEqual(permissions.rule(for: "send_message"), .allow)
     }
 
-    func testDestructiveRuleAppliesWhenAssistantHasFullAccess() {
-        withDefaults {
+    func testDestructiveRuleAppliesWhenAssistantHasFullAccess() throws {
+        try withDefaults {
             LockdownMode.isEnabled = true
             LockdownMode.setRule(.allow, for: .assistant)
             let permissions = LocalAgentPermissions(fullAccess: true, actions: ["delete_messages": .allow])
@@ -56,8 +56,8 @@ final class LockdownAssistantRuleTests: LocalAgentTestCase {
         }
     }
 
-    func testMiniAppCategoryComesFromTheTargetPageWithoutBlockingWebsiteTools() {
-        withDefaults {
+    func testMiniAppCategoryComesFromTheTargetPageWithoutBlockingWebsiteTools() throws {
+        try withDefaults {
             LockdownMode.isEnabled = true
             LockdownMode.setRule(.allow, for: .assistant)
             LockdownMode.setRule(.never, for: .miniApps)

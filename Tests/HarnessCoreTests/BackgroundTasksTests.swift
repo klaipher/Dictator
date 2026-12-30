@@ -56,7 +56,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         let inbox = Inbox()
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let tasks = BackgroundTasks(url: url, journal: Journal(url: nil), link: { link }, isAppConnected: { inbox.connected }, deliver: inbox.deliver)
         let lock = NSLock()
         var stops: [Int] = []
@@ -171,7 +171,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         let inbox = Inbox()
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let tasks = BackgroundTasks(url: url, journal: Journal(url: nil), link: { link }, isAppConnected: { inbox.connected }, deliver: inbox.deliver)
         let total = BackgroundTasks.maxKept + 3
         for index in 1 ... total {
@@ -358,7 +358,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         let inbox = Inbox()
         let tasks = BackgroundTasks(journal: Journal(url: nil), link: { link }, isAppConnected: { inbox.connected }, deliver: inbox.deliver)
         hermes.hangs = { $0.header("X-Hermes-Session-Key") != "telegram-chat-990001" }
-        Thread.detachNewThread { _ = try? link.message(chat: "42", text: "start a background task", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "42", text: "start a background task", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") })
         _ = try link.message(chat: "990001", text: "a quick test", onDelta: { _ in })
         XCTAssertFalse(link.isRunning(chat: "990001"))
@@ -383,9 +383,9 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         let inbox = Inbox()
         let tasks = BackgroundTasks(journal: Journal(url: nil), link: { link }, isAppConnected: { inbox.connected }, deliver: inbox.deliver)
         hermes.hang = true
-        Thread.detachNewThread { _ = try? link.message(chat: "42", text: "make it a background task", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "42", text: "make it a background task", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") })
-        Thread.detachNewThread { _ = try? link.message(chat: "990006", text: "a quick test", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "990006", text: "a quick test", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "990006") })
         XCTAssertEqual(link.lastChat, "990006")
         link.noteProgress(["type": "tool", "id": "a", "tool": "terminal", "status": "running"], key: "990006")
@@ -517,7 +517,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testTasksSurviveARestartAndResumeWhenTheAgentIsBack() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
@@ -552,7 +552,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testEmptyOutboxMessagesNeverBlockLaterDeliveries() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         let stored: [String: Any] = ["tasks": [], "outbox": [["chat": "42", "text": " \n"], ["chat": "42", "text": "a real report"]], "nextId": 1]
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -648,7 +648,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testExhaustedTaskIsReadableAndSavedWhileItsNotificationWaits() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
@@ -689,7 +689,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testTaskInterruptedTooOftenFails() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
@@ -779,7 +779,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testSessionsStartOverWhenTheAgentChanges() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("sessions-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = AgentSessions(url: url, generation: "a")
         XCTAssertFalse(first.wasReset)
         first.set("s1", for: "42")
@@ -968,7 +968,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
 
     func testWidgetLibraryKeepsBundlesOnTheMac() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("widgets-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let library = WidgetLibrary(directory: directory)
         let gzip = Data([0x1f, 0x8b, 8, 0, 1, 2, 3])
         XCTAssertTrue(library.save("dubai-weather", bundle: gzip))
@@ -1040,7 +1040,7 @@ extension BackgroundTasksTests {
         let ledger = SentFiles()
         tasks.sentFiles = ledger
         hermes.hang = true
-        Thread.detachNewThread { _ = try? link.message(chat: "42", text: "make the nickname page", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "42", text: "make the nickname page", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") })
         let page = Data("<html>nick</html>".utf8)
         guard case .success(nil) = tasks.sendFile(name: "nick.html", data: page, caption: "Генератор ников") else {

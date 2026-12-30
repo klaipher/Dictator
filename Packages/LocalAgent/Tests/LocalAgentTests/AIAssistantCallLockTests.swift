@@ -155,21 +155,22 @@ final class LocalAgentUsageLockTests: LocalAgentTestCase {
 }
 
 final class AIAssistantCallAudioTests: LocalAgentTestCase {
-    private var base: URL!
-    private var previousBase: URL!
-
-    override func setUp() {
-        previousBase = AIAssistantCallAudio.base
+    private var _base: URL?
+    private var base: URL { get throws { try XCTUnwrap(_base) } }
+    private var _previousBase: URL?
+    private var previousBase: URL { get throws { try XCTUnwrap(_previousBase) } }
+    override func setUpWithError() throws {
+        _previousBase = AIAssistantCallAudio.base
         AIAssistantCallAudio.removeSession()
-        base = FileManager.default.temporaryDirectory.appendingPathComponent("call-audio-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        AIAssistantCallAudio.base = base
+        _base = FileManager.default.temporaryDirectory.appendingPathComponent("call-audio-\(UUID().uuidString)")
+        attempt("create a folder") { try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true) }
+        AIAssistantCallAudio.base = try base
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         AIAssistantCallAudio.removeSession()
-        AIAssistantCallAudio.base = previousBase
-        try? FileManager.default.removeItem(at: base)
+        AIAssistantCallAudio.base = try previousBase
+        FileManager.default.removeIfPresent(at: try base)
     }
 
     private func permissions(_ url: URL) -> Int? {
@@ -201,8 +202,8 @@ final class AIAssistantCallAudioTests: LocalAgentTestCase {
         let root = AIAssistantCallAudio.root
         let dead = root.appendingPathComponent("99999999-dead")
         let alive = root.appendingPathComponent("1-launchd")
-        let oldLegacy = base.appendingPathComponent("ai-assistant-call-old")
-        let freshLegacy = base.appendingPathComponent("ai-assistant-live-fresh")
+        let oldLegacy = try base.appendingPathComponent("ai-assistant-call-old")
+        let freshLegacy = try base.appendingPathComponent("ai-assistant-live-fresh")
         for directory in [dead, alive, oldLegacy, freshLegacy] {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
@@ -217,20 +218,20 @@ final class AIAssistantCallAudioTests: LocalAgentTestCase {
     func testLaunchSweepRunsOffTheCallingThreadWithTheBaseItWasGiven() throws {
         let manager = FileManager.default
         let dead = AIAssistantCallAudio.root.appendingPathComponent("99999998-dead")
-        let oldLegacy = base.appendingPathComponent("ai-assistant-live-old")
+        let oldLegacy = try base.appendingPathComponent("ai-assistant-live-old")
         for directory in [dead, oldLegacy] {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         try manager.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: oldLegacy.path)
         let release = AIAssistantCallAudio.holdSweeps()
-        AIAssistantCallAudio.scheduleSweep(base: base)
+        AIAssistantCallAudio.scheduleSweep(base: try base)
         let other = manager.temporaryDirectory.appendingPathComponent("call-audio-other-\(UUID().uuidString)")
         AIAssistantCallAudio.base = other
         XCTAssertTrue(manager.fileExists(atPath: dead.path))
         XCTAssertTrue(manager.fileExists(atPath: oldLegacy.path))
         release()
         AIAssistantCallAudio.waitForSweeps()
-        AIAssistantCallAudio.base = base
+        AIAssistantCallAudio.base = try base
         XCTAssertFalse(manager.fileExists(atPath: dead.path))
         XCTAssertFalse(manager.fileExists(atPath: oldLegacy.path))
     }
@@ -238,18 +239,18 @@ final class AIAssistantCallAudioTests: LocalAgentTestCase {
     func testSweepOfALargeDirectoryRemovesOnlyStaleLegacyAudio() throws {
         let manager = FileManager.default
         for index in 0 ..< 500 {
-            manager.createFile(atPath: base.appendingPathComponent("unrelated-\(index)").path, contents: nil)
+            manager.createFile(atPath: try base.appendingPathComponent("unrelated-\(index)").path, contents: nil)
         }
-        let oldCall = base.appendingPathComponent("ai-assistant-call-old")
-        let oldOther = base.appendingPathComponent("ai-assistant-other-old")
-        let freshCall = base.appendingPathComponent("ai-assistant-call-fresh")
+        let oldCall = try base.appendingPathComponent("ai-assistant-call-old")
+        let oldOther = try base.appendingPathComponent("ai-assistant-other-old")
+        let freshCall = try base.appendingPathComponent("ai-assistant-call-fresh")
         for directory in [oldCall, oldOther, freshCall] {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         for directory in [oldCall, oldOther] {
             try manager.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: directory.path)
         }
-        AIAssistantCallAudio.sweep(base: base)
+        AIAssistantCallAudio.sweep(base: try base)
         XCTAssertFalse(manager.fileExists(atPath: oldCall.path))
         XCTAssertTrue(manager.fileExists(atPath: oldOther.path))
         XCTAssertTrue(manager.fileExists(atPath: freshCall.path))
@@ -261,7 +262,7 @@ final class AIAssistantCallAudioTests: LocalAgentTestCase {
         AIAssistantTestStorage.configure(directory)
         defer {
             AIAssistantEncryptedStorage.setLocked(false)
-            try? FileManager.default.removeItem(at: directory)
+            FileManager.default.removeIfPresent(at: directory)
         }
         let recording = try AIAssistantCallAudio.makeDirectory()
         let finished = try AIAssistantCallAudio.makeDirectory()

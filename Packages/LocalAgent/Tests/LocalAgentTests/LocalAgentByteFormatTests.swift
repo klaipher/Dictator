@@ -7,11 +7,11 @@ final class LocalAgentByteFormatTests: LocalAgentTestCase {
     func testTransferFileFormatIsPinned() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-format-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let sealed: [UInt8] = [0x11, 0xcf, 0xfd, 0x00, 0x2b, 0xeb, 0x30, 0x68, 0x6e, 0xa0, 0x97, 0xe0, 0xd3, 0x27, 0xd2, 0xf4, 0xd5, 0xdd, 0x82, 0xe4, 0xac, 0x5e, 0x49]
         let name = "00112233445566778899aabbccddeeff"
         try Data(sealed).write(to: root.appendingPathComponent(name))
-        let ref = LocalAgentTransferRef(name: name, bytes: sealed.count, sha256: "bd7cababd9c3c0f801ff4913eef46ff2b139804278920ebbe8b82561bcef42ea", key: Data((0 ..< 32).map { UInt8($0) }), iv: Data((32 ..< 48).map { UInt8($0) }))
+        let ref = LocalAgentTransferRef(name: name, bytes: sealed.count, sha256: "bd7cababd9c3c0f801ff4913eef46ff2b139804278920ebbe8b82561bcef42ea", key: Data((0 ..< 32).map { UInt8(clamping: $0) }), iv: Data((32 ..< 48).map { UInt8(clamping: $0) }))
         XCTAssertEqual(try LocalAgentTransferFolder(url: root).data(ref, limit: 1024).get(), Data("pinned transfer format\n".utf8))
     }
 
@@ -19,7 +19,7 @@ final class LocalAgentByteFormatTests: LocalAgentTestCase {
     func testAPayloadReaderThatReturnsTooMuchFailsTheTransfer() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-format-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         for returned in [11, Int.max, 0, -1] {
             let payload = LocalAgentPayload(count: 10) { _, _, _ in returned }
             XCTAssertNil(payload.data())

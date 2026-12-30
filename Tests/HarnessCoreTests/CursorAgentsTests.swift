@@ -56,7 +56,7 @@ for line in sys.stdin:
     func testMacAppsCallsCarryTheCallingChatAndTheAgentCannotForgeIt() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cursor-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let script = folder.appendingPathComponent("echo.py")
         try CursorAgentsTests.echo.write(to: script, atomically: true, encoding: .utf8)
         let store = MacMCPServers(url: folder.appendingPathComponent("mcp.json"), journal: Journal(url: nil))

@@ -8,7 +8,7 @@ final class StorageSizeTests: XCTestCase {
         let vm = root.appendingPathComponent("vm")
         let cache = root.appendingPathComponent("cache/nested")
         try files.createDirectory(at: vm, withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: root) }
+        defer { files.removeIfPresent(at: root) }
         try files.createDirectory(at: cache, withIntermediateDirectories: true)
         let hidden = cache.appendingPathComponent(".sample")
         try Data([1, 2, 3]).write(to: hidden)
@@ -32,7 +32,7 @@ final class StorageSizeTests: XCTestCase {
         let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let destination = root.appendingPathComponent("separate")
         try files.createDirectory(at: destination, withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: root) }
+        defer { files.removeIfPresent(at: root) }
         let disk = destination.appendingPathComponent("disk")
         try Data([1, 2, 3, 4]).write(to: disk)
         try files.createSymbolicLink(at: root.appendingPathComponent("vm"), withDestinationURL: destination)

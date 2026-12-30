@@ -17,17 +17,16 @@ final class MacRenderTests: XCTestCase {
     """
 
     private var folder: URL!
-
     override func setUpWithError() throws {
         try XCTSkipIf(MacRenderer.findBlender() == nil, "Blender isn't installed")
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("render-tests-\(UUID().uuidString)")
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         if let folder {
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
         }
-        super.tearDown()
+        try super.tearDownWithError()
     }
 
     private func options(_ fields: [String: Any]) throws -> MacRenderOptions {
@@ -95,7 +94,7 @@ final class MacRenderTests: XCTestCase {
 final class MacRenderResultTests: XCTestCase {
     func testRendererRejectsAnOversizedResultAndReturnsSmallFilesIntact() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("render-result-\(UUID().uuidString).png")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let bytes = Data([0x89, 0x50, 0x4e, 0x47])
         try bytes.write(to: file)
         let renderer = MacRenderer(journal: Journal(url: nil))
@@ -107,7 +106,7 @@ final class MacRenderResultTests: XCTestCase {
         XCTAssertEqual(small["bytes"] as? Int, bytes.count)
 
         let handle = try FileHandle(forWritingTo: file)
-        defer { try? handle.close() }
+        defer { attempt("close a file") { try handle.close() } }
         try handle.truncate(atOffset: 64 * 1024 * 1024)
         XCTAssertEqual(renderer.result(job).failureValue?.message, "the image is 64 MB, over the 40 MB limit; render a jpg or a smaller size")
     }

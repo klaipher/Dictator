@@ -4,7 +4,7 @@ import XCTest
 final class PluginFailuresTests: XCTestCase {
     func testAFailedDefaultPluginIsTriedAgainLaterAndOnlyGivenUpAfterThreeFailures() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("failures-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         var failures = PluginFailures(url: url)
         let start = Date(timeIntervalSince1970: 1_000_000)
         XCTAssertFalse(failures.skips("memory-sig", now: start))
@@ -27,7 +27,7 @@ final class DiskSwapTests: XCTestCase {
     func testANewDiskReplacesTheOldOneInOneStepSoACrashNeverLeavesNone() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("swap-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let base = root.appendingPathComponent("base.raw")
         let fresh = root.appendingPathComponent("maintenance.raw")
         try Data("old".utf8).write(to: base)
@@ -47,7 +47,7 @@ final class DiskSwapTests: XCTestCase {
 final class PendingDiskPluginsTests: XCTestCase {
     func testAPluginMissingFromTheAgentsDiskIsTriedAgainAFewTimesAndClearedByAFreshDisk() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("pending-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         var pending = PendingDiskPlugins(url: url)
         XCTAssertEqual(pending.due, [])
         pending.recordFailure(["whisper"])

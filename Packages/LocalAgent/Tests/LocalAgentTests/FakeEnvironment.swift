@@ -715,7 +715,7 @@ final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     var unsentIds: Set<Int32> = []
 
     func messages(in chat: LocalAgentChat, limit: Int) -> [LocalAgentMessage] {
-        return (1 ... 40).suffix(limit).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000, from: chat.title, outgoing: false, text: "message \($0)", details: LocalAgentMessageDetails(sending: unsent || unsentIds.contains(Int32($0)))) }
+        return (1 ... 40).suffix(limit).map { LocalAgentMessage(id: Int32(clamping: $0), date: 1_700_000_000, from: chat.title, outgoing: false, text: "message \($0)", details: LocalAgentMessageDetails(sending: unsent || unsentIds.contains(Int32(clamping: $0)))) }
     }
 
     var readProblem: LocalAgentActionError?
@@ -743,7 +743,7 @@ final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func page(in chat: LocalAgentChat, limit: Int, after: Int32?, topic: Int64?) -> LocalAgentHistoryPage? {
-        let found = (1 ... 40).filter { after == nil || Int32($0) > after! }.prefix(limit).map { LocalAgentMessage(id: Int32($0), date: 1_700_000_000, from: chat.title, outgoing: false, text: "message \($0)") }
+        let found = (1 ... 40).filter { index in after.map { Int32(clamping: index) > $0 } ?? true }.prefix(limit).map { LocalAgentMessage(id: Int32(clamping: $0), date: 1_700_000_000, from: chat.title, outgoing: false, text: "message \($0)") }
         return LocalAgentHistoryPage(messages: found, newerNotLoaded: cutChats.contains(chat.id), olderElsewhere: upgradedChats.contains(chat.id) && after == nil)
     }
 
@@ -867,7 +867,7 @@ final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func mutedUntil(_ chats: [LocalAgentChat]) -> [String: Int32] {
-        return ["-200": Int32.max, "-100": Int32(Date().timeIntervalSince1970) + 3600, "1": 100]
+        return ["-200": Int32.max, "-100": Int32(saturating: Date().timeIntervalSince1970) + 3600, "1": 100]
     }
 
     var stickerOrder = ["Cats", "Dogs", "Birds"]
@@ -895,7 +895,7 @@ final class FakeEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func enableStealthMode() -> Bool {
-        let now = Int32(Date().timeIntervalSince1970)
+        let now = Int32(saturating: Date().timeIntervalSince1970)
         stealth.activeUntil = now + 25 * 60
         stealth.cooldownUntil = now + 3600
         return true

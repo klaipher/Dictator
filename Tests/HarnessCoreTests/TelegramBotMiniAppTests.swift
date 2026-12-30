@@ -207,7 +207,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
 
     func testAfterTheOwnersConfirmationOnlyServerlessWebhooksAreTakenBackWithoutAsking() throws {
         let (consent, file) = consentFile()
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let transport = MiniAppBotTransport()
         consent.confirm(TelegramBotServerlessConsent.key(access(transport)))
         transport.webhook = ["url": "https://app77.tgcloud.ai/hook", "pending_update_count": 3]
@@ -299,7 +299,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
     func testAWebhookThatTakesTheUpdatesIsExplainedOncePerOutage() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-bot-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let transport = MiniAppBotTransport()
         transport.conflicts = true
         transport.webhook = ["url": "https://app77.tgcloud.ai/hook", "pending_update_count": 5]
@@ -318,7 +318,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
     func testAConfirmedOwnersBotTakesItsUpdatesBackFromServerlessOnItsOwn() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-heal-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let consent = TelegramBotServerlessConsent(url: root.appendingPathComponent("miniapp.json"), journal: Journal(url: nil))
         consent.confirm(TelegramBotServerlessConsent.key(token: token, owner: owner.userId))
         let transport = MiniAppBotTransport()
@@ -345,7 +345,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
         for (url, key) in [("https://hooks.example.com/bot", TelegramBotServerlessConsent.key(token: token, owner: owner.userId)), ("https://app77.tgcloud.ai/hook", TelegramBotServerlessConsent.key(token: "987654321:BBEexampleexampleexampleexample_-y", owner: owner.userId)), ("https://app77.tgcloud.ai/hook", TelegramBotServerlessConsent.key(token: token, owner: 1))] {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-foreign-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            defer { try? FileManager.default.removeItem(at: root) }
+            defer { FileManager.default.removeIfPresent(at: root) }
             let consent = TelegramBotServerlessConsent(url: root.appendingPathComponent("miniapp.json"), journal: Journal(url: nil))
             consent.confirm(key)
             let transport = MiniAppBotTransport()
@@ -361,7 +361,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
 
     func testDeploysWaitForTheOwnersOneTimeServerlessConfirmation() throws {
         let (consent, file) = consentFile()
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let transport = MiniAppBotTransport()
         let info = { (self.run("bot_mini_app", transport: transport, consent: consent).reply.body["result"] as? [String: Any])?["serverless_confirmed"] as? Bool }
         XCTAssertEqual(info(), false, "nothing is confirmed until the owner says so")
@@ -395,7 +395,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
 
     func testConfirmingWhileServerlessHoldsTheWebhookAsksOnceAndTakesItBack() throws {
         let (consent, file) = consentFile()
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let transport = MiniAppBotTransport()
         transport.webhook = ["url": "https://app77.tgcloud.ai/hook", "pending_update_count": 4]
         let (reply, asked) = run("confirm_serverless_ready", transport: transport, consent: consent, healthy: false)
@@ -435,7 +435,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
 
     func testTheNoPromptReclaimNeedsTheBotRunning() throws {
         let (consent, file) = consentFile()
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let transport = MiniAppBotTransport()
         consent.confirm(TelegramBotServerlessConsent.key(access(transport)))
         transport.webhook = ["url": "https://app77.tgcloud.ai/hook", "pending_update_count": 0]

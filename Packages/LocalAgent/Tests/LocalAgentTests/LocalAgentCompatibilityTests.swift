@@ -21,7 +21,7 @@ final class LocalAgentCompatibilityTests: LocalAgentTestCase {
 
     func testAuditAppendReloadAndExportPreserveRecords() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("audit.log")
         let log = AIAgentAuditLog(url: url)
         let entries = (0 ..< 3).map { index in
@@ -40,7 +40,7 @@ final class LocalAgentCompatibilityTests: LocalAgentTestCase {
 
     func testALogClearedByDictatorStaysClearedWhenTelegramWritesAndTrims() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("audit.log")
         let log = AIAgentAuditLog(url: url, trimSize: 1000, keep: 3)
         let entries = (0 ..< 20).map { index in

@@ -23,7 +23,7 @@ final class TelegramBotSecurityLogTests: XCTestCase {
     func testTheLogIsReadableByTheActivityLogAndStaysSmall() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bot-security-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let url = TelegramBotSecurityLog.url(root: folder)
         let entry = TelegramBotSuspicious(sender: "Eve @eve · id 7", kind: "Message from someone else", preview: String(repeating: "x", count: 250))
         for index in 0 ..< 3000 {

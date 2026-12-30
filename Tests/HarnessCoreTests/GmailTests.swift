@@ -161,7 +161,7 @@ final class GmailTests: XCTestCase {
         XCTAssertEqual(GoogleOAuthClient.parse(Data(#"{"client_id":"flat"}"#.utf8))?.clientId, "flat")
         XCTAssertNil(GoogleOAuthClient.parse(Data("{}".utf8)))
         let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("google-oauth-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         try installed.write(to: file)
         XCTAssertEqual(GoogleOAuthClient.load(file: file, environment: [:])?.clientId, "id.apps.googleusercontent.com")
         XCTAssertEqual(GoogleOAuthClient.load(file: file, environment: [GoogleOAuthClient.idVariable: "dev"])?.clientId, "dev")

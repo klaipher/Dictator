@@ -5,7 +5,7 @@ import XCTest
 final class BackgroundTranscriptTests: XCTestCase {
     func testProgressKeepsPreviouslyReturnedSnapshotsAndPersistsTheLatestTranscript() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("tasks.json")
         let tasks = BackgroundTasks(url: url, journal: Journal(url: nil), link: { nil }, isAppConnected: { true }, deliver: { _ in true })
         let task = tasks.track(title: "Build sample", prompt: "Assemble the fixture", chat: "fixture", source: "", session: "fixture", stop: {})

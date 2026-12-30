@@ -235,7 +235,7 @@ final class PhoneCallsTests: XCTestCase {
 
     func testPhoneSettingsSurviveARestart() {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("phone-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let (calls, _) = make(url: url)
         calls.setOptions(askFirst: false, dailyLimit: 3, concurrentLimit: 4)
         let (reloaded, _) = make(url: url)
@@ -246,7 +246,7 @@ final class PhoneCallsTests: XCTestCase {
 
     func testCallsAreRecordedWithDurationAndCostAndSurviveARestart() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("phone-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let (calls, _) = make(url: url)
         let record = try place(calls).get()
         XCTAssertEqual(calls.history.first?.status, "queued")
@@ -344,7 +344,7 @@ final class PhoneCallsTests: XCTestCase {
 
     func testTheUserChoosesTheProviderAndEachKeepsItsKey() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("phone-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = FakePhoneProvider()
         let second = FakePhoneProvider(id: "other")
         var keys: [String: String] = ["fake": "good"]

@@ -5,7 +5,7 @@ final class AIAssistantNamedAttachmentTests: LocalAgentTestCase {
     func testAnAttachmentIsSentUnderTheNameTheAgentGaveIt() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("named-attachment-\(UUID().uuidString)", isDirectory: true)
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         let data = Data("<html>nick</html>".utf8)
         let stored = try XCTUnwrap(history.storeAttachment(data, name: "nick.html"))

@@ -6,7 +6,7 @@ final class SandboxedTelegramShareTests: XCTestCase {
     private func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("sandboxed-telegram-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: url) }
         return url
     }
 

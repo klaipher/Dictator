@@ -77,7 +77,7 @@ final class MacControlTests: XCTestCase {
     func testOnlyTheBinaryBuiltIntoTeleharnessRuns() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mac-control-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         func place(_ name: String) throws {
             let file = directory.appendingPathComponent(name)
             try Data("#!/bin/sh\n".utf8).write(to: file)
@@ -94,7 +94,7 @@ final class MacControlTests: XCTestCase {
     func testMacAppsIsOnByDefaultOnceAndStaysRemoved() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("mac-apps-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("mcp.json")
         let servers = MacMCPServers(url: url, journal: Journal(url: nil))
         servers.addBuiltIns()
@@ -113,7 +113,7 @@ final class MacControlTests: XCTestCase {
     func testMacAppsAsksForAccessibilityBeforeTouchingApps() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("mac-access-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let servers = MacMCPServers(url: root.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
         servers.addBuiltIns()
         let server = try XCTUnwrap(servers.find("mac-apps"))

@@ -107,7 +107,7 @@ private final class GuestEnd {
     }
 
     func write(_ text: String) {
-        try? handle.write(contentsOf: Data(text.utf8))
+        attempt("write a file") { try handle.write(contentsOf: Data(text.utf8)) }
     }
 
     func shutdownWrite() {

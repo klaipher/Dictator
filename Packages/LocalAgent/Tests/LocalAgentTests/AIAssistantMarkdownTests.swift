@@ -17,7 +17,7 @@ private struct MarkdownRandom {
     }
 
     mutating func below(_ bound: Int) -> Int {
-        return Int(next() % UInt64(bound))
+        return Int(clamping: next() % UInt64(clamping: bound))
     }
 
     mutating func pick(_ items: [String]) -> String {
@@ -118,7 +118,7 @@ private enum MarkdownCorpus {
         var hash: UInt64 = 0xCBF29CE484222325
         for line in lines {
             for byte in line.utf8 {
-                hash = (hash ^ UInt64(byte)) &* 0x100000001B3
+                hash = (hash ^ UInt64(clamping: byte)) &* 0x100000001B3
             }
             hash = (hash ^ 0xFF) &* 0x100000001B3
         }

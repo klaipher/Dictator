@@ -69,7 +69,7 @@ final class MemoryIndexTests: XCTestCase {
 
     func testVectorsAreCachedPersistedAndResetWhenTheModelChanges() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("memory-index-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("memory-vectors.json")
         var embedded: [String] = []
         let index = MemoryIndex(url: url, journal: Journal(url: nil), embedder: MemoryIndexTests.fakeEmbedder(calls: { embedded += $0 }))
@@ -93,7 +93,7 @@ final class MemoryIndexTests: XCTestCase {
 
     func testOldEmbeddingCannotFillTheIndexAfterChangingModels() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("memory-model-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         let started = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         let finished = expectation(description: "old lookup finished")
@@ -123,7 +123,7 @@ final class MemoryIndexTests: XCTestCase {
 
     func testManyLookupsWriteTheVectorFileOnceInsteadOfEachTime() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("memory-index-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("memory-vectors.json")
         let index = MemoryIndex(url: url, journal: Journal(url: nil), embedder: MemoryIndexTests.fakeEmbedder())
         for word in ["pet", "dog", "cat", "food", "travel"] {
@@ -143,7 +143,7 @@ final class MemoryIndexTests: XCTestCase {
 
     func testEveryMessageNoLongerRewritesTheWholeMemoryFile() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("memory.json")
         let memory = UserMemory(url: url, journal: Journal(url: nil))
         for index in 0 ..< 20 {

@@ -4,7 +4,6 @@ import XCTest
 final class SettingsTests: XCTestCase {
     private var root: URL!
     private var harness: Harness!
-
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("settings-\(UUID().uuidString)")
         let paths = HarnessPaths(root: root)
@@ -14,9 +13,9 @@ final class SettingsTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        try? harness?.secrets.remove(account: Harness.keyAccount("openai"))
+        attempt("remove the item") { try harness?.secrets.remove(account: Harness.keyAccount("openai")) }
         harness = nil
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func testTheDailyLimitAcceptsUnlimitedOrASensibleNumber() throws {
@@ -89,7 +88,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(harness.isLockdown)
         let folder = harness.paths.config.deletingLastPathComponent()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) } }
         guard case .failure = harness.setLockdown(true, source: "test") else {
             return XCTFail("the settings folder is read-only")
         }
@@ -147,7 +146,7 @@ final class SettingsTests: XCTestCase {
 final class ChatGPTConnectTests: XCTestCase {
     func testSigningOutOfTheModelWhileTheAgentRunsStopsItInsteadOfStartingForever() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("chatgpt-signout-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.chatgpt-signout.\(getpid())"))
         harness.handlesSignals = false
         let credentials = ChatGPTCredentials(clientId: "oaiapp_1", hostId: "urn:uuid:host", email: "a@b.c", accessToken: "plan-access", refreshToken: "r", expiresAt: Date().addingTimeInterval(3600), scopes: ["openid", ChatGPTAccount.planScope])
@@ -169,7 +168,7 @@ final class ChatGPTConnectTests: XCTestCase {
 
     func testAnEndedSignInIsReportedSoTheAppsAskToSignInAgainInsteadOfChoosingAModel() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("chatgpt-ended-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.chatgpt-ended.\(getpid())"))
         harness.handlesSignals = false
         harness.chatGPT = ChatGPTAccount(store: MemoryChatGPTStore(nil), fetch: { _ in nil })
@@ -202,7 +201,7 @@ final class ChatGPTConnectTests: XCTestCase {
 
     func testConnectingAndSigningOutOfTheChatGPTPlan() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("chatgpt-connect-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.chatgpt-connect.\(getpid())"))
         harness.handlesSignals = false

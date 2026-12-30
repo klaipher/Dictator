@@ -109,7 +109,7 @@ final class RemoteProxyAuthTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("remote-setup-\(UUID().uuidString)")
         let bin = root.appendingPathComponent("bin")
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let env = root.appendingPathComponent("profile.env")
         let log = root.appendingPathComponent("argv.log")
         try "OTHER=1\nexport API_SERVER_KEY=\"old\"\nDICTATOR_PROXY_TOKEN = old\n".write(to: env, atomically: true, encoding: .utf8)

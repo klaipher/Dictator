@@ -26,7 +26,7 @@ final class AgentAvatarTests: XCTestCase {
 
     func testOldAgentsFileWithoutAvatarStillLoads() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Data(#"[{"id": 4, "name": "Kai", "instructions": "Plan trips. Keep it cheap.", "created": "2026-10-01T10:00:00Z", "speed": "fast"}]"#.utf8).write(to: url)
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
         let kai = try XCTUnwrap(agents.all.first)
@@ -72,7 +72,7 @@ final class AgentGroupsStoreTests: XCTestCase {
 
     func testCreateUpdateRemoveLimitsAndPersistence() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("groups-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let agents = try agents(10)
         let scratch = try agents.create(name: "Scratch", instructions: "x", scratchFor: "-1001").get()
         let groups = AgentGroups(url: url, journal: Journal(url: nil), agents: agents, now: { Date(timeIntervalSince1970: 1_800_000_000) })
@@ -110,7 +110,7 @@ final class AgentGroupsStoreTests: XCTestCase {
 
     func testOldGroupsFileWithoutOptionalFieldsLoads() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("groups-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Data(#"[{"id": 2, "name": "Team", "members": [1], "created": "2026-10-01T10:00:00Z"}]"#.utf8).write(to: url)
         let groups = AgentGroups(url: url, journal: Journal(url: nil), agents: try agents(1))
         XCTAssertEqual(groups.all.map(\.name), ["Team"])

@@ -2,16 +2,17 @@ import XCTest
 @testable import HarnessCore
 
 final class DiagnosticsBundleTests: XCTestCase {
-    private var root: URL!
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("diagnostics-\(UUID().uuidString)", isDirectory: true)
+        _root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("diagnostics-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try root)
     }
 
     private func file(_ url: URL, _ text: String, age: TimeInterval = 3600) throws {
@@ -21,8 +22,8 @@ final class DiagnosticsBundleTests: XCTestCase {
     }
 
     func testReportsAreTheNewestTenTeleharnessAndTelegramOnesFromTwoWeeks() throws {
-        let user = root.appendingPathComponent("user", isDirectory: true)
-        let system = root.appendingPathComponent("system", isDirectory: true)
+        let user = try root.appendingPathComponent("user", isDirectory: true)
+        let system = try root.appendingPathComponent("system", isDirectory: true)
         try file(user.appendingPathComponent("Dictator-2026-11-03.ips"), "crash", age: 60)
         try file(system.appendingPathComponent("Telegram_2026-11-03.hang"), "hang", age: 120)
         try file(user.appendingPathComponent("AgentHarness-1.diag"), "diag", age: 180)
@@ -32,7 +33,7 @@ final class DiagnosticsBundleTests: XCTestCase {
         for index in 0 ..< 12 {
             try file(user.appendingPathComponent("Telegram-\(index).ips"), "crash \(index)", age: 3600 * Double(index + 1))
         }
-        let names = DiagnosticsBundle.reports(in: [user, system, root.appendingPathComponent("missing")], now: now).map(\.lastPathComponent)
+        let names = DiagnosticsBundle.reports(in: [user, system, try root.appendingPathComponent("missing")], now: now).map(\.lastPathComponent)
         XCTAssertEqual(names.count, DiagnosticsBundle.maximumReports)
         XCTAssertEqual(Array(names.prefix(3)), ["Dictator-2026-11-03.ips", "Telegram_2026-11-03.hang", "AgentHarness-1.diag"])
         XCTAssertFalse(names.contains("Safari-2026-11-03.ips"))
@@ -80,7 +81,7 @@ final class DiagnosticsBundleTests: XCTestCase {
     }
 
     func testTheArchiveHoldsLogsReportsCleanSettingsAndOnlyCounts() throws {
-        let paths = HarnessPaths(root: root.appendingPathComponent("home", isDirectory: true))
+        let paths = HarnessPaths(root: try root.appendingPathComponent("home", isDirectory: true))
         try file(paths.journal, "2026-11-03 [image] extracting disk image")
         try file(Journal.previous(paths.journal), "older journal")
         try file(paths.console, "[    0.0] Linux")
@@ -88,17 +89,17 @@ final class DiagnosticsBundleTests: XCTestCase {
         try file(paths.dictation, "{\"locale\":\"ru-RU\",\"engine\":\"automatic\"}")
         try file(paths.backgroundTasks, "{\"tasks\":[{\"result\":\"PRIVATE TASK RESULT\"}]}")
         try file(paths.pendingRequests, "[{\"text\":\"PRIVATE MESSAGE\"},{\"text\":\"another\"}]")
-        let reports = root.appendingPathComponent("reports", isDirectory: true)
+        let reports = try root.appendingPathComponent("reports", isDirectory: true)
         try file(reports.appendingPathComponent("Dictator-2026-11-03-144432.ips"), "{\"crash\":true}")
         let bundle = DiagnosticsBundle(paths: paths, summary: ["phase": "failed", "token": "abc"], reportDirectories: [reports], now: now)
-        let out = root.appendingPathComponent("out", isDirectory: true)
+        let out = try root.appendingPathComponent("out", isDirectory: true)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let archive = try bundle.write(to: out)
         XCTAssertEqual(archive.lastPathComponent, DiagnosticsBundle.fileName(now: now))
         let attributes = try FileManager.default.attributesOfItem(atPath: archive.path)
         XCTAssertEqual(attributes[.posixPermissions] as? NSNumber, 0o600)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: out.path), [archive.lastPathComponent], "the staging folder is gone")
-        let unpacked = root.appendingPathComponent("unpacked", isDirectory: true)
+        let unpacked = try root.appendingPathComponent("unpacked", isDirectory: true)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
         process.arguments = ["-x", "-k", archive.path, unpacked.path]
@@ -122,9 +123,9 @@ final class DiagnosticsBundleTests: XCTestCase {
     }
 
     func testRepeatedExportsPreserveTheUnpackedFolderInTheDestination() throws {
-        let paths = HarnessPaths(root: root.appendingPathComponent("home", isDirectory: true))
+        let paths = HarnessPaths(root: try root.appendingPathComponent("home", isDirectory: true))
         let bundle = DiagnosticsBundle(paths: paths, summary: [:], reportDirectories: [], now: now)
-        let out = root.appendingPathComponent("out", isDirectory: true)
+        let out = try root.appendingPathComponent("out", isDirectory: true)
         let archive = try bundle.write(to: out)
         let unpacked = archive.deletingPathExtension()
         let note = unpacked.appendingPathComponent("notes.txt")

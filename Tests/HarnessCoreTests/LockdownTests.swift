@@ -21,7 +21,7 @@ final class LockdownTests: XCTestCase {
         var config = HarnessConfig.default
         _ = config.applyLockdown(true)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lockdown-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try config.save(to: url)
         let loaded = try HarnessConfig.load(from: url)
         XCTAssertTrue(loaded.lockdown)
@@ -102,7 +102,7 @@ final class LockdownTests: XCTestCase {
         hooks.lockdown = { true }
         let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil))
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("hooks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let appHooks = AppHooks(url: url, journal: Journal(url: nil))
         _ = appHooks.create(event: "message_received", instructions: "Tell me", title: nil, agent: nil, chats: nil, reportTo: "1")
         server.appHooks = appHooks

@@ -6,7 +6,6 @@ final class HarnessRemoteModeTests: XCTestCase {
     private var paths: HarnessPaths!
     private var harness: Harness!
     private var gateway: FakeRemoteGateway!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hrem-\(UUID().uuidString.prefix(6))", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -14,13 +13,13 @@ final class HarnessRemoteModeTests: XCTestCase {
         gateway = try FakeRemoteGateway()
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         harness?.stop()
         harness = nil
         gateway?.stop()
         gateway = nil
         paths = nil
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
         root = nil
     }
 
@@ -353,7 +352,7 @@ final class RemoteSessionFilesTests: XCTestCase {
     func testForgetAllClearsTheMapAndQueuesEveryDelete() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         let first = paths.remoteSessions(gateway: "hermes 8642")
         XCTAssertNotEqual(first, paths.remoteSessions(gateway: "other 8642"), "each gateway keeps its own sessions and delete queue")

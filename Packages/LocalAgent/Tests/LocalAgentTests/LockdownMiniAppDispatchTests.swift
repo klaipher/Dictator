@@ -3,9 +3,9 @@ import XCTest
 @testable import LocalAgent
 
 final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
-    private func withDefaults(_ test: () -> Void) {
+    private func withDefaults(_ test: () -> Void) throws {
         let suite = "LockdownMiniAppDispatchTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let previous = LockdownMode.defaults
         LockdownMode.defaults = defaults
         defer {
@@ -26,8 +26,8 @@ final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
         return nil
     }
 
-    func testNeverStopsBotAndGameBeforeReadingOrProbingWithoutBlockingOrdinaryPages() {
-        withDefaults {
+    func testNeverStopsBotAndGameBeforeReadingOrProbingWithoutBlockingOrdinaryPages() throws {
+        try withDefaults {
             LockdownMode.setRule(.never, for: .miniApps)
             for kind in ["mini_app", "game", "website", "instant_view"] {
                 let environment = FakeEnvironment()
@@ -46,8 +46,8 @@ final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
         }
     }
 
-    func testDefaultAskPreservesScriptsAndQuietReadsWithoutCategoryPrompts() {
-        withDefaults {
+    func testDefaultAskPreservesScriptsAndQuietReadsWithoutCategoryPrompts() throws {
+        try withDefaults {
             XCTAssertEqual(LockdownMode.rule(for: .miniApps), .ask)
             let environment = FakeEnvironment()
             environment.miniAppPages = [page("mini_app")]
@@ -64,8 +64,8 @@ final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
         }
     }
 
-    func testOffPreservesScriptsEvenWithStoredNever() {
-        withDefaults {
+    func testOffPreservesScriptsEvenWithStoredNever() throws {
+        try withDefaults {
             LockdownMode.setRule(.never, for: .miniApps)
             LockdownMode.isEnabled = false
             let environment = FakeEnvironment()
@@ -77,8 +77,8 @@ final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
         }
     }
 
-    func testNeverChosenAfterAButtonPressPreventsTheAutomaticSnapshot() {
-        withDefaults {
+    func testNeverChosenAfterAButtonPressPreventsTheAutomaticSnapshot() throws {
+        try withDefaults {
             LockdownMode.setRule(.ask, for: .miniApps)
             let environment = FakeEnvironment()
             environment.miniAppPages = [page("mini_app")]
@@ -89,8 +89,8 @@ final class LockdownMiniAppDispatchTests: LocalAgentTestCase {
         }
     }
 
-    func testNeverChosenDuringConfirmationStopsThePendingScript() {
-        withDefaults {
+    func testNeverChosenDuringConfirmationStopsThePendingScript() throws {
+        try withDefaults {
             LockdownMode.setRule(.ask, for: .miniApps)
             let environment = FakeEnvironment()
             environment.miniAppPages = [page("mini_app")]

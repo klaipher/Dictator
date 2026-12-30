@@ -2,17 +2,19 @@ import XCTest
 @testable import LocalAgent
 
 final class LocalAgentProtectedScreenTextTests: LocalAgentTestCase {
-    private var environment: EngineEnvironment!
-    private var dispatcher: LocalAgentActionDispatcher!
+    private var _environment: EngineEnvironment?
+    private var environment: EngineEnvironment { get throws { try XCTUnwrap(_environment) } }
+    private var _dispatcher: LocalAgentActionDispatcher?
+    private var dispatcher: LocalAgentActionDispatcher { get throws { try XCTUnwrap(_dispatcher) } }
     private let secret = "CANARY-2FA-PW"
 
-    override func setUp() {
-        environment = EngineEnvironment()
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
+    override func setUpWithError() throws {
+        _environment = EngineEnvironment()
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false) })
     }
 
     private func currentScreen(kind: String, title: String?, contextNames: [String]) throws -> [String: Any] {
-        environment.screen = LocalAgentScreen(kind: kind, title: title, visibleText: [secret, "Please create a password"], contextNames: contextNames)
+        try environment.screen = LocalAgentScreen(kind: kind, title: title, visibleText: [secret, "Please create a password"], contextNames: contextNames)
         return try XCTUnwrap(dispatcher.perform(action: "current_screen", params: [:]).get() as? [String: Any])
     }
 

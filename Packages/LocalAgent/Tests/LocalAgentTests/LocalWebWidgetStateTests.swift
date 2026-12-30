@@ -6,7 +6,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
     private func directory() -> URL {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("web-state-\(UUID().uuidString)", isDirectory: true)
         AIAssistantTestStorage.configure(url)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         return url
     }
 
@@ -45,7 +45,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
 
     func testTheStoreSavesAfterADebounceAndFlushesAndDeletes() throws {
         let folder = directory()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let file = folder.appendingPathComponent(try XCTUnwrap(LocalWebWidgetState.fileName(forPage: page)))
         let store = LocalWebWidgetStateStore(directory: folder, delay: 0.2)
         XCTAssertTrue(store.apply([["op": "set", "key": "level", "value": "4"]], forPage: page))
@@ -70,7 +70,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
 
     func testNewWritesUseTheFlatFormatAndLegacyJSONIsRewritten() throws {
         let folder = directory()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let file = folder.appendingPathComponent(try XCTUnwrap(LocalWebWidgetState.fileName(forPage: page)))
         try AIAssistantEncryptedStorage.write(Data(#"{"level":"7","skip":3}"#.utf8), to: file)
         let store = LocalWebWidgetStateStore(directory: folder, delay: 0.05)
@@ -93,7 +93,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
 
     func testATemporaryChatKeepsStateInMemoryOnly() {
         let folder = directory()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let store = LocalWebWidgetStateStore(directory: nil)
         store.apply([["op": "set", "key": "level", "value": "2"]], forPage: page)
         store.flush()
@@ -162,7 +162,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
 
     func testLocalStorageSurvivesAReloadOnAnOpaqueOrigin() {
         let folder = directory()
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let store = LocalWebWidgetStateStore(directory: folder)
         let page = "<html><body><script>localStorage.setItem('best', '7'); localStorage.level = 3; document.title = localStorage.getItem('best') + '/' + localStorage.length;</script></body></html>"
 

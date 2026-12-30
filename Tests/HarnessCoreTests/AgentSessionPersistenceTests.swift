@@ -5,7 +5,7 @@ final class AgentSessionPersistenceTests: XCTestCase {
     func testConcurrentSessionWritesAndRemovalsSurviveReopen() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sessions-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("sessions.json")
         let sessions = AgentSessions(url: url, generation: "fixture")
         let count = 64
@@ -29,7 +29,7 @@ final class AgentSessionPersistenceTests: XCTestCase {
     func testReopeningThenChangingGenerationClearsSavedSessionMappings() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sessions-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("sessions.json")
         let first = AgentSessions(url: url, generation: "one")
         first.set("session", for: "chat")

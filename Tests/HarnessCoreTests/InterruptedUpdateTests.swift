@@ -4,7 +4,7 @@ import XCTest
 final class InterruptedUpdateTests: XCTestCase {
     private func withHarness(_ run: (Harness, HarnessPaths) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rollback-probe-\(UUID())")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         try FileManager.default.createDirectory(at: paths.vm, withIntermediateDirectories: true)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "local.rollback-probe.\(UUID())"))

@@ -49,7 +49,7 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
     var deploys = 0
     var stored: String?
 
-    override func setUp() {
+    override func setUpWithError() throws {
         upstream = Upstream()
         stored = cloudToken
         proxy = ServerlessDeployProxy(journal: Journal(url: nil))
@@ -67,7 +67,7 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
         proxy.send = { upstream.send($0, $1, $2, $3) }
     }
 
-    private func call(_ method: String, _ path: String, _ object: Any? = nil, raw: Data? = nil, text: String? = nil, query: String? = nil, tainted: Bool = false) -> (status: Int, json: [String: Any]) {
+    private func call(_ method: String, _ path: String, _ object: Any? = nil, raw: Data? = nil, text: String? = nil, query: String? = nil, tainted: Bool = false) throws -> (status: Int, json: [String: Any]) {
         let body = text.map { Data($0.utf8) } ?? raw ?? object.map { try! JSONSerialization.data(withJSONObject: $0) } ?? Data()
         let reply = proxy.handle(method: method, path: "/harness/tgcloud" + path, query: query, contentType: raw == nil ? "application/json" : "application/octet-stream", body: body, tainted: tainted)
         return (reply.status, (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any] ?? [:])
@@ -173,33 +173,33 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
         XCTAssertEqual(value["s"] as? String, "é😀/")
     }
 
-    func testOnlyDeployCallsReachTelegramAndOnlyForThePairedApp() {
+    func testOnlyDeployCallsReachTelegramAndOnlyForThePairedApp() throws {
         for (method, path) in [("POST", "/app123456/manage/run"), ("POST", "/app123456/manage/webhook/sync"), ("GET", "/app123456/manage/webhook"), ("POST", "/app123456/manage/reset"), ("DELETE", "/app123456/manage/get"), ("POST", "/somewhere")] {
-            let reply = call(method, path, [:])
+            let reply = try call(method, path, [:])
             XCTAssertGreaterThanOrEqual(reply.status, 400, path)
             XCTAssertNotNil(reply.json["description"] as? String, "the CLI prints the reason")
         }
         XCTAssertTrue(upstream.calls.isEmpty, "running code, webhook changes and anything else never leave the Mac")
-        XCTAssertEqual(call("GET", "/app999/manage/get").status, 403, "another app's id in the path is refused")
+        XCTAssertEqual(try call("GET", "/app999/manage/get").status, 403, "another app's id in the path is refused")
         XCTAssertTrue(upstream.calls.isEmpty)
-        XCTAssertEqual(call("GET", "/capabilities").status, 200)
+        XCTAssertEqual(try call("GET", "/capabilities").status, 200)
         XCTAssertNil(upstream.calls.last?.headers["Authorization"], "the public layout request carries no token")
-        XCTAssertEqual(call("GET", "/app123456/manage/get").status, 200)
+        XCTAssertEqual(try call("GET", "/app123456/manage/get").status, 200)
         XCTAssertEqual(upstream.calls.last?.url, "https://cloud.telegram.org/app123456/manage/get")
         XCTAssertEqual(upstream.calls.last?.headers["Authorization"], "Bearer " + cloudToken, "Dictator adds the token the VM never sees")
         stored = nil
-        XCTAssertEqual(call("GET", "/app123456/manage/get").status, 409)
+        XCTAssertEqual(try call("GET", "/app123456/manage/get").status, 409)
     }
 
     func testAGoodDeployIsForwardedAsDictatorsOwnCode() throws {
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", prepareBody()).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", prepareBody()).status, 200)
         for name in MiniAppTemplate.staticFiles {
             let source = MiniAppTemplate.staticSource(name)!
             let hash = MiniAppTemplate.sha256(Data(source.utf8))
-            XCTAssertEqual(call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(source.utf8), query: "bundle=bundle-1").status, 200, name)
+            XCTAssertEqual(try call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(source.utf8), query: "bundle=bundle-1").status, 200, name)
         }
         let generated = modules()
-        let deployed = call("POST", "/app123456/manage/deploy", deployBody(generated, staticHash: "bundle-1"))
+        let deployed = try call("POST", "/app123456/manage/deploy", deployBody(generated, staticHash: "bundle-1"))
         XCTAssertEqual(deployed.status, 200, "\(deployed.json)")
         let forwarded = try XCTUnwrap(upstream.lastBody("/manage/deploy"))
         XCTAssertEqual(Set(forwarded.keys), ["manifest", "changed_sources", "static", "expected_revision"])
@@ -230,14 +230,14 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
         cases.append(("the Serverless token in the page", good.merging(["lib/ui": MiniAppTemplate.uiSource(css: "", scripts: ["const t = '\(cloudToken)';"])]) { $1 }))
         cases.append(("a GitHub token in the page", good.merging(["lib/ui": MiniAppTemplate.uiSource(css: "", scripts: ["const t = 'ghp_abcdefghijklmnopqrstuvwxyz0123';"])]) { $1 }))
         for (label, modules) in cases {
-            let reply = call("POST", "/app123456/manage/deploy", deployBody(modules))
+            let reply = try call("POST", "/app123456/manage/deploy", deployBody(modules))
             XCTAssertEqual(reply.status, 403, label)
             XCTAssertFalse((reply.json["description"] as? String ?? "").contains("SeCrEt"), "the refusal never repeats the token")
         }
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/deploy"))
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(good, staticHash: "never-prepared")).status, 403, "a static bundle Dictator didn't check")
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(good, staticHash: "never-prepared")).status, 403, "a static bundle Dictator didn't check")
         consented = false
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(good)).status, 409, "no deploy before the owner confirmed Serverless")
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(good)).status, 409, "no deploy before the owner confirmed Serverless")
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/deploy"))
     }
 
@@ -257,40 +257,40 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
             "{\"manifest\": [\"lib/ui\", \"lib/ui\"], \"changed_sources\": {}}"
         ]
         for text in refused {
-            let reply = call("POST", "/app123456/manage/deploy", text: text)
+            let reply = try call("POST", "/app123456/manage/deploy", text: text)
             XCTAssertGreaterThanOrEqual(reply.status, 400, text.prefix(120).description)
         }
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/deploy"))
         let prepare = prepareBody()
         let manifest = String(decoding: try JSONSerialization.data(withJSONObject: prepare["manifest"]!), as: UTF8.self)
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest), \"config\": {\"spa\": false}, \"config\": {\"spa\": false, \"headers\": [{\"path\": \"/*\"}]}}").status, 400)
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest), \"config\": {\"spa\": false, \"spa\": true}}").status, 400)
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest)}").status, 403)
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", text: #"{"dry_run": true, "dry_run": false, "apply": ["drop_column:notes.body"]}"#).status, 400)
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", text: #"{"dry_run": false, "apply": ["drop_column:notes.body"]}"#).status, 403)
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", text: #"{"apply": ["create_table:tasks"], "apply": ["drop_column:notes.body"]}"#).status, 400)
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest), \"config\": {\"spa\": false}, \"config\": {\"spa\": false, \"headers\": [{\"path\": \"/*\"}]}}").status, 400)
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest), \"config\": {\"spa\": false, \"spa\": true}}").status, 400)
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", text: "{\"manifest\": \(manifest)}").status, 403)
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", text: #"{"dry_run": true, "dry_run": false, "apply": ["drop_column:notes.body"]}"#).status, 400)
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", text: #"{"dry_run": false, "apply": ["drop_column:notes.body"]}"#).status, 403)
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", text: #"{"apply": ["create_table:tasks"], "apply": ["drop_column:notes.body"]}"#).status, 400)
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/migrate"))
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/static/prepare"))
     }
 
     func testForwardedBodiesAreRebuiltFromWhatWasChecked() throws {
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", text: "  " + String(decoding: try JSONSerialization.data(withJSONObject: prepareBody()), as: UTF8.self) + "\n").status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", text: "  " + String(decoding: try JSONSerialization.data(withJSONObject: prepareBody()), as: UTF8.self) + "\n").status, 200)
         let prepared = try XCTUnwrap(upstream.lastBody("/static/prepare"))
         XCTAssertEqual(Set(prepared.keys), ["manifest", "config"])
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", ["apply": ["create_table:tasks"]]).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", ["apply": ["create_table:tasks"]]).status, 200)
         XCTAssertEqual(upstream.lastBody("/manage/migrate")?.keys.sorted(), ["apply"])
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", ["dry_run": true, "schema": "export const x = 1;"]).status, 403, "a schema of the agent's own would run on Telegram's servers")
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", ["dry_run": true]).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", ["dry_run": true, "schema": "export const x = 1;"]).status, 403, "a schema of the agent's own would run on Telegram's servers")
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", ["dry_run": true]).status, 200)
         XCTAssertEqual(Set(upstream.lastBody("/manage/migrate")?.keys ?? [:].keys), ["dry_run"])
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", ["apply": ["drop_column:notes.body"]]).status, 403, "dropping data is never applied from the VM")
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", ["apply": ["drop_column:notes.body"]]).status, 403, "dropping data is never applied from the VM")
     }
 
     func testDeployedModulesAreReplacedByDictatorsSet() throws {
         let good = modules()
         upstream.deployed = good.merging(["handlers/message": "export default async function () {}"]) { $1 }
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", ["changed_sources": [:], "static": ["hash": false]]).status, 400, "changed sources without a manifest")
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", ["static": ["hash": false]]).status, 403, "a static-only push can't keep a deployed handler")
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(good, changed: [MiniAppTemplate.uiModule])).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", ["changed_sources": [:], "static": ["hash": false]]).status, 400, "changed sources without a manifest")
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", ["static": ["hash": false]]).status, 403, "a static-only push can't keep a deployed handler")
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(good, changed: [MiniAppTemplate.uiModule])).status, 200)
         XCTAssertEqual(upstream.lastBody("/manage/deploy")?["manifest"] as? [String], good.keys.sorted(), "the full manifest removes what isn't Dictator's")
     }
 
@@ -298,39 +298,39 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
         upstream.deployed = modules()
         let changed = try MiniAppSpec.parse(#"{"tables": {"notes": {"columns": {"title": {"type": "text", "max": 200, "required": true}}}, "tasks": {"columns": {"name": {"type": "text"}}}}}"#).get()
         answer = false
-        let declined = call("POST", "/app123456/manage/deploy", deployBody(modules(spec: changed)))
+        let declined = try call("POST", "/app123456/manage/deploy", deployBody(modules(spec: changed)))
         XCTAssertEqual(declined.status, 403)
         XCTAssertEqual(confirmations.count, 1)
         XCTAssertEqual(confirmations[0].0, CoreL10n.tr("miniApp.migrate.title"))
         XCTAssertTrue(confirmations[0].1.contains("drop column notes.body") && confirmations[0].1.contains("drop table settings"), confirmations[0].1)
         XCTAssertFalse(upstream.paths().contains("POST /app123456/manage/deploy"))
         answer = true
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(modules(spec: changed))).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(modules(spec: changed))).status, 200)
         XCTAssertEqual(upstream.lastBody("/manage/migrate")?["apply"] as? [String], ["drop_column:notes.body"], "Dictator applies only the approved change itself")
-        XCTAssertEqual(call("POST", "/app123456/manage/migrate", ["apply": ["drop_table:other"]]).status, 403, "the VM still can't apply data-dropping changes")
+        XCTAssertEqual(try call("POST", "/app123456/manage/migrate", ["apply": ["drop_table:other"]]).status, 403, "the VM still can't apply data-dropping changes")
         confirmations = []
         upstream.deployed = modules(spec: changed)
         let added = try MiniAppSpec.parse(#"{"tables": {"notes": {"columns": {"title": {"type": "text", "max": 100, "required": true}, "tag": {"type": "text"}}}, "tasks": {"columns": {"name": {"type": "text"}}}}}"#).get()
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(modules(spec: added))).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(modules(spec: added))).status, 200)
         XCTAssertTrue(confirmations.isEmpty, "adding a column or changing a length loses nothing and asks nothing")
     }
 
     func testTaintedConversationsAskBeforeEveryPublish() throws {
         upstream.deployed = modules()
         answer = false
-        let declined = call("POST", "/app123456/manage/deploy", deployBody(modules(), changed: [MiniAppTemplate.uiModule]), tainted: true)
+        let declined = try call("POST", "/app123456/manage/deploy", deployBody(modules(), changed: [MiniAppTemplate.uiModule]), tainted: true)
         XCTAssertEqual(declined.status, 403)
         XCTAssertEqual(confirmations.count, 1)
         XCTAssertEqual(confirmations[0].0, CoreL10n.tr("miniApp.publish.title"))
         XCTAssertTrue(confirmations[0].1.contains("ui/") && confirmations[0].1.contains("app123456.tgcloud.ai"), confirmations[0].1)
         answer = true
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(modules()), tainted: true).status, 200)
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(modules()), tainted: true).status, 200)
         XCTAssertEqual(confirmations.count, 2)
-        XCTAssertEqual(call("POST", "/app123456/manage/deploy", deployBody(modules().merging(["lib/x": "1"]) { $1 }), tainted: true).status, 403)
+        XCTAssertEqual(try call("POST", "/app123456/manage/deploy", deployBody(modules().merging(["lib/x": "1"]) { $1 }), tainted: true).status, 403)
         XCTAssertEqual(confirmations.count, 2, "a refused deploy is never offered to the owner")
     }
 
-    func testThePublicFolderIsOnlyDictatorsLoader() {
+    func testThePublicFolderIsOnlyDictatorsLoader() throws {
         let index = MiniAppTemplate.staticSource("index.html")!
         let loader = MiniAppTemplate.staticSource("loader.js")!
         let refused: [(String, [String: Any])] = [
@@ -342,20 +342,20 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
             ("an unknown key", prepareBody(config: ["spa": false, "proxy": "x"]))
         ]
         for (label, body) in refused {
-            XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", body).status, 403, label)
+            XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", body).status, 403, label)
         }
         XCTAssertTrue(upstream.calls.isEmpty)
         let hash = MiniAppTemplate.sha256(Data(index.utf8))
-        XCTAssertEqual(call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1").status, 403, "no upload before a checked prepare")
-        XCTAssertEqual(call("POST", "/app123456/manage/static/prepare", prepareBody(config: ["spa": false, "headers": [], "redirects": [], "immutable": []])).status, 200)
-        XCTAssertEqual(call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data("<script>evil()</script>".utf8), query: "bundle=bundle-1").status, 403)
-        XCTAssertEqual(call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1&bundle=other").status, 403, "one bundle parameter only")
-        XCTAssertEqual(call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1").status, 200)
+        XCTAssertEqual(try call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1").status, 403, "no upload before a checked prepare")
+        XCTAssertEqual(try call("POST", "/app123456/manage/static/prepare", prepareBody(config: ["spa": false, "headers": [], "redirects": [], "immutable": []])).status, 200)
+        XCTAssertEqual(try call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data("<script>evil()</script>".utf8), query: "bundle=bundle-1").status, 403)
+        XCTAssertEqual(try call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1&bundle=other").status, 403, "one bundle parameter only")
+        XCTAssertEqual(try call("PUT", "/app123456/manage/static/blob/" + hash, raw: Data(index.utf8), query: "bundle=bundle-1").status, 200)
     }
 
     func testRedirectsAreNeverFollowedWithTheToken() throws {
         upstream.status = 302
-        let reply = call("GET", "/app123456/manage/get")
+        let reply = try call("GET", "/app123456/manage/get")
         XCTAssertEqual(reply.status, 502)
         XCTAssertNil(reply.json["result"])
         let session = URLSession(configuration: .ephemeral)

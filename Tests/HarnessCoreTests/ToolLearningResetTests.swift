@@ -27,7 +27,7 @@ final class ToolLearningResetTests: XCTestCase {
     func testResetClearsSavedAndPendingShortcutsAndKeepsLearningPreference() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let recipesURL = root.appendingPathComponent("recipes.json")
         let learningURL = root.appendingPathComponent("tool-learning.json")
         let recipes = TurnRecipes(url: recipesURL)
@@ -60,7 +60,7 @@ final class ToolLearningResetTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let recipesURL = root.appendingPathComponent("recipes.json")
         try FileManager.default.createDirectory(at: recipesURL, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let recipes = TurnRecipes(url: recipesURL)
         let learning = ToolLearning(url: nil, recipes: recipes, catalog: [:])
         let command = server(learning, in: root)

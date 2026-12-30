@@ -19,7 +19,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testAMessageCutOffByARestartSurvivesOnDiskAndIsAnsweredWhenTheAgentIsBack() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = PendingRequests(url: url, journal: Journal(url: nil))
         _ = first.add(chat: "42", key: "42", text: "make the footer blue", remember: true)
         let reloaded = PendingRequests(url: url, journal: Journal(url: nil))
@@ -43,7 +43,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testARetryCutOffByARestartIsAnsweredWithTheChatItRefersTo() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let history = [ChatTurn(role: "user", text: "paint the header red"), ChatTurn(role: "assistant", text: "Your ChatGPT plan's usage limit for Dictator is reached.")]
         _ = PendingRequests(url: url, journal: Journal(url: nil)).add(chat: "42", key: "42", text: "retry", remember: true, history: history)
         let reloaded = PendingRequests(url: url, journal: Journal(url: nil))
@@ -63,7 +63,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testAReplayedMessageGivesMemoryTheUsersOwnWords() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let pending = PendingRequests(url: url, journal: Journal(url: nil))
         _ = pending.add(chat: "42", key: "42", text: "Plan first, then do it: organize dinner with Anna", memoryText: "organize dinner with Anna", remember: true)
         XCTAssertEqual(PendingRequests(url: url, journal: Journal(url: nil)).all.first?.memoryText, "organize dinner with Anna", "kept across a crash")
@@ -85,7 +85,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testAMessageCutOffOnOneBackendIsNeverReplayedOnAnother() {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let pending = PendingRequests(url: url, journal: Journal(url: nil))
         pending.backend = "me@host-a:22 8643"
         _ = pending.add(chat: "42", key: "42", text: "deploy the site", remember: true)
@@ -174,7 +174,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testExpirationKeepsWaitingAndReplayingRequestsInOrderOnDisk() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let now = Date()
         let cutoff = now.addingTimeInterval(-PendingRequests.maxAge)
         func entry(_ id: String, received: Date, attempts: Int = 0) -> PendingRequests.Entry {
@@ -198,7 +198,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testAMessageThatWaitedTooLongOrRanOutOfTriesGetsAResendNote() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let old = Date().addingTimeInterval(-PendingRequests.maxAge - 60)
         let entries = [
             PendingRequests.Entry(id: "a", chat: "1", key: "1", text: "old", remember: true, received: old, attempts: 0, history: nil, turn: nil, retryAt: nil),
@@ -376,7 +376,7 @@ final class PendingRequestsTests: XCTestCase {
 
     func testAReplayedAnswerIsReportedLikeANormalTurnButANoteIsNot() throws {
         let url = temporaryFile()
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let old = PendingRequests.Entry(id: "a", chat: "1", key: "1", text: "old", remember: true, received: Date().addingTimeInterval(-PendingRequests.maxAge - 60), attempts: 0, history: nil, turn: nil, retryAt: nil)
         let fresh = PendingRequests.Entry(id: "b", chat: "2", key: "2", text: "fresh", remember: true, received: Date(), attempts: 0, history: nil, turn: nil, retryAt: nil)
         try JSONEncoder().encode([old, fresh]).write(to: url)
@@ -645,7 +645,7 @@ final class StateFileTests: XCTestCase {
     func testAnUnreadableStateFileIsKeptAsideInsteadOfBeingOverwritten() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("state-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("automations.json")
         try Data("[{\"id\": 1, \"title\": \"half writ".utf8).write(to: url)
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
@@ -659,7 +659,7 @@ final class StateFileTests: XCTestCase {
     func testSessionsPluginsAndMacServersSurviveAFileTheyCantRead() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("state-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         for name in ["sessions.json", "integrations.json", "mcp.json", "phone.json"] {
             try Data("{\"written by\": \"a newer Dictator\"".utf8).write(to: directory.appendingPathComponent(name))
         }
@@ -673,7 +673,7 @@ final class StateFileTests: XCTestCase {
     func testTwoUnreadableVersionsInTheSameSecondAreBothKept() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("state-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("pending-requests.json")
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let versions = [Data("[first interrupted write".utf8), Data("[second interrupted write".utf8)]
@@ -699,7 +699,7 @@ final class JournalTests: XCTestCase {
     func testTheJournalRotatesInsteadOfGrowingForever() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("journal-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("journal.log")
         let journal = Journal(url: url, maxBytes: 1000)
         for index in 0 ..< 40 {

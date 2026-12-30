@@ -115,7 +115,7 @@ final class PluginInstallProgressTests: XCTestCase {
         for script in [HarnessPlugins.maintenanceScript(for: plugin), HarnessPlugins.maintenanceScript(together: [plugin, HarnessPlugins.plugin(id: HarnessPlugins.memoryId)!])] {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("whisper-\(UUID().uuidString).sh")
             try script.write(to: url, atomically: true, encoding: .utf8)
-            defer { try? FileManager.default.removeItem(at: url) }
+            defer { FileManager.default.removeIfPresent(at: url) }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = ["-n", url.path]

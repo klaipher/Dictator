@@ -128,7 +128,7 @@ final class MacCalendarTests: XCTestCase {
 
     func testConnectionAndPreferredBackendSurviveRestartButPermissionIsCheckedAgain() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: path) }
+        defer { FileManager.default.removeIfPresent(at: path) }
         func load() -> Integrations {
             Integrations(url: path, journal: journal, macCalendarAuthorized: { self.store.access == .fullAccess })
         }

@@ -46,17 +46,17 @@ final class DictatorInstallTests: LocalAgentTestCase {
     private func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("dictator-install-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: url) }
         return url
     }
 
     private func unpack(name: String = "Dictator.app", bundle: String = DictatorInstall.bundleIdentifier, build: String = "4108", marker: String = "new") -> (URL, URL) -> Bool {
         return { _, folder in
             let contents = folder.appendingPathComponent(name).appendingPathComponent("Contents")
-            try? FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true) }
             let info: NSDictionary = ["CFBundleIdentifier": bundle, "CFBundleVersion": build]
             info.write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
-            try? Data(marker.utf8).write(to: contents.appendingPathComponent("marker"))
+            attempt("write a file") { try Data(marker.utf8).write(to: contents.appendingPathComponent("marker")) }
             return true
         }
     }
@@ -167,7 +167,7 @@ final class DictatorInstallTests: LocalAgentTestCase {
             _ = make(archive, folder)
             let app = folder.appendingPathComponent("Dictator.app")
             let link = app.appendingPathComponent("Contents/Current")
-            try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: app.appendingPathComponent("Contents/marker"))
+            attempt("create a link") { try FileManager.default.createSymbolicLink(at: link, withDestinationURL: app.appendingPathComponent("Contents/marker")) }
             for path in [app.path, app.appendingPathComponent("Contents").path, app.appendingPathComponent("Contents/marker").path] {
                 setxattr(path, DictatorInstall.quarantine, value, value.utf8.count, 0, 0)
             }

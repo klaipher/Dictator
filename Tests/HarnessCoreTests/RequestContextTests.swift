@@ -6,7 +6,7 @@ final class RequestContextTests: XCTestCase {
     func testGuestRequestProjection() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         for name in ["__init__.py", "history_markers.py", "history-marker.regex"] {
             let file = try XCTUnwrap(GuestFiles.file(named: "harness-context/" + name, config: .default))
             try file.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)

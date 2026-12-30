@@ -4,7 +4,7 @@ import XCTest
 final class CustomAgentsTests: XCTestCase {
     func testCreateFindUpdateRemoveAndPersist() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
         let translator = try agents.create(name: " Translator\n", instructions: "Translate everything into German.").get()
         XCTAssertEqual(translator.name, "Translator")

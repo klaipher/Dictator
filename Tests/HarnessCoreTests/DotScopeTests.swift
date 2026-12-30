@@ -104,7 +104,7 @@ final class DotScopeTuningTests: XCTestCase {
 
     func testSaveAndLoad() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("dot-scope-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         XCTAssertEqual(DotScopeTuning.load(from: url), DotScopeTuning())
         var tuning = DotScopeTuning()
         tuning.gain = 2

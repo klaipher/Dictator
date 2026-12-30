@@ -33,7 +33,7 @@ final class AddonTests: XCTestCase {
     func testMaintenanceScriptsAreValidBash() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("addons-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         for plugin in HarnessPlugins.all {
             let script = folder.appendingPathComponent("\(plugin.id).sh")
             try HarnessPlugins.maintenanceScript(for: plugin).write(to: script, atomically: true, encoding: .utf8)
@@ -45,7 +45,7 @@ final class AddonTests: XCTestCase {
     func testHelperCommandsAreValidPython() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("helpers-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let speak = try XCTUnwrap(HarnessPlugins.plugin(id: HarnessPlugins.speechId)).installScript
         let helpers = [
             ("speak", try XCTUnwrap(speak.components(separatedBy: "<<'HARNESS_SPEAK'\n").last?.components(separatedBy: "\nHARNESS_SPEAK").first)),
@@ -64,7 +64,7 @@ final class AddonTests: XCTestCase {
     func testWebpageKeepsAnyURLThatAlreadyHasASchemeSoTheBrowserSelfTestPasses() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("webpage-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let file = folder.appendingPathComponent("webpage.py")
         try HarnessPlugins.webpageScript.write(to: file, atomically: true, encoding: .utf8)
         let selfTest = "data:text/html,<p>ready</p>"

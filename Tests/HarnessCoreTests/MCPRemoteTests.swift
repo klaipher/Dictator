@@ -2,14 +2,14 @@ import XCTest
 @testable import HarnessCore
 
 final class MCPRemoteTests: XCTestCase {
-    private var original: ((URLRequest) throws -> MCPHTTPResponse)!
-
+    private var _original: ((URLRequest) throws -> MCPHTTPResponse)?
+    private var original: ((URLRequest) throws -> MCPHTTPResponse) { get throws { try XCTUnwrap(_original) } }
     override func setUp() {
-        original = MCPHTTP.send
+        _original = MCPHTTP.send
     }
 
-    override func tearDown() {
-        MCPHTTP.send = original
+    override func tearDownWithError() throws {
+        MCPHTTP.send = try original
     }
 
     private func json(_ object: Any, status: Int = 200, headers: [String: String] = [:]) -> MCPHTTPResponse {
@@ -53,7 +53,7 @@ final class MCPRemoteTests: XCTestCase {
 
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("figma-move-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let file = folder.appendingPathComponent("mcp.json")
         struct Saved: Encodable {
             let servers: [MacMCPServer]

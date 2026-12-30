@@ -72,17 +72,18 @@ extension EngineEnvironment {
 }
 
 final class LocalAgentInsightActionTests: LocalAgentTestCase {
-    private var environment: EngineEnvironment!
-    private var dispatcher: LocalAgentActionDispatcher!
-
+    private var _environment: EngineEnvironment?
+    private var environment: EngineEnvironment { get throws { try XCTUnwrap(_environment) } }
+    private var _dispatcher: LocalAgentActionDispatcher?
+    private var dispatcher: LocalAgentActionDispatcher { get throws { try XCTUnwrap(_dispatcher) } }
     private let alice = LocalAgentChat(id: "5", title: "Alice", kind: .user, username: "alice", unread: nil)
     private let bob = LocalAgentChat(id: "8", title: "Bob", kind: .user, username: nil, unread: nil)
     private let me = LocalAgentChat(id: "9", title: "Saved Messages", kind: .saved, username: nil, unread: nil)
 
-    override func setUp() {
+    override func setUpWithError() throws {
         LocalAgentActionDispatcher.countSpacing = 0
-        environment = EngineEnvironment()
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
+        _environment = EngineEnvironment()
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false) })
     }
 
     private func perform(_ action: String, _ params: [String: Any], on dispatcher: LocalAgentActionDispatcher? = nil) throws -> [String: Any] {
@@ -94,13 +95,13 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(links["count"] as? Int, 4)
         XCTAssertEqual(links["type"] as? String, "link")
         XCTAssertEqual((links["from"] as? [String: Any])?["id"] as? String, "5")
-        XCTAssertEqual(environment.countFilters.last?.from?.id, "5")
-        XCTAssertNotNil(environment.countFilters.last?.since)
+        XCTAssertEqual(try environment.countFilters.last?.from?.id, "5")
+        XCTAssertNotNil(try environment.countFilters.last?.since)
 
         let withAlice = try perform("message_counts", ["from": "@alice", "type": "voice"])
         XCTAssertNil(withAlice["chat"])
         XCTAssertEqual((withAlice["from"] as? [String: Any])?["id"] as? String, "5")
-        XCTAssertEqual(environment.calls.last, "count all voice ")
+        XCTAssertEqual(try environment.calls.last, "count all voice ")
 
         let channelTotal = try perform("message_counts", ["chat": "-1001234"])
         XCTAssertEqual(channelTotal["count"] as? Int, 120, "a whole channel's count needs no search words")
@@ -112,21 +113,21 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(types["photo"], 1)
         XCTAssertEqual(types["pinned"], 9)
         XCTAssertNil(byType["incomplete"])
-        XCTAssertTrue(environment.calls.contains("count -100 file invoice"))
+        XCTAssertTrue(try environment.calls.contains("count -100 file invoice"))
 
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "type", "type": "photo"]).failureValue, "by type already counts each type")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "@alice"]).failureValue, "a person's chat can't be searched without words, type or from")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-1001234", "since": "2026-11-01"]).failureValue, "dates need words, type or from")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "month", "since": "2026-11-01"]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["by": "sender"]).failureValue, "ranking senders needs one chat")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["by": "month"]).failureValue, "periods start at since")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["by": "hour"]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "since": "2026-11-10", "until": "2026-11-01"]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "since": "last week"]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "by": "day", "since": "2026-01-01", "until": "2026-03-01"]).failureValue, "more than 31 days")
-        XCTAssertEqual(environment.probes, 0, "real counts aren't double-checked")
-        XCTAssertTrue(environment.confirmations.isEmpty, "counting the user's messages never asks")
-        XCTAssertTrue(environment.countTimeouts.allSatisfy { $0 <= LocalAgentActionDispatcher.countsBudget })
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "type", "type": "photo"]).failureValue, "by type already counts each type")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "@alice"]).failureValue, "a person's chat can't be searched without words, type or from")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-1001234", "since": "2026-11-01"]).failureValue, "dates need words, type or from")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "month", "since": "2026-11-01"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["by": "sender"]).failureValue, "ranking senders needs one chat")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["by": "month"]).failureValue, "periods start at since")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["by": "hour"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "since": "2026-11-10", "until": "2026-11-01"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "since": "last week"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo", "by": "day", "since": "2026-01-01", "until": "2026-03-01"]).failureValue, "more than 31 days")
+        XCTAssertEqual(try environment.probes, 0, "real counts aren't double-checked")
+        XCTAssertTrue(try environment.confirmations.isEmpty, "counting the user's messages never asks")
+        XCTAssertTrue(try environment.countTimeouts.allSatisfy { $0 <= LocalAgentActionDispatcher.countsBudget })
     }
 
     func testMessageCountsByMonthCoverEachPeriodOnce() throws {
@@ -134,7 +135,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         let rows = try XCTUnwrap(monthly["periods"] as? [[String: Any]])
         XCTAssertEqual(rows.count, 3)
         XCTAssertEqual(monthly["count"] as? Int, 3)
-        let ranges = environment.countFilters.suffix(3).map { ($0.since ?? 0, $0.until ?? 0) }
+        let ranges = try environment.countFilters.suffix(3).map { ($0.since ?? 0, $0.until ?? 0) }
         XCTAssertEqual(ranges.first?.0, Int32(1_768_478_400) - 1, "the first period starts at since")
         XCTAssertEqual(ranges.last?.1, 1_773_576_000, "the last period stops at until")
         for (left, right) in zip(ranges, ranges.dropFirst()) {
@@ -142,7 +143,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         }
 
         var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let days = LocalAgentActionDispatcher.countPeriods("day", since: 1_767_225_600 + 3600, until: 1_767_225_600 + 3 * 86_400, calendar: utc)
         XCTAssertEqual(days.map(\.label), ["2026-01-01", "2026-01-02", "2026-01-03"])
         XCTAssertEqual(days.first?.start, 1_767_225_600 + 3600)
@@ -152,35 +153,35 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
 
     func testMessageCountsNeverCountEverywhere() throws {
         for params: [String: Any] in [["type": "voice"], ["query": "invoice", "by": "type"], ["type": "link", "by": "day", "since": "2026-11-01"]] {
-            guard case .invalid = dispatcher.perform(action: "message_counts", params: params).failureValue else {
+            guard case .invalid = try dispatcher.perform(action: "message_counts", params: params).failureValue else {
                 return XCTFail("a count across all chats would include chats hidden from the agent: \(params)")
             }
         }
-        XCTAssertTrue(environment.calls.isEmpty, "nothing is searched")
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
+        XCTAssertTrue(try environment.calls.isEmpty, "nothing is searched")
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
         XCTAssertNotNil(guarded.perform(action: "message_counts", params: ["from": "@alice", "type": "voice"]).failureValue, "a blocked person's chat isn't counted")
-        let limited = LocalAgentActionDispatcher(environment: environment, permissions: {
+        let limited = LocalAgentActionDispatcher(environment: try environment, permissions: {
             var permissions = LocalAgentPermissions(fullAccess: false)
             permissions.allowedChats = ["-100"]
             return permissions
         })
         XCTAssertNotNil(limited.perform(action: "message_counts", params: ["chat": "-1001234", "type": "photo"]).failureValue, "a limited agent can't probe other chats")
-        XCTAssertTrue(environment.calls.isEmpty)
+        XCTAssertTrue(try environment.calls.isEmpty)
     }
 
     func testMessageCountsReportFailedSearchesAsUnknownNotZero() throws {
-        environment.countOverride = { _ in 0 }
-        environment.searchWorks = false
-        XCTAssertEqual(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo"]).failureValue, .failed(LocalAgentActionDispatcher.searchFailed))
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "type"]).failureValue, "every type failing is an error")
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "link", "by": "month", "since": "2026-01-15T12:00:00Z", "until": "2026-03-15T12:00:00Z"]).failureValue)
-        environment.senderScan = LocalAgentSenderScan(senders: [], total: 0)
-        XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "sender", "type": "link"]).failureValue)
+        try environment.countOverride = { _ in 0 }
+        try environment.searchWorks = false
+        XCTAssertEqual(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "photo"]).failureValue, .failed(LocalAgentActionDispatcher.searchFailed))
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "type"]).failureValue, "every type failing is an error")
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "type": "link", "by": "month", "since": "2026-01-15T12:00:00Z", "until": "2026-03-15T12:00:00Z"]).failureValue)
+        try environment.senderScan = LocalAgentSenderScan(senders: [], total: 0)
+        XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "sender", "type": "link"]).failureValue)
 
-        environment.countOverride = { $0.type == .photo || ($0.type == .link && $0.since ?? 0 > 1_770_000_000) ? 5 : 0 }
-        let probesBefore = environment.probes
+        try environment.countOverride = { $0.type == .photo || ($0.type == .link && $0.since ?? 0 > 1_770_000_000) ? 5 : 0 }
+        let probesBefore = try environment.probes
         let byType = try perform("message_counts", ["chat": "-100", "by": "type"])
-        XCTAssertEqual(environment.probes, probesBefore + 1, "one check per call")
+        XCTAssertEqual(try environment.probes, probesBefore + 1, "one check per call")
         XCTAssertEqual(byType["by_type"] as? [String: Int], ["photo": 5])
         XCTAssertNil(byType["count"], "no all-message total without words or from outside a whole channel")
         XCTAssertTrue((byType["incomplete"] as? String ?? "").contains("video"))
@@ -191,7 +192,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(rows[2]["count"] as? Int, 5)
         XCTAssertNotNil(monthly["incomplete"])
 
-        environment.searchWorks = true
+        try environment.searchWorks = true
         let real = try perform("message_counts", ["chat": "-100", "by": "type"])
         XCTAssertEqual((real["by_type"] as? [String: Int])?["video"], 0, "a working search's 0 is a real 0")
         XCTAssertNil(real["incomplete"])
@@ -199,7 +200,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
 
     func testDateOnlyBoundsAreTheUsersLocalDays() throws {
         let saved = NSTimeZone.default
-        NSTimeZone.default = TimeZone(identifier: "Asia/Dubai")!
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Asia/Dubai"))
         defer {
             NSTimeZone.default = saved
         }
@@ -208,11 +209,11 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(rows.count, 31, "March has 31 local days, not 32 UTC-shifted ones")
         XCTAssertEqual(rows.first?["day"] as? String, "2026-03-01")
         XCTAssertEqual(rows.last?["day"] as? String, "2026-03-31")
-        let ranges = environment.countFilters.suffix(31)
+        let ranges = try environment.countFilters.suffix(31)
         XCTAssertEqual(ranges.first?.since, Int32(1_772_308_800) - 1, "2026-03-01 starts at midnight in Dubai")
         XCTAssertEqual(ranges.last?.until, 1_774_987_200)
         _ = try perform("message_counts", ["chat": "-100", "type": "photo", "since": "2026-03-01"])
-        XCTAssertEqual(environment.countFilters.last?.since, Int32(1_772_308_800) - 1)
+        XCTAssertEqual(try environment.countFilters.last?.since, Int32(1_772_308_800) - 1)
     }
 
     func testFromOnlyCountsTheirMessagesInTheChatWithThem() throws {
@@ -222,33 +223,33 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertFalse(LocalAgentActionDispatcher.searchesSenderOnly(query: "rent", type: nil, counting: false), "search_messages with words looks at both sides")
         let plain = try perform("message_counts", ["from": "@alice"])
         XCTAssertEqual(plain["count"] as? Int, 120)
-        XCTAssertEqual(environment.countFilters.last?.from?.id, "5")
+        XCTAssertEqual(try environment.countFilters.last?.from?.id, "5")
         let byType = try perform("message_counts", ["from": "@alice", "by": "type"])
         XCTAssertEqual(byType["count"] as? Int, 120)
         XCTAssertEqual((byType["by_type"] as? [String: Int])?["voice"], 5)
         let monthly = try perform("message_counts", ["from": "@alice", "by": "month", "since": "2026-01-15T12:00:00Z", "until": "2026-03-15T12:00:00Z"])
         XCTAssertEqual((monthly["periods"] as? [[String: Any]])?.count, 3)
         XCTAssertEqual(monthly["count"] as? Int, 30)
-        XCTAssertEqual(environment.probes, 0)
+        XCTAssertEqual(try environment.probes, 0)
     }
 
     func testSenderRankingRefusesAnEmptySearchInABasicGroup() throws {
-        environment.senderScan = LocalAgentSenderScan(senders: [bob], total: 1)
-        environment.basicGroups = ["-100"]
-        guard case .invalid = dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "sender"]).failureValue else {
+        try environment.senderScan = LocalAgentSenderScan(senders: [bob], total: 1)
+        try environment.basicGroups = ["-100"]
+        guard case .invalid = try dispatcher.perform(action: "message_counts", params: ["chat": "-100", "by": "sender"]).failureValue else {
             return XCTFail("a basic group can't be searched without words, type or from; that's not 0 senders")
         }
-        guard case .invalid = dispatcher.perform(action: "message_counts", params: ["chat": "-100"]).failureValue else {
+        guard case .invalid = try dispatcher.perform(action: "message_counts", params: ["chat": "-100"]).failureValue else {
             return XCTFail("nor counted")
         }
         let ranked = try perform("message_counts", ["chat": "-100", "by": "sender", "type": "voice"])
         XCTAssertEqual(ranked["scanned"] as? Int, 1)
-        environment.basicGroups = []
+        try environment.basicGroups = []
         XCTAssertEqual(try perform("message_counts", ["chat": "-100", "by": "sender"])["scanned"] as? Int, 1, "a supergroup's whole history can be ranked")
     }
 
     func testCountByPeriodKeepsEveryIncompleteNote() throws {
-        let fake = environment!
+        let fake = try XCTUnwrap(environment)
         fake.countOverride = { _ in fake.countCalls == 1 ? 0 : 5 }
         fake.failCountAt = 3
         fake.searchWorks = false
@@ -265,11 +266,11 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
             var call = params
             call["chat"] = "-100"
             call["type"] = "photo"
-            guard case .invalid = dispatcher.perform(action: "message_counts", params: call).failureValue else {
+            guard case .invalid = try dispatcher.perform(action: "message_counts", params: call).failureValue else {
                 return XCTFail("refused before any arithmetic: \(params)")
             }
             call["by"] = "month"
-            XCTAssertNotNil(dispatcher.perform(action: "message_counts", params: call).failureValue)
+            XCTAssertNotNil(try dispatcher.perform(action: "message_counts", params: call).failureValue)
         }
         let late = try perform("message_counts", ["chat": "-100", "type": "photo", "by": "month", "since": "2037-10-01", "until": "2037-12-01"])
         XCTAssertEqual((late["periods"] as? [[String: Any]])?.count, 2)
@@ -279,17 +280,17 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(LocalAgentActionDispatcher.endOfDay("2100-12-31"), Int32.max)
         XCTAssertEqual(LocalAgentActionDispatcher.endOfDay("0001-01-01"), Int32.min)
         XCTAssertEqual(LocalAgentActionDispatcher.unixTime(Date(timeIntervalSince1970: 1e30)), Int32.max)
-        _ = dispatcher.perform(action: "read_messages", params: ["chat": "-100", "date": "2100-12-31"])
-        _ = dispatcher.perform(action: "read_messages", params: ["chat": "-100", "date": "0001-01-01"])
-        _ = dispatcher.perform(action: "stars_history", params: ["until_date": "2100-12-31"])
-        _ = dispatcher.perform(action: "stars_history", params: ["from_date": "0001-01-01", "until_date": "0001-01-02"])
-        _ = dispatcher.perform(action: "search_messages", params: ["chat": "-100", "type": "photo", "since": 9_223_372_036_854_775_807])
+        _ = try dispatcher.perform(action: "read_messages", params: ["chat": "-100", "date": "2100-12-31"])
+        _ = try dispatcher.perform(action: "read_messages", params: ["chat": "-100", "date": "0001-01-01"])
+        _ = try dispatcher.perform(action: "stars_history", params: ["until_date": "2100-12-31"])
+        _ = try dispatcher.perform(action: "stars_history", params: ["from_date": "0001-01-01", "until_date": "0001-01-02"])
+        _ = try dispatcher.perform(action: "search_messages", params: ["chat": "-100", "type": "photo", "since": 9_223_372_036_854_775_807])
     }
 
     func testAGroupOrChannelAsFromIsSearchedAsTheChat() throws {
         let channel = try perform("message_counts", ["from": "-1001234", "type": "photo"])
-        XCTAssertEqual(environment.calls.last, "count -1001234 photo ")
-        XCTAssertNil(environment.countFilters.last?.from, "messages in the channel, not ones sent as it")
+        XCTAssertEqual(try environment.calls.last, "count -1001234 photo ")
+        XCTAssertNil(try environment.countFilters.last?.from, "messages in the channel, not ones sent as it")
         XCTAssertEqual((channel["chat"] as? [String: Any])?["id"] as? String, "-1001234")
         XCTAssertNil(channel["from"])
         XCTAssertEqual(try perform("message_counts", ["from": "-100"])["count"] as? Int, 120, "a whole group's count")
@@ -299,18 +300,18 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertNil(person["chat"])
 
         _ = try dispatcher.perform(action: "search_messages", params: ["from": "-1001234"]).get()
-        XCTAssertEqual(environment.searchScopes.last, "-1001234")
-        XCTAssertNil(environment.searchFilters.last?.from)
+        XCTAssertEqual(try environment.searchScopes.last, "-1001234")
+        XCTAssertNil(try environment.searchFilters.last?.from)
         _ = try dispatcher.perform(action: "search_messages", params: ["from": "@alice", "query": "rent"]).get()
-        XCTAssertEqual(environment.searchScopes.last, "all")
-        XCTAssertEqual(environment.searchFilters.last?.from?.id, "5")
+        XCTAssertEqual(try environment.searchScopes.last, "all")
+        XCTAssertEqual(try environment.searchFilters.last?.from?.id, "5")
     }
 
     func testApproximateCommonGroupsUnderAnAllowlistAreAMinimum() throws {
         let allowed = LocalAgentChat(id: "-300", title: "Book club", kind: .group, username: nil, unread: nil)
         let other = LocalAgentChat(id: "-301", title: "Chess", kind: .group, username: nil, unread: nil)
-        environment.trustFacts = LocalAgentPeopleFacts(fields: ["common_groups_approximate": true], commonGroupCount: 40, commonGroups: [allowed, other])
-        let limited = LocalAgentActionDispatcher(environment: environment, permissions: {
+        try environment.trustFacts = LocalAgentPeopleFacts(fields: ["common_groups_approximate": true], commonGroupCount: 40, commonGroups: [allowed, other])
+        let limited = LocalAgentActionDispatcher(environment: try environment, permissions: {
             var permissions = LocalAgentPermissions(fullAccess: false)
             permissions.allowedChats = ["7", "-300"]
             return permissions
@@ -325,9 +326,9 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
     }
 
     func testMessageCountsRankSendersAndHideBlockedPeople() throws {
-        environment.senderScan = LocalAgentSenderScan(senders: [bob, alice, bob, nil, me, bob, alice], total: 40)
+        try environment.senderScan = LocalAgentSenderScan(senders: [bob, alice, bob, nil, me, bob, alice], total: 40)
         let ranked = try perform("message_counts", ["chat": "-100", "by": "sender", "type": "link", "since": "2026-11-10", "limit": 2])
-        XCTAssertEqual(environment.calls.last, "senders -100 link cap \(LocalAgentActionDispatcher.senderScanCap)")
+        XCTAssertEqual(try environment.calls.last, "senders -100 link cap \(LocalAgentActionDispatcher.senderScanCap)")
         let senders = try XCTUnwrap(ranked["senders"] as? [[String: Any]])
         XCTAssertEqual(senders.count, 2)
         XCTAssertEqual((senders[0]["sender"] as? [String: Any])?["id"] as? String, "8")
@@ -339,7 +340,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(ranked["count"] as? Int, 40)
         XCTAssertNotNil(ranked["incomplete"], "7 of 40 matches is a partial ranking")
 
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
         let redacted = try perform("message_counts", ["chat": "-100", "by": "sender"], on: guarded)
         let rows = try XCTUnwrap(redacted["senders"] as? [[String: Any]])
         XCTAssertFalse(rows.contains { ($0["sender"] as? [String: Any])?["id"] as? String == "5" }, "a person hidden from the agent isn't named")
@@ -348,39 +349,39 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
     }
 
     func testMemberAndTrustInfoRedactPeopleTheAgentCantSee() throws {
-        environment.memberFacts = LocalAgentPeopleFacts(fields: ["status": "admin", "joined": "2026-01-02T00:00:00Z", "admin_rights": ["ban_users"]], people: ["promoted_by": alice], hidden: ["added_by"])
+        try environment.memberFacts = LocalAgentPeopleFacts(fields: ["status": "admin", "joined": "2026-01-02T00:00:00Z", "admin_rights": ["ban_users"]], people: ["promoted_by": alice], hidden: ["added_by"])
         let member = try perform("member_info", ["chat": "-100", "user": "@gif"])
-        XCTAssertEqual(environment.calls.last, "member 7 in -100")
+        XCTAssertEqual(try environment.calls.last, "member 7 in -100")
         XCTAssertEqual(member["status"] as? String, "admin")
         XCTAssertEqual((member["promoted_by"] as? [String: Any])?["id"] as? String, "5")
         XCTAssertEqual(member["added_by"] as? String, "hidden")
-        XCTAssertNotNil(dispatcher.perform(action: "member_info", params: ["chat": "@alice", "user": "@gif"]).failureValue, "people have no members")
-        XCTAssertNotNil(dispatcher.perform(action: "member_info", params: ["chat": "-100", "user": "-1001234"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "member_info", params: ["chat": "@alice", "user": "@gif"]).failureValue, "people have no members")
+        XCTAssertNotNil(try dispatcher.perform(action: "member_info", params: ["chat": "-100", "user": "-1001234"]).failureValue)
 
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
         let redacted = try perform("member_info", ["chat": "-100", "user": "@gif"], on: guarded)
         XCTAssertEqual(redacted["promoted_by"] as? String, "hidden")
         XCTAssertNotNil(guarded.perform(action: "member_info", params: ["chat": "-100", "user": "@alice"]).failureValue, "a blocked person can't be looked up")
 
-        environment.trustFacts = LocalAgentPeopleFacts(fields: ["registered": "2026-10", "phone_country": "Narnia (NA)", "scam": false], people: ["verified_by": alice])
+        try environment.trustFacts = LocalAgentPeopleFacts(fields: ["registered": "2026-10", "phone_country": "Narnia (NA)", "scam": false], people: ["verified_by": alice])
         let trust = try perform("peer_trust_info", ["user": "@gif"])
-        XCTAssertEqual(environment.calls.last, "trust 7")
+        XCTAssertEqual(try environment.calls.last, "trust 7")
         XCTAssertEqual(trust["registered"] as? String, "2026-10")
         XCTAssertEqual((trust["account"] as? [String: Any])?["id"] as? String, "7")
-        environment.trustFacts.commonGroupCount = 3
-        environment.trustFacts.commonGroups = [LocalAgentChat(id: "-300", title: "Secret club", kind: .group, username: nil, unread: nil), LocalAgentChat(id: "-301", title: "Book club", kind: .group, username: nil, unread: nil)]
+        try environment.trustFacts.commonGroupCount = 3
+        try environment.trustFacts.commonGroups = [LocalAgentChat(id: "-300", title: "Secret club", kind: .group, username: nil, unread: nil), LocalAgentChat(id: "-301", title: "Book club", kind: .group, username: nil, unread: nil)]
         XCTAssertEqual(try perform("peer_trust_info", ["user": "@gif"])["common_groups"] as? Int, 3)
-        let unlisted = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["-300"]) })
+        let unlisted = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["-300"]) })
         XCTAssertEqual(try perform("peer_trust_info", ["user": "@gif"], on: unlisted)["common_groups"] as? Int, 2, "groups hidden from the agent aren't counted")
         let channel = try perform("peer_trust_info", ["chat": "-1001234"])
         XCTAssertEqual((channel["account"] as? [String: Any])?["id"] as? String, "-1001234")
         XCTAssertEqual(try perform("peer_trust_info", ["user": "@gif"], on: guarded)["verified_by"] as? String, "hidden")
-        XCTAssertNotNil(dispatcher.perform(action: "peer_trust_info", params: ["user": "me"]).failureValue)
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertNotNil(try dispatcher.perform(action: "peer_trust_info", params: ["user": "me"]).failureValue)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testMemberInfoShowsModerationOnlyToAdmins() throws {
-        environment.memberFacts = LocalAgentPeopleFacts(fields: ["status": "restricted", "joined": "2026-01-02T00:00:00Z", "rank": "DJ", "denied": ["send_media"], "restricted_at": "2026-02-02T00:00:00Z", "until": "forever", "admin_rights": ["ban_users"]], people: ["restricted_by": alice], hidden: ["added_by"], viewerIsAdmin: false)
+        try environment.memberFacts = LocalAgentPeopleFacts(fields: ["status": "restricted", "joined": "2026-01-02T00:00:00Z", "rank": "DJ", "denied": ["send_media"], "restricted_at": "2026-02-02T00:00:00Z", "until": "forever", "admin_rights": ["ban_users"]], people: ["restricted_by": alice], hidden: ["added_by"], viewerIsAdmin: false)
         let member = try perform("member_info", ["chat": "-100", "user": "@gif"])
         XCTAssertEqual(member["status"] as? String, "restricted")
         XCTAssertEqual(member["rank"] as? String, "DJ")
@@ -388,15 +389,15 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         for key in ["denied", "restricted_at", "until", "admin_rights", "restricted_by", "added_by"] {
             XCTAssertNil(member[key], "\(key) is for admins, as in the app")
         }
-        environment.memberFacts.viewerIsAdmin = true
+        try environment.memberFacts.viewerIsAdmin = true
         XCTAssertNotNil(try perform("member_info", ["chat": "-100", "user": "@gif"])["restricted_by"])
     }
 
-    func testBadGraphDataDoesNotTrap() {
+    func testBadGraphDataDoesNotTrap() throws {
         let huge = "{\"columns\": [[\"x\", 1e30, 2], [\"y0\", 1, 2]], \"types\": {\"x\": \"x\", \"y0\": \"line\"}}"
         XCTAssertNil(LocalAgentActionDispatcher.statsGraph(huge))
-        let odd = graph([("Views", [1, 2, 3, 4])], x: [-5, 3, 30, -100])
-        let summary = LocalAgentActionDispatcher.graphSummary("top_hours", LocalAgentActionDispatcher.statsGraph(odd)!, since: nil, until: nil)
+        let odd = try graph([("Views", [1, 2, 3, 4])], x: [-5, 3, 30, -100])
+        let summary = LocalAgentActionDispatcher.graphSummary("top_hours", try XCTUnwrap(LocalAgentActionDispatcher.statsGraph(odd)), since: nil, until: nil)
         let hours = ((summary["series"] as? [[String: Any]])?.first?["busiest_hours_utc"] as? [[String: Any]]) ?? []
         XCTAssertTrue(hours.allSatisfy { (0 ..< 24).contains($0["hour"] as? Int ?? -1) })
         XCTAssertEqual(hours.first?["hour"] as? Int, 6)
@@ -404,7 +405,7 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
 
     private let days: [Int64] = [1_793_318_400_000, 1_793_404_800_000, 1_793_491_200_000, 1_793_577_600_000]
 
-    private func graph(_ series: [(String, [Double])], x: [Int64]? = nil) -> String {
+    private func graph(_ series: [(String, [Double])], x: [Int64]? = nil) throws -> String {
         var columns: [[Any]] = [["x"] + (x ?? days).map { NSNumber(value: $0) }]
         var names: [String: String] = [:]
         var types: [String: String] = ["x": "x"]
@@ -413,18 +414,18 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
             names["y\(index)"] = item.0
             types["y\(index)"] = "line"
         }
-        let data = try! JSONSerialization.data(withJSONObject: ["columns": columns, "names": names, "types": types])
+        let data = try JSONSerialization.data(withJSONObject: ["columns": columns, "names": names, "types": types])
         return String(decoding: data, as: UTF8.self)
     }
 
     func testAudienceStatsSummarizeGraphsByMonthShareAndHour() throws {
-        environment.audienceResult = LocalAgentAudience(kind: "channel", periodStart: 1_793_318_400, periodEnd: 1_793_577_600, graphs: [
-            "followers": graph([("Joined", [10, 20, 5, 7]), ("Left", [1, 2, 3, 4])]),
-            "languages": graph([("English", [100, 110, 120, 150]), ("Spanish", [50, 50, 50, 50])]),
-            "top_hours": graph([("Views", (0 ..< 24).map { Double($0 == 18 ? 500 : $0) })], x: (0 ..< 24).map { Int64($0) })
+        try environment.audienceResult = LocalAgentAudience(kind: "channel", periodStart: 1_793_318_400, periodEnd: 1_793_577_600, graphs: [
+            "followers": try graph([("Joined", [10, 20, 5, 7]), ("Left", [1, 2, 3, 4])]),
+            "languages": try graph([("English", [100, 110, 120, 150]), ("Spanish", [50, 50, 50, 50])]),
+            "top_hours": try graph([("Views", (0 ..< 24).map { Double($0 == 18 ? 500 : $0) })], x: (0 ..< 24).map { Int64($0) })
         ], unavailable: ["muted"])
         let stats = try perform("audience_stats", ["chat": "-1001234", "graphs": ["followers", "languages", "top_hours", "views"]])
-        XCTAssertEqual(environment.audienceRequests.last, ["followers", "languages", "top_hours", "views"])
+        XCTAssertEqual(try environment.audienceRequests.last, ["followers", "languages", "top_hours", "views"])
         let graphs = try XCTUnwrap(stats["graphs"] as? [String: Any])
         let followers = try XCTUnwrap((graphs["followers"] as? [String: Any])?["series"] as? [[String: Any]])
         XCTAssertEqual(followers[0]["name"] as? String, "Joined")
@@ -448,19 +449,19 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertNil(ranged["by_month"])
 
         _ = try perform("audience_stats", ["chat": "-1001234"])
-        XCTAssertEqual(environment.audienceRequests.last, LocalAgentActionDispatcher.defaultChannelGraphs)
-        XCTAssertNotNil(dispatcher.perform(action: "audience_stats", params: ["chat": "-1001234", "graphs": ["top_weekdays"]]).failureValue, "a channel has no weekday graph")
-        XCTAssertNotNil(dispatcher.perform(action: "audience_stats", params: ["chat": "@alice"]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "audience_stats", params: ["chat": "-1001234", "from_date": "2026-11-05", "until_date": "2026-11-01"]).failureValue)
-        XCTAssertTrue(environment.confirmations.isEmpty)
-        XCTAssertTrue(environment.countTimeouts.allSatisfy { $0 <= LocalAgentActionDispatcher.audienceBudget })
+        XCTAssertEqual(try environment.audienceRequests.last, LocalAgentActionDispatcher.defaultChannelGraphs)
+        XCTAssertNotNil(try dispatcher.perform(action: "audience_stats", params: ["chat": "-1001234", "graphs": ["top_weekdays"]]).failureValue, "a channel has no weekday graph")
+        XCTAssertNotNil(try dispatcher.perform(action: "audience_stats", params: ["chat": "@alice"]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "audience_stats", params: ["chat": "-1001234", "from_date": "2026-11-05", "until_date": "2026-11-01"]).failureValue)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.countTimeouts.allSatisfy { $0 <= LocalAgentActionDispatcher.audienceBudget })
     }
 
     func testGroupAudienceListsModeratorsWithoutHiddenPeople() throws {
-        environment.audienceResult = LocalAgentAudience(kind: "group", periodStart: 0, periodEnd: 0, graphs: [:], topAdmins: [LocalAgentAudienceRanking(person: alice, numbers: ["deleted": 4, "kicked": 1, "banned": 0]), LocalAgentAudienceRanking(person: nil, numbers: ["deleted": 2, "kicked": 0, "banned": 0])], topInviters: [LocalAgentAudienceRanking(person: bob, numbers: ["invited": 9])])
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["8"]) })
+        try environment.audienceResult = LocalAgentAudience(kind: "group", periodStart: 0, periodEnd: 0, graphs: [:], topAdmins: [LocalAgentAudienceRanking(person: alice, numbers: ["deleted": 4, "kicked": 1, "banned": 0]), LocalAgentAudienceRanking(person: nil, numbers: ["deleted": 2, "kicked": 0, "banned": 0])], topInviters: [LocalAgentAudienceRanking(person: bob, numbers: ["invited": 9])])
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["8"]) })
         let stats = try perform("audience_stats", ["chat": "-100", "graphs": "messages, top_weekdays"], on: guarded)
-        XCTAssertEqual(environment.audienceRequests.last, ["messages", "top_weekdays"])
+        XCTAssertEqual(try environment.audienceRequests.last, ["messages", "top_weekdays"])
         let admins = try XCTUnwrap(stats["top_admins"] as? [[String: Any]])
         XCTAssertEqual((admins[0]["person"] as? [String: Any])?["id"] as? String, "5")
         XCTAssertEqual(admins[0]["deleted"] as? Int, 4)
@@ -472,10 +473,10 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
     func testPublicSharesOfAPostHideBlockedChannels() throws {
         let news = LocalAgentChat(id: "-1009", title: "News", kind: .channel, username: "news", unread: nil)
         let secret = LocalAgentChat(id: "-1010", title: "Quiet", kind: .channel, username: "quiet", unread: nil)
-        environment.shares = [LocalAgentPublicShare(chat: news, messageId: 44, date: 1_793_318_400, views: 1200), LocalAgentPublicShare(chat: secret, messageId: 3, date: 1_793_318_500), LocalAgentPublicShare(chat: nil, storyId: 2, date: 1_793_318_600)]
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@quiet"]) })
+        try environment.shares = [LocalAgentPublicShare(chat: news, messageId: 44, date: 1_793_318_400, views: 1200), LocalAgentPublicShare(chat: secret, messageId: 3, date: 1_793_318_500), LocalAgentPublicShare(chat: nil, storyId: 2, date: 1_793_318_600)]
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@quiet"]) })
         let shares = try perform("public_shares", ["chat": "-1001234", "message_id": 12, "limit": 5], on: guarded)
-        XCTAssertEqual(environment.calls.last, "shares -1001234 12 - 5")
+        XCTAssertEqual(try environment.calls.last, "shares -1001234 12 - 5")
         let rows = try XCTUnwrap(shares["shares"] as? [[String: Any]])
         XCTAssertEqual(rows.count, 1)
         XCTAssertEqual(rows[0]["link"] as? String, "https://t.me/news/44")
@@ -483,10 +484,10 @@ final class LocalAgentInsightActionTests: LocalAgentTestCase {
         XCTAssertEqual(shares["hidden"] as? Int, 2)
         XCTAssertEqual(shares["total"] as? Int, 6)
         XCTAssertEqual(shares["more"] as? Bool, true)
-        XCTAssertNotNil(dispatcher.perform(action: "public_shares", params: ["chat": "-1001234"]).failureValue, "needs a post or a story")
-        XCTAssertNotNil(dispatcher.perform(action: "public_shares", params: ["chat": "-1001234", "message_id": 1, "story_id": 2]).failureValue)
-        XCTAssertNotNil(dispatcher.perform(action: "public_shares", params: ["chat": "-100", "message_id": 1]).failureValue, "groups have no public shares")
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertNotNil(try dispatcher.perform(action: "public_shares", params: ["chat": "-1001234"]).failureValue, "needs a post or a story")
+        XCTAssertNotNil(try dispatcher.perform(action: "public_shares", params: ["chat": "-1001234", "message_id": 1, "story_id": 2]).failureValue)
+        XCTAssertNotNil(try dispatcher.perform(action: "public_shares", params: ["chat": "-100", "message_id": 1]).failureValue, "groups have no public shares")
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 }
 

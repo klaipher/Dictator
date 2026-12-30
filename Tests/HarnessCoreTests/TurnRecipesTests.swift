@@ -145,7 +145,7 @@ final class TurnRecipesTests: XCTestCase {
 
     func testRecipesPersistAndTheSameRequestReplacesTheOldOne() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let recipes = TurnRecipes(url: url)
         for _ in 0 ..< 2 {
             recipes.note(body: body(user: "timer for 10 sec", calls: [timerCall]))
@@ -172,7 +172,7 @@ final class TurnRecipesTests: XCTestCase {
 
     func testReloadedRecipesKeepTieOrderAndCanBeRetired() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let date = Date()
         let original = [
             TurnRecipe(chat: "fixture", request: "review report alpha", steps: [], date: date),
@@ -213,7 +213,7 @@ final class TurnRecipesTests: XCTestCase {
 
     func testAnUnreadableFileStartsEmpty() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Data("{broken".utf8).write(to: url)
         XCTAssertTrue(TurnRecipes(url: url).all.isEmpty)
     }

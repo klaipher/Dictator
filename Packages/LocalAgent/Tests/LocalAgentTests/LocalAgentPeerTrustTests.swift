@@ -159,11 +159,11 @@ final class LocalAgentPeerTrustTests: LocalAgentTestCase {
             calls += 1
             return true
         })
-        for pid in 0 ..< UInt32(LocalAgentPeerTrust.maxEntries * 3) {
+        for pid in 0 ..< UInt32(clamping: LocalAgentPeerTrust.maxEntries * 3) {
             _ = trust.satisfies(token: token(pid: 1000 + pid, pidVersion: 1), requirement: requirement)
         }
         XCTAssertEqual(calls, LocalAgentPeerTrust.maxEntries * 3)
-        _ = trust.satisfies(token: token(pid: 1000 + UInt32(LocalAgentPeerTrust.maxEntries * 3 - 1), pidVersion: 1), requirement: requirement)
+        _ = trust.satisfies(token: token(pid: 1000 + UInt32(clamping: LocalAgentPeerTrust.maxEntries * 3 - 1), pidVersion: 1), requirement: requirement)
         XCTAssertEqual(calls, LocalAgentPeerTrust.maxEntries * 3)
     }
 

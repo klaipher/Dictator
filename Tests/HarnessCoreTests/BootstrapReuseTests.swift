@@ -3,7 +3,6 @@ import XCTest
 
 final class BootstrapReuseTests: XCTestCase {
     private var root: URL!
-
     private var home: URL { root.appendingPathComponent("home", isDirectory: true) }
     private var calls: URL { root.appendingPathComponent("hermes.calls") }
 
@@ -39,12 +38,12 @@ final class BootstrapReuseTests: XCTestCase {
         }
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func boot(_ config: HarnessConfig = .default) throws -> [String] {
-        try? FileManager.default.removeItem(at: calls)
+        FileManager.default.removeIfPresent(at: calls)
         let script = GuestScripts.bootstrap(config: config, agentAPIKey: "key-\(UUID().uuidString.prefix(8))")
             .replacingOccurrences(of: "/usr/local/bin/harness-log", with: root.appendingPathComponent("bin/harness-log").path)
         let file = root.appendingPathComponent("bootstrap.sh")

@@ -4,7 +4,7 @@ import XCTest
 final class IncidentsTests: XCTestCase {
     func testRepeatedProblemsCoalesceAndRecoveryResolvesThem() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("incidents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let incidents = HarnessIncidents(url: url)
         let start = Date()
         incidents.report("disk", "first", now: start)

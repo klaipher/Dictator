@@ -35,7 +35,7 @@ final class MacMCPServerProcessTests: XCTestCase {
     func testARealStdioServerIsListedCalledAndReachedFromChat() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-process-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let script = root.appendingPathComponent("echo_server.py")
         try MacMCPServerProcessTests.server.write(to: script, atomically: true, encoding: .utf8)
         let servers = MacMCPServers(url: root.appendingPathComponent("mcp.json"), journal: Journal(url: nil))

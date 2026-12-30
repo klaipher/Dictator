@@ -138,16 +138,17 @@ final class LocalAgentAlwaysAllowRuleTests: LocalAgentAlwaysAllowTestCase {
 }
 
 final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
-    private var environment: FakeEnvironment!
+    private var _environment: FakeEnvironment?
+    private var environment: FakeEnvironment { get throws { try XCTUnwrap(_environment) } }
     private var permissions = LocalAgentPermissions()
-    private var dispatcher: LocalAgentActionDispatcher!
-
-    override func setUp() {
-        super.setUp()
-        environment = FakeEnvironment()
+    private var _dispatcher: LocalAgentActionDispatcher?
+    private var dispatcher: LocalAgentActionDispatcher { get throws { try XCTUnwrap(_dispatcher) } }
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        _environment = FakeEnvironment()
         permissions = LocalAgentPermissions()
         permissions.lockdown = false
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { [unowned self] in self.permissions })
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [unowned self] in self.permissions })
     }
 
     func testAChatScopedAskOffersAlwaysAllowNamedForThatChat() throws {
@@ -159,31 +160,31 @@ final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
         XCTAssertNil(asked.oneTime)
 
         _ = try dispatcher.perform(action: "forward_messages", params: ["from_chat": "1", "to_chat": "-100", "message_ids": [3]]).get()
-        XCTAssertEqual(environment.confirmations.last?.always?.label, "Always allow forwarding to Work Team")
-        _ = dispatcher.perform(action: "clear_recent_searches", params: [:])
-        XCTAssertEqual(environment.confirmations.last?.always?.scope, .rule(LocalAgentAlwaysRule(action: "clear_recent_searches")), "an action without a chat is allowed everywhere")
-        XCTAssertEqual(environment.confirmations.last?.always?.label, "Always allow this")
+        XCTAssertEqual(try environment.confirmations.last?.always?.label, "Always allow forwarding to Work Team")
+        _ = try dispatcher.perform(action: "clear_recent_searches", params: [:])
+        XCTAssertEqual(try environment.confirmations.last?.always?.scope, .rule(LocalAgentAlwaysRule(action: "clear_recent_searches")), "an action without a chat is allowed everywhere")
+        XCTAssertEqual(try environment.confirmations.last?.always?.label, "Always allow this")
     }
 
     func testAStoredChatRuleSkipsTheQuestionOnlyThere() throws {
         permissions.alwaysAllow = [LocalAgentAlwaysRule(action: "send_message", chat: "1", title: "Mom")]
         _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"]).get()
-        XCTAssertTrue(environment.confirmations.isEmpty)
-        XCTAssertEqual(environment.sent.map { $0.0 }, ["1"])
+        XCTAssertTrue(try environment.confirmations.isEmpty)
+        XCTAssertEqual(try environment.sent.map { $0.0 }, ["1"])
         _ = try dispatcher.perform(action: "send_message", params: ["chat": "-100", "text": "Hi"]).get()
-        XCTAssertEqual(environment.confirmations.count, 1)
+        XCTAssertEqual(try environment.confirmations.count, 1)
     }
 
     func testChoosingAlwaysInTheCardStopsTheNextQuestion() throws {
         LocalAgentAlwaysAllow.shared = LocalAgentAlwaysAllow(queue: nil, save: { _ in LocalAgentPermissions() })
-        environment.onConfirm = { [unowned self] in
-            self.environment.confirmations.last?.always?.choose()
-        }
+        try environment.onConfirm = { [weak self] in do {
+            try self?.environment.confirmations.last?.always?.choose()
+        } catch { XCTFail("\(error)") } }
         _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "one"]).get()
-        environment.onConfirm = nil
+        try environment.onConfirm = nil
         _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "two"]).get()
-        XCTAssertEqual(environment.confirmations.count, 1)
-        XCTAssertEqual(environment.sent.map { $0.1 }, ["one", "two"])
+        XCTAssertEqual(try environment.confirmations.count, 1)
+        XCTAssertEqual(try environment.sent.map { $0.1 }, ["one", "two"])
     }
 
     func testOutsideContentKeepsAskingWithoutAnAlwaysButton() throws {
@@ -199,7 +200,7 @@ final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
     func testLockdownKeepsAskingWithoutAnAlwaysButton() throws {
         permissions.lockdown = true
         permissions.alwaysAllow = [LocalAgentAlwaysRule(action: "send_message", chat: "1")]
-        _ = dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
+        _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
         let asked = try XCTUnwrap(environment.confirmations.last)
         XCTAssertNil(asked.always)
         XCTAssertEqual(asked.oneTime, .lockdown)
@@ -207,32 +208,32 @@ final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
 
     func testPayingButtonsKeepAskingWithoutAnAlwaysButton() throws {
         permissions.alwaysAllow = [LocalAgentAlwaysRule(action: "press_button", chat: "1")]
-        _ = dispatcher.perform(action: "press_button", params: ["chat": "1", "message_id": 4, "button": "Pay 100 Stars"])
+        _ = try dispatcher.perform(action: "press_button", params: ["chat": "1", "message_id": 4, "button": "Pay 100 Stars"])
         let asked = try XCTUnwrap(environment.confirmations.last)
         XCTAssertNil(asked.always)
         XCTAssertEqual(asked.oneTime, .money)
-        let before = environment.confirmations.count
-        _ = dispatcher.perform(action: "press_button", params: ["chat": "1", "message_id": 4, "button": "Next page"])
-        XCTAssertEqual(environment.confirmations.count, before, "an ordinary button in that chat no longer asks")
+        let before = try environment.confirmations.count
+        _ = try dispatcher.perform(action: "press_button", params: ["chat": "1", "message_id": 4, "button": "Next page"])
+        XCTAssertEqual(try environment.confirmations.count, before, "an ordinary button in that chat no longer asks")
     }
 
     func testAQuestionCausedByADictatorResetSaysSo() throws {
         XCTAssertEqual(LocalAgentPermissions.defaultActions["read_messages"], .allow)
         permissions.actions["read_messages"] = .confirm
-        _ = dispatcher.perform(action: "read_messages", params: ["chat": "1"])
+        _ = try dispatcher.perform(action: "read_messages", params: ["chat": "1"])
         XCTAssertNil(try XCTUnwrap(environment.confirmations.last).reset, "no reset in the file, no line")
 
         let reset = LocalAgentPermissionsReset(at: 1_796_300_000, reason: .sealLost)
         permissions.reset = reset
-        _ = dispatcher.perform(action: "read_messages", params: ["chat": "1"])
+        _ = try dispatcher.perform(action: "read_messages", params: ["chat": "1"])
         let asked = try XCTUnwrap(environment.confirmations.last)
         XCTAssertEqual(asked.reset, reset)
         XCTAssertNotNil(asked.always, "Always allow stays")
         XCTAssertEqual(LocalAgentAlwaysStored.of(asked)?.reset, reset)
         XCTAssertTrue(reset.text.contains(L.localAgent.permissionsResetSealLost))
 
-        _ = dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
-        XCTAssertNil(environment.confirmations.last?.reset, "an action that asks by default isn't explained by the reset")
+        _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
+        XCTAssertNil(try environment.confirmations.last?.reset, "an action that asks by default isn't explained by the reset")
     }
 
     func testTheResetFieldIsReadButGrantsNothing() throws {
@@ -251,37 +252,38 @@ final class LocalAgentAlwaysAllowDispatchTests: LocalAgentAlwaysAllowTestCase {
 
     func testAnAgentSetToAskKeepsAskingWithoutAnAlwaysButton() throws {
         permissions.writeCap = .confirm
-        _ = dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
+        _ = try dispatcher.perform(action: "send_message", params: ["chat": "1", "text": "Hi"])
         let asked = try XCTUnwrap(environment.confirmations.last)
         XCTAssertNil(asked.always)
         XCTAssertEqual(asked.oneTime, .agentAsks)
     }
 
     func testHostRequestsOfferAlwaysOnlyWhenDictatorCanRememberThem() throws {
-        environment.onConfirm = { [unowned self] in
-            self.environment.confirmations.last?.always?.choose()
-        }
+        try environment.onConfirm = { [weak self] in do {
+            try self?.environment.confirmations.last?.always?.choose()
+        } catch { XCTFail("\(error)") } }
         let remembered = try XCTUnwrap(dispatcher.perform(action: LocalAgentActionDispatcher.approveAction, params: ["_host": true, "title": "Let the agent open example.com?", "text": "", "always": "Always allow"]).get() as? [String: Any])
         XCTAssertEqual(remembered["approved"] as? Bool, true)
         XCTAssertEqual(remembered["always"] as? Bool, true)
         let once = try XCTUnwrap(dispatcher.perform(action: LocalAgentActionDispatcher.approveAction, params: ["_host": true, "title": "Keep the changes?", "text": ""]).get() as? [String: Any])
         XCTAssertEqual(once["always"] as? Bool, false)
-        XCTAssertNil(environment.confirmations.last?.always)
+        XCTAssertNil(try environment.confirmations.last?.always)
     }
 }
 
 final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
-    private var environment: FakeEnvironment!
+    private var _environment: FakeEnvironment?
+    private var environment: FakeEnvironment { get throws { try XCTUnwrap(_environment) } }
     private var permissions = LocalAgentPermissions()
-    private var dispatcher: LocalAgentActionDispatcher!
-
-    override func setUp() {
-        super.setUp()
-        environment = FakeEnvironment()
-        environment.chats[0] = LocalAgentChat(id: "1", title: "Mom", kind: .user, username: nil, unread: 2)
+    private var _dispatcher: LocalAgentActionDispatcher?
+    private var dispatcher: LocalAgentActionDispatcher { get throws { try XCTUnwrap(_dispatcher) } }
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        _environment = FakeEnvironment()
+        try environment.chats[0] = LocalAgentChat(id: "1", title: "Mom", kind: .user, username: nil, unread: 2)
         permissions = LocalAgentPermissions()
         permissions.lockdown = false
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { [unowned self] in self.permissions })
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { [unowned self] in self.permissions })
     }
 
     func testReadingSavedMessagesAsksByDefaultWithItsOwnAlwaysAllow() throws {
@@ -290,50 +292,50 @@ final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
         XCTAssertEqual(asked.title, "Read Saved Messages?")
         XCTAssertEqual(asked.always?.scope, .savedMessages)
         XCTAssertEqual(asked.always?.label, "Always allow reading Saved Messages")
-        XCTAssertEqual(environment.confirmations.count, 1, "the read itself is allowed, so only Saved Messages asks")
+        XCTAssertEqual(try environment.confirmations.count, 1, "the read itself is allowed, so only Saved Messages asks")
 
-        environment.approve = false
-        XCTAssertEqual(dispatcher.perform(action: "get_messages", params: ["chat": "9", "message_ids": [1]]).failureValue, .declined)
-        XCTAssertEqual(dispatcher.perform(action: "download_media", params: ["chat": "9", "message_id": 1]).failureValue, .declined)
-        XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "9", "_quiet": true]).failureValue, .wouldAsk)
+        try environment.approve = false
+        XCTAssertEqual(try dispatcher.perform(action: "get_messages", params: ["chat": "9", "message_ids": [1]]).failureValue, .declined)
+        XCTAssertEqual(try dispatcher.perform(action: "download_media", params: ["chat": "9", "message_id": 1]).failureValue, .declined)
+        XCTAssertEqual(try dispatcher.perform(action: "read_messages", params: ["chat": "9", "_quiet": true]).failureValue, .wouldAsk)
     }
 
     func testNeverClosesItAndAllowOpensIt() throws {
         permissions.savedMessages = .deny
-        XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "9"]).failureValue, .notAllowed(LocalAgentActionDispatcher.savedMessagesSubject))
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertEqual(try dispatcher.perform(action: "read_messages", params: ["chat": "9"]).failureValue, .notAllowed(LocalAgentActionDispatcher.savedMessagesSubject))
+        XCTAssertTrue(try environment.confirmations.isEmpty)
         permissions.savedMessages = .allow
         _ = try dispatcher.perform(action: "read_messages", params: ["chat": "9"]).get()
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testWritingIntoSavedMessagesIsUnchanged() throws {
         permissions.savedMessages = .deny
         _ = try dispatcher.perform(action: "send_message", params: ["chat": "9", "text": "note to self"]).get()
-        XCTAssertEqual(environment.sent.map { $0.0 }, ["9"])
-        XCTAssertEqual(environment.confirmations.map(\.title), ["Send as you?"])
+        XCTAssertEqual(try environment.sent.map { $0.0 }, ["9"])
+        XCTAssertEqual(try environment.confirmations.map(\.title), ["Send as you?"])
         _ = try dispatcher.perform(action: "forward_messages", params: ["from_chat": "1", "to_chat": "9", "message_ids": [3]]).get()
-        XCTAssertEqual(environment.calls.last, "forward 1->9 [3]")
+        XCTAssertEqual(try environment.calls.last, "forward 1->9 [3]")
     }
 
     func testForwardingOutOfSavedMessagesAsksForItFirst() throws {
-        environment.approve = false
-        XCTAssertEqual(dispatcher.perform(action: "forward_messages", params: ["from_chat": "9", "to_chat": "1", "message_ids": [3]]).failureValue, .declined)
-        XCTAssertEqual(environment.confirmations.map(\.title), ["Read Saved Messages?"])
+        try environment.approve = false
+        XCTAssertEqual(try dispatcher.perform(action: "forward_messages", params: ["from_chat": "9", "to_chat": "1", "message_ids": [3]]).failureValue, .declined)
+        XCTAssertEqual(try environment.confirmations.map(\.title), ["Read Saved Messages?"])
         permissions.savedMessages = .deny
-        XCTAssertEqual(dispatcher.perform(action: "forward_messages", params: ["from_chat": "9", "to_chat": "1", "message_ids": [3]]).failureValue, .notAllowed(LocalAgentActionDispatcher.savedMessagesSubject))
+        XCTAssertEqual(try dispatcher.perform(action: "forward_messages", params: ["from_chat": "9", "to_chat": "1", "message_ids": [3]]).failureValue, .notAllowed(LocalAgentActionDispatcher.savedMessagesSubject))
     }
 
     func testOneAnswerCoversTheWholeCall() throws {
         _ = try dispatcher.perform(action: "batch", params: ["calls": [["name": "read_messages", "arguments": ["chat": "9"]], ["name": "read_messages", "arguments": ["chat": "9"]]]]).get()
-        XCTAssertEqual(environment.confirmations.count, 2, "each call in a batch keeps its own question")
-        environment.confirmations = []
+        XCTAssertEqual(try environment.confirmations.count, 2, "each call in a batch keeps its own question")
+        try environment.confirmations = []
         LocalAgentAlwaysAllow.shared = LocalAgentAlwaysAllow(queue: nil, save: { _ in LocalAgentPermissions() })
-        environment.onConfirm = { [unowned self] in
-            self.environment.confirmations.last?.always?.choose()
-        }
+        try environment.onConfirm = { [weak self] in do {
+            try self?.environment.confirmations.last?.always?.choose()
+        } catch { XCTFail("\(error)") } }
         _ = try dispatcher.perform(action: "batch", params: ["calls": [["name": "read_messages", "arguments": ["chat": "9"]], ["name": "read_messages", "arguments": ["chat": "9"]]]]).get()
-        XCTAssertEqual(environment.confirmations.count, 1, "Always allow reading Saved Messages answers the rest of the batch")
+        XCTAssertEqual(try environment.confirmations.count, 1, "Always allow reading Saved Messages answers the rest of the batch")
     }
 
     func testSearchLeavesSavedMessagesOutWithANote() throws {
@@ -342,7 +344,7 @@ final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
         XCTAssertFalse(chats.contains("9"))
         XCTAssertTrue(chats.contains("1"))
         XCTAssertTrue((result["saved_messages_note"] as? String ?? "").contains("chat \"me\""))
-        XCTAssertTrue(environment.confirmations.isEmpty, "a global search never stops to ask")
+        XCTAssertTrue(try environment.confirmations.isEmpty, "a global search never stops to ask")
 
         permissions.savedMessages = .allow
         let open = try XCTUnwrap(dispatcher.perform(action: "search_messages", params: ["query": "passport"]).get() as? [String: Any])
@@ -350,21 +352,21 @@ final class LocalAgentSavedMessagesTests: LocalAgentAlwaysAllowTestCase {
         XCTAssertNil(open["saved_messages_note"])
 
         permissions.savedMessages = .confirm
-        environment.approve = false
-        XCTAssertEqual(dispatcher.perform(action: "search_messages", params: ["query": "passport", "chat": "9"]).failureValue, .declined)
-        environment.chats[5] = LocalAgentChat(id: "me", title: "Saved Messages", kind: .saved, username: nil, unread: 0)
-        XCTAssertEqual(dispatcher.perform(action: "search_messages", params: ["tag": "👍"]).failureValue, .declined, "tags live in Saved Messages")
+        try environment.approve = false
+        XCTAssertEqual(try dispatcher.perform(action: "search_messages", params: ["query": "passport", "chat": "9"]).failureValue, .declined)
+        try environment.chats[5] = LocalAgentChat(id: "me", title: "Saved Messages", kind: .saved, username: nil, unread: 0)
+        XCTAssertEqual(try dispatcher.perform(action: "search_messages", params: ["tag": "👍"]).failureValue, .declined, "tags live in Saved Messages")
     }
 
     func testChatListsDoNotReadSavedMessages() throws {
-        environment.chats[5] = LocalAgentChat(id: "9", title: "Saved Messages", kind: .saved, username: nil, unread: 2)
+        try environment.chats[5] = LocalAgentChat(id: "9", title: "Saved Messages", kind: .saved, username: nil, unread: 2)
         let result = try XCTUnwrap(dispatcher.perform(action: "unread_chats", params: ["messages": 3]).get() as? [String: Any])
         let saved = try XCTUnwrap((result["chats"] as? [[String: Any]])?.first { $0["id"] as? String == "9" })
         XCTAssertNil(saved["messages"])
         XCTAssertNotNil(saved["messages_not_loaded"])
         let mom = try XCTUnwrap((result["chats"] as? [[String: Any]])?.first { $0["id"] as? String == "1" })
         XCTAssertNotNil(mom["messages"])
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testEveryReaderIsACatalogActionWithAChat() {

@@ -451,7 +451,7 @@ final class InjectionGuardTests: XCTestCase {
     func testTheRelayFailsClosedAndConnectsOnlyWhereTheDecidedNameResolves() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("egress-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let relay = folder.appendingPathComponent("egress.py")
         try EgressGuest.relay.write(to: relay, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")
@@ -908,7 +908,7 @@ print("ok")
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("guard-home-\(UUID().uuidString)")
         let plugin = home.appendingPathComponent(".hermes/plugins/\(GuestGuardPlugin.name)")
         try FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         try GuestGuardPlugin.manifest.write(to: plugin.appendingPathComponent("plugin.yaml"), atomically: true, encoding: .utf8)
         try GuestGuardPlugin.initModule.write(to: plugin.appendingPathComponent("__init__.py"), atomically: true, encoding: .utf8)
         let bin = home.appendingPathComponent("bin")

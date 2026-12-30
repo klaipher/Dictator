@@ -3,7 +3,6 @@ import XCTest
 
 final class AgentLinkRemoteTransportTests: XCTestCase {
     private var gateway: FakeRemoteGateway!
-
     override func setUpWithError() throws {
         gateway = try FakeRemoteGateway()
     }
@@ -53,7 +52,7 @@ final class AgentLinkRemoteTransportTests: XCTestCase {
         gw.hang = true
         let finished = expectation(description: "finished")
         DispatchQueue.global().async {
-            _ = try? link.message(chat: "42", text: "a long task", onDelta: { _ in })
+            attempt("send a message") { _ = try link.message(chat: "42", text: "a long task", onDelta: { _ in }) }
             finished.fulfill()
         }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") && gw.requests.contains { $0.path == "/v1/chat/completions" } })
@@ -97,7 +96,7 @@ final class AgentLinkRemoteTransportTests: XCTestCase {
         gw.hang = true
         let finished = expectation(description: "finished")
         DispatchQueue.global().async {
-            _ = try? link.message(chat: "42", text: "a long task", onDelta: { _ in })
+            attempt("send a message") { _ = try link.message(chat: "42", text: "a long task", onDelta: { _ in }) }
             finished.fulfill()
         }
         XCTAssertTrue(waitFor { link.isRunning(chat: "42") && gw.requests.contains { $0.path == "/v1/chat/completions" } && !gw.runIds.isEmpty })

@@ -216,7 +216,7 @@ final class DictationRoutesTests: XCTestCase {
     func testFeedDecodesAFileToSixteenKilohertzAndChunksIt() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("dictation-feed-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("tone.wav")
         let tone = (0..<8_000).map { Float(sin(Double($0) * 0.1) * 0.5) }
         try DictationClip.wav(tone).write(to: url)

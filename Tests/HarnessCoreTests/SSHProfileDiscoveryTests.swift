@@ -2,24 +2,25 @@ import XCTest
 @testable import HarnessCore
 
 final class SSHProfileDiscoveryTests: XCTestCase {
-    private var root: URL!
-    private var sshDirectory: URL!
-
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
+    private var _sshDirectory: URL?
+    private var sshDirectory: URL { get throws { try XCTUnwrap(_sshDirectory) } }
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hprof-\(UUID().uuidString.prefix(6))", isDirectory: true)
-        sshDirectory = root.appendingPathComponent(".ssh", isDirectory: true)
+        _root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hprof-\(UUID().uuidString.prefix(6))", isDirectory: true)
+        _sshDirectory = try root.appendingPathComponent(".ssh", isDirectory: true)
         try FileManager.default.createDirectory(at: sshDirectory, withIntermediateDirectories: true)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
-        root = nil
-        sshDirectory = nil
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try root)
+        _root = nil
+        _sshDirectory = nil
     }
 
     func testNegatedHostPatternsAreNotListed() throws {
         let config = try write("Host foo !bad\n  HostName 10.0.0.1\n", to: sshDirectory.appendingPathComponent("config"))
-        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: root.path), ["foo"], "a negated pattern is never a concrete host")
+        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: try root.path), ["foo"], "a negated pattern is never a concrete host")
     }
 
     func testEqualsSeparatedKeywordsAreRecognized() throws {
@@ -32,7 +33,7 @@ final class SSHProfileDiscoveryTests: XCTestCase {
         """, to: sshDirectory.appendingPathComponent("config"))
         try write("Host delta\n", to: sshDirectory.appendingPathComponent("extra.conf"))
 
-        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: root.path), ["alpha", "beta", "gamma", "delta"], "OpenSSH accepts keyword=value and keyword = value, including Include")
+        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: try root.path), ["alpha", "beta", "gamma", "delta"], "OpenSSH accepts keyword=value and keyword = value, including Include")
     }
 
     func testEqualsInsideAValueIsKept() throws {
@@ -40,7 +41,7 @@ final class SSHProfileDiscoveryTests: XCTestCase {
     }
 
     func testIncludeGlobListsOnlyVisibleRegularFiles() throws {
-        let includes = sshDirectory.appendingPathComponent("config.d", isDirectory: true)
+        let includes = try sshDirectory.appendingPathComponent("config.d", isDirectory: true)
         try FileManager.default.createDirectory(at: includes.appendingPathComponent("subdir.conf", isDirectory: true), withIntermediateDirectories: true)
         try write("Host alpha\n", to: includes.appendingPathComponent("a.conf"))
         try write("Host beta\n", to: includes.appendingPathComponent("b.conf"))
@@ -48,24 +49,24 @@ final class SSHProfileDiscoveryTests: XCTestCase {
         try write("Host notes\n", to: includes.appendingPathComponent("notes.txt"))
         let config = try write("Include config.d/*.conf\n", to: sshDirectory.appendingPathComponent("config"))
 
-        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: root.path), ["alpha", "beta"], "the glob matches regular, non-hidden files of that directory only")
+        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: try root.path), ["alpha", "beta"], "the glob matches regular, non-hidden files of that directory only")
     }
 
     func testIncludeCycleTerminatesAndListsEachFileOnce() throws {
         let config = try write("Host alpha\nInclude b.conf\n", to: sshDirectory.appendingPathComponent("config"))
         try write("Host beta\nInclude config\nInclude b.conf\n", to: sshDirectory.appendingPathComponent("b.conf"))
 
-        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: root.path), ["alpha", "beta"], "a file that includes an already-parsed file (directly or through a cycle) is skipped")
+        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: try root.path), ["alpha", "beta"], "a file that includes an already-parsed file (directly or through a cycle) is skipped")
     }
 
     func testRelativeIncludeIgnoresTheIncludingDirectory() throws {
-        let custom = root.appendingPathComponent("custom", isDirectory: true)
+        let custom = try root.appendingPathComponent("custom", isDirectory: true)
         try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
         try write("Host sibling\n", to: custom.appendingPathComponent("sibling.conf"))
         try write("Host fromssh\n", to: sshDirectory.appendingPathComponent("fromssh.conf"))
         let config = try write("Include sibling.conf\nInclude fromssh.conf\n", to: custom.appendingPathComponent("config"))
 
-        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: root.path), ["fromssh"], "a relative Include is resolved against ~/.ssh, not the including file's directory")
+        XCTAssertEqual(SSHProfileDiscovery.aliases(configFile: config.path, home: try root.path), ["fromssh"], "a relative Include is resolved against ~/.ssh, not the including file's directory")
     }
 
     func testResolverReadsLargeOutputWithoutDeadlock() throws {

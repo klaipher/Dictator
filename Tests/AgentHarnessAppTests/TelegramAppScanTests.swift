@@ -18,7 +18,7 @@ final class TelegramAppScanTests: XCTestCase {
     func testOlderScanCannotRestoreWrongBuildBanner() async throws {
         let controller = HarnessController.preview()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let regular = try app(in: directory, name: "Regular", build: "1")
         let compatible = try app(in: directory, name: "Compatible", build: "1.1")
         let started = expectation(description: "Old scan started")

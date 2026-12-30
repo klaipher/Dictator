@@ -4,15 +4,14 @@ import XCTest
 final class SecretVaultTests: XCTestCase {
     private var store: SecretStore!
     private var vault: SecretVault!
-
-    override func setUp() {
+    override func setUpWithError() throws {
         store = SecretStore(service: "org.telegram.agent-harness.tests.vault.\(getpid())")
-        try? store.remove(.env)
+        attempt("remove the item") { try store.remove(.env) }
         vault = SecretVault(store: store)
     }
 
     override func tearDown() {
-        try? store.remove(.env)
+        attempt("remove the item") { try store.remove(.env) }
     }
 
     func testAnUnreadableSecretsEntryIsNeverOverwrittenByTheNextSave() throws {
@@ -79,7 +78,7 @@ final class SecretVaultTests: XCTestCase {
         vault.onRequest = { asked.append($0.name) }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { [vault] in
             XCTAssertEqual(vault!.requests.map(\.name), ["BOT_TOKEN"])
-            try? vault!.set("BOT_TOKEN", value: "123456:abcdef")
+            attempt("save a value") { try vault!.set("BOT_TOKEN", value: "123456:abcdef") }
         }
         XCTAssertTrue(vault.request("BOT_TOKEN", reason: "for the weather bot", wait: 5))
         XCTAssertEqual(asked, ["BOT_TOKEN"])
@@ -87,7 +86,7 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertTrue(vault.request("BOT_TOKEN", reason: "", wait: 0))
     }
 
-    func testDeclinedOrTimedOutRequests() {
+    func testDeclinedOrTimedOutRequests() throws {
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [vault] in
             vault!.dismiss("NOPE")
         }

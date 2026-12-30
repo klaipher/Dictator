@@ -353,7 +353,7 @@ final class TelegramFastPathTests: XCTestCase {
 
     func streamed(_ path: String, _ text: String) throws -> [[String: Any]] {
         let response = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-19", "text": text, "stream": true])
-        return String(decoding: response.body, as: UTF8.self).split(separator: "\n").compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        return String(decoding: response.body, as: UTF8.self).split(separator: "\n").compactMap { return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
     }
 
     func testTheAgentStartsWhileTheMessageIsSortedAndStopsWhenTelegramAnswers() throws {
@@ -460,7 +460,7 @@ final class TelegramFastPathTests: XCTestCase {
         defer { server.stop() }
         let first = DispatchSemaphore(value: 0)
         DispatchQueue.global().async {
-            _ = try? UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-19", "text": "schreib Work, dass ich später komme"])
+            attempt("send a control request") { _ = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-19", "text": "schreib Work, dass ich später komme"]) }
             first.signal()
         }
         Thread.sleep(forTimeInterval: 0.3)
@@ -583,7 +583,7 @@ final class TelegramFastPathTests: XCTestCase {
         defer { server.stop() }
         for stream in [false, true] {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: file) }
+            defer { FileManager.default.removeIfPresent(at: file) }
             server.phrasebook = TelegramPhrasebook(url: file)
 
             func read(temporary: Bool) throws {
@@ -718,12 +718,12 @@ final class TelegramFastPathTests: XCTestCase {
         let (server, path) = try server(broker: broker, link: link)
         defer { server.stop() }
         let paged = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-19", "text": "last 60 messages in Work", "stream": true])
-        let pagedLines = String(decoding: paged.body, as: UTF8.self).split(separator: "\n").compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        let pagedLines = String(decoding: paged.body, as: UTF8.self).split(separator: "\n").compactMap { return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
         XCTAssertEqual(pagedLines.last?["direct"] as? Bool, true)
         XCTAssertNotNil(pagedLines.first?["progress"], "a long read shows its progress first")
         XCTAssertTrue((pagedLines.last?["reply"] as? String ?? "").contains("that's all there is"), "a chat with fewer messages than asked says so")
         let response = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: ["chat": "438078-19", "text": "what did I miss?", "stream": true])
-        let lines = String(decoding: response.body, as: UTF8.self).split(separator: "\n").compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        let lines = String(decoding: response.body, as: UTF8.self).split(separator: "\n").compactMap { return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
         let reply = try XCTUnwrap(lines.last?["reply"] as? String)
         XCTAssertTrue(reply.contains("Work") && reply.contains("lunch?"), reply)
         XCTAssertEqual(lines.last?["direct"] as? Bool, true)

@@ -123,7 +123,7 @@ final class MacMCPEnvironmentTests: XCTestCase {
     func testLegacyConfigurationIsReportedWithoutStartingAProcess() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let marker = root.appendingPathComponent("started")
         let file = root.appendingPathComponent("mcp.json")
         let log = root.appendingPathComponent("log")

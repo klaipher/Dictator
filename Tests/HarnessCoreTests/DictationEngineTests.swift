@@ -39,7 +39,7 @@ final class DictationEngineTests: XCTestCase {
     func synthesizedSpeech() throws -> [Float] {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("dictation-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let output = directory.appendingPathComponent("speech.aiff")
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")

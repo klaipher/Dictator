@@ -5,7 +5,7 @@ final class WidgetBundleLimitTests: XCTestCase {
     func testBundleStopsWalkingOnceOversizedAndKeepsSmallBundlesIntact() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("widget-bundle-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let module = directory.appendingPathComponent("harness_mcp.py")
         try GuestFiles.harnessMCP.write(to: module, atomically: true, encoding: .utf8)
 

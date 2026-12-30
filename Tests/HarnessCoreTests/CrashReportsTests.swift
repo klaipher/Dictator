@@ -2,21 +2,23 @@ import XCTest
 @testable import HarnessCore
 
 final class CrashReportsTests: XCTestCase {
-    private var directory: URL!
-    private var defaults: UserDefaults!
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
+    private var _defaults: UserDefaults?
+    private var defaults: UserDefaults { get throws { try XCTUnwrap(_defaults) } }
     private var suiteName = ""
     private let launched = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUpWithError() throws {
-        directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("crash-reports-\(UUID().uuidString)", isDirectory: true)
+        _directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("crash-reports-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         suiteName = "CrashReportsTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        _defaults = UserDefaults(suiteName: suiteName)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
-        defaults.removePersistentDomain(forName: suiteName)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
+        try defaults.removePersistentDomain(forName: suiteName)
     }
 
     @discardableResult
@@ -29,14 +31,14 @@ final class CrashReportsTests: XCTestCase {
         var data = try JSONSerialization.data(withJSONObject: header)
         data.append(UInt8(ascii: "\n"))
         data.append(try JSONSerialization.data(withJSONObject: body))
-        let url = directory.appendingPathComponent(name)
+        let url = try directory.appendingPathComponent(name)
         try data.write(to: url)
         try FileManager.default.setAttributes([.modificationDate: launched.addingTimeInterval(seconds)], ofItemAtPath: url.path)
         return url
     }
 
     func testOnlyNewTeleharnessCrashesAreOfferedOnce() throws {
-        let store = HarnessCrashReports(directory: directory, defaults: defaults, now: launched)
+        let store = HarnessCrashReports(directory: try directory, defaults: try defaults, now: launched)
         try report("Dictator-old.ips", after: -60)
         let first = try report("Dictator-2026-11-03-235714.ips", after: 10)
         let second = try report("Dictator-2026-11-04-090000.ips", after: 20, procPath: "/Users/USER/Downloads/Dictator.app/Contents/MacOS/Dictator")
@@ -50,14 +52,14 @@ final class CrashReportsTests: XCTestCase {
 
         store.markHandled(store.pending())
         XCTAssertTrue(store.pending().isEmpty)
-        XCTAssertTrue(HarnessCrashReports(directory: directory, defaults: defaults, now: launched.addingTimeInterval(1000)).pending().isEmpty)
+        XCTAssertTrue(HarnessCrashReports(directory: try directory, defaults: try defaults, now: launched.addingTimeInterval(1000)).pending().isEmpty)
 
         let next = try report("Dictator-2026-11-05-000000.ips", after: 100)
         XCTAssertEqual(store.pending().map(\.lastPathComponent), [next.lastPathComponent])
     }
 
     func testCrashesFromBeforeTheRenameAreStillOffered() throws {
-        let store = HarnessCrashReports(directory: directory, defaults: defaults, now: launched)
+        let store = HarnessCrashReports(directory: try directory, defaults: try defaults, now: launched)
         let former = try report("Teleharness-2026-11-03-235714.ips", after: 10, procPath: "/Applications/Teleharness.app/Contents/MacOS/Teleharness")
         let current = try report("Dictator-2026-11-04-090000.ips", after: 20, procPath: "/Applications/Teleharness.app/Contents/MacOS/Dictator")
         try report("Teleharness-other.ips", after: 30, procPath: "/Applications/Other.app/Contents/MacOS/Other")
@@ -66,7 +68,7 @@ final class CrashReportsTests: XCTestCase {
 
     func testTheFirstLaunchDoesNotOfferEarlierCrashes() throws {
         try report("Dictator-before-install.ips", after: -10)
-        XCTAssertTrue(HarnessCrashReports(directory: directory, defaults: defaults, now: launched).pending().isEmpty)
-        XCTAssertTrue(HarnessCrashReports(directory: directory.appendingPathComponent("missing"), defaults: defaults, now: launched).pending().isEmpty)
+        XCTAssertTrue(HarnessCrashReports(directory: try directory, defaults: try defaults, now: launched).pending().isEmpty)
+        XCTAssertTrue(HarnessCrashReports(directory: try directory.appendingPathComponent("missing"), defaults: try defaults, now: launched).pending().isEmpty)
     }
 }

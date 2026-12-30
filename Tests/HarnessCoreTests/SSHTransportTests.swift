@@ -9,7 +9,6 @@ final class SSHTransportTests: XCTestCase {
     private var root: URL!
     private var sshDirectory: URL!
     private var journalURL: URL!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hssh-\(UUID().uuidString.prefix(6))", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -18,8 +17,8 @@ final class SSHTransportTests: XCTestCase {
         journalURL = root.appendingPathComponent("journal.log")
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: root)
         root = nil
         sshDirectory = nil
         journalURL = nil
@@ -128,7 +127,7 @@ final class SSHTransportTests: XCTestCase {
     }
 
     func testMissingIdentityAndClosedPortReportsWithoutCrashing() throws {
-        let supervisor = makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "127.0.0.1", user: "nobody", port: closedPort(), identityFile: root.appendingPathComponent("nonexistent.key").path, jump: "")))
+        let supervisor = try makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "127.0.0.1", user: "nobody", port: closedPort(), identityFile: root.appendingPathComponent("nonexistent.key").path, jump: "")))
         let events = TunnelEventLog()
         supervisor.onEvent = { events.record($0) }
         try supervisor.start()
@@ -197,7 +196,7 @@ final class SSHTransportTests: XCTestCase {
     }
 
     func testSupervisorDoesNotBlockOnStopAndLeavesNoOrphan() throws {
-        let supervisor = makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "192.0.2.1", user: "", port: 22, identityFile: "", jump: "")))
+        let supervisor = try makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "192.0.2.1", user: "", port: 22, identityFile: "", jump: "")))
         try supervisor.start()
         let marker = "\(supervisor.agentSocket):"
         XCTAssertTrue(waitFor(5) { sshChildProcesses(matching: marker) == 1 })
@@ -228,7 +227,7 @@ final class SSHTransportTests: XCTestCase {
     }
 
     func testSingleSupervisorAndCleanStop() throws {
-        let supervisor = makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "192.0.2.1", user: "", port: 22, identityFile: "", jump: "")))
+        let supervisor = try makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "192.0.2.1", user: "", port: 22, identityFile: "", jump: "")))
         try supervisor.start()
         XCTAssertThrowsError(try supervisor.start(), "a second start is refused: one supervised instance, never spawned twice")
         let marker = "\(supervisor.agentSocket):"
@@ -250,7 +249,7 @@ final class SSHTransportTests: XCTestCase {
         XCTAssertFalse(arguments.contains { $0 == "-c" || $0.hasPrefix("/bin/") }, "no shell is ever in the argv")
         XCTAssertTrue(arguments.contains("-N"), "still the non-executing ssh invocation")
 
-        let supervisor = makeSupervisor(target: target)
+        let supervisor = try makeSupervisor(target: target)
         let events = TunnelEventLog()
         supervisor.onEvent = { events.record($0) }
         try supervisor.start()
@@ -268,7 +267,7 @@ final class SSHTransportTests: XCTestCase {
     func testCredentialRedaction() throws {
         let marker = "DICTATOR-TEST-PRIVATE-KEY-MARKER"
         try write("-----BEGIN OPENSSH PRIVATE KEY-----\n\(marker)\n-----END OPENSSH PRIVATE KEY-----\n", to: root.appendingPathComponent("dummy.key"))
-        let supervisor = makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "127.0.0.1", user: "", port: closedPort(), identityFile: root.appendingPathComponent("dummy.key").path, jump: "")))
+        let supervisor = try makeSupervisor(target: SSHTunnelTarget(mode: .manual(host: "127.0.0.1", user: "", port: closedPort(), identityFile: root.appendingPathComponent("dummy.key").path, jump: "")))
         let events = TunnelEventLog()
         supervisor.onEvent = { events.record($0) }
         try supervisor.start()
@@ -452,7 +451,7 @@ final class SSHTransportTests: XCTestCase {
         return config
     }
 
-    private func makeSupervisor(target: SSHTunnelTarget) -> SSHTunnelSupervisor {
+    private func makeSupervisor(target: SSHTunnelTarget) throws -> SSHTunnelSupervisor {
         return SSHTunnelSupervisor(target: target, remoteAgentPort: 8642, agentSocket: root.appendingPathComponent("agent-\(UUID().uuidString.prefix(4)).sock").path, proxySocket: root.appendingPathComponent("proxy.sock").path, journal: Journal(url: journalURL))
     }
 
@@ -526,7 +525,7 @@ private enum TunnelTestSSHD {
         }
         try publicKey.write(to: sshDirectory.appendingPathComponent("authorized_keys"), atomically: true, encoding: .utf8)
         for path in [hostKey, clientKey] {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+            attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path) }
         }
         var lines = [
             "ListenAddress 127.0.0.1",

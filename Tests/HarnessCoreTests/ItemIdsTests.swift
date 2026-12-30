@@ -37,7 +37,7 @@ final class ItemIdsTests: XCTestCase {
     func testARemovedItemsIdIsNeverGivenToANewOne() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ids-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         for store in stores {
             let url = root.appendingPathComponent("\(store.name).json")
             let first = store.open(url)
@@ -57,7 +57,7 @@ final class ItemIdsTests: XCTestCase {
     func testIdsContinueAfterTheExistingOnes() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ids-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         for store in stores {
             let url = root.appendingPathComponent("\(store.name).json")
             let first = store.open(url)

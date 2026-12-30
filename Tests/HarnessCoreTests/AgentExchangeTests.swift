@@ -291,7 +291,7 @@ final class AgentExchangeTests: XCTestCase {
         XCTAssertNotNil(call(handler, "ask_agent", ["agent": "Writer", "message": "Word it."]).body["result"])
         XCTAssertEqual(exchanges.all.map(\.callerChat), ["42", "42"], "a job's own key is not a chat Telegram can show anything in")
         XCTAssertEqual(exchanges.all.map(\.sender?.name), ["Researcher", "Researcher"])
-        _ = try? tasks.stop(id: job.id).get()
+        attempt("stop the task") { _ = try tasks.stop(id: job.id).get() }
     }
 
     func testAnExchangeTelegramRefusesIsNotOfferedAgain() throws {
@@ -366,7 +366,7 @@ final class AgentExchangeTests: XCTestCase {
 
     func testAnExchangeWaitingForTelegramSurvivesARestartWithItsSender() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let (agents, researcher, writer) = try team()
         agents.noteConversation("42-3", for: researcher.id)
         let bound = try XCTUnwrap(agents.find("Researcher"))
@@ -389,7 +389,7 @@ final class AgentExchangeTests: XCTestCase {
 
     func testAWaitingExchangeIsSavedWhereABuildThatCantShowItWontReadIt() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let (agents, researcher, writer) = try team()
         agents.noteConversation("42-3", for: researcher.id)
         let bound = try XCTUnwrap(agents.find("Researcher"))
@@ -417,7 +417,7 @@ final class AgentExchangeTests: XCTestCase {
 
     func testAnOutboxSavedByAnOlderBuildStillLoads() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try JSONSerialization.data(withJSONObject: ["tasks": [], "outbox": [["chat": "42", "text": "an undelivered report"]], "nextId": 4]).write(to: url)
         let inbox = Inbox()
         let tasks = BackgroundTasks(url: url, journal: Journal(url: nil), link: { nil }, isAppConnected: { true }, deliver: inbox.deliver)

@@ -2,38 +2,39 @@ import XCTest
 @testable import LocalAgent
 
 final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
-    private var directory: URL!
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
     private let key = Data(repeating: 0x31, count: 32)
 
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("assistant-security-\(UUID().uuidString)")
-        AIAssistantTestStorage.configure(directory)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    override func setUpWithError() throws {
+        _directory = FileManager.default.temporaryDirectory.appendingPathComponent("assistant-security-\(UUID().uuidString)")
+        AIAssistantTestStorage.configure(try directory)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
     }
 
-    override func tearDown() {
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: key, legacyPreferences: nil)
+    override func tearDownWithError() throws {
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: key, legacyPreferences: nil)
         AIAssistantEncryptedStorage.setLocked(false)
         AIAssistantHistory.flushAll()
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: try directory)
     }
 
     func testLegacyHistoryMigratesWithoutChangingMessagesOrIDs() throws {
-        let file = directory.appendingPathComponent("history.json")
+        let file = try directory.appendingPathComponent("history.json")
         let records = [AIAssistantRecord(id: 7, outgoing: true, text: "private legacy text", date: 123)]
         let legacy = try JSONEncoder().encode(records)
         try legacy.write(to: file)
-        let reopened = AIAssistantHistory(directory: directory)
+        let reopened = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(reopened.records, records)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: file), legacy)
         let ciphertext = try Data(contentsOf: file)
         XCTAssertNil(ciphertext.range(of: Data("private legacy text".utf8)))
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records, records)
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records, records)
         XCTAssertEqual(try Data(contentsOf: file), ciphertext)
     }
 
     func testEveryCiphertextByteIsAuthenticatedIncludingTheHeader() throws {
-        let file = directory.appendingPathComponent("history.json")
+        let file = try directory.appendingPathComponent("history.json")
         try AIAssistantEncryptedStorage.write(Data("sensitive".utf8), to: file)
         let original = try Data(contentsOf: file)
         for index in original.indices {
@@ -49,25 +50,25 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testWrongKeyCannotOverwriteHistoryOrCreateReplacementConversations() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let conversation = store.create(title: "Secret project")
         let folder = store.historyDirectory(conversation.id)
         AIAssistantHistory(directory: folder).append(outgoing: true, text: "original")
         AIAssistantHistory.flushAll()
         let file = folder.appendingPathComponent("history.json")
         let before = try Data(contentsOf: file)
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: Data(repeating: 0x61, count: 32), legacyPreferences: nil)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: Data(repeating: 0x61, count: 32), legacyPreferences: nil)
         let inaccessible = AIAssistantHistory(directory: folder)
         XCTAssertFalse(inaccessible.isBlank)
         inaccessible.append(outgoing: true, text: "must not replace original")
         inaccessible.clear()
         AIAssistantHistory.flushAll()
-        let unavailable = AIAssistantConversations(directory: directory)
+        let unavailable = AIAssistantConversations(directory: try directory)
         XCTAssertNil(unavailable.createUnselected(title: "new", agent: 1))
         XCTAssertFalse(unavailable.delete(conversation.id))
         XCTAssertEqual(try Data(contentsOf: file), before)
         XCTAssertTrue(AIAssistantDamagedFile.copies(of: file).isEmpty)
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: key, legacyPreferences: nil)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: key, legacyPreferences: nil)
         XCTAssertTrue(inaccessible.reloadIfUnavailable())
         XCTAssertEqual(inaccessible.records.map(\.text), ["original"])
         XCTAssertTrue(unavailable.reloadIfUnavailable())
@@ -76,8 +77,8 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testMissingKeyNeverMigratesOrWritesPlaintext() throws {
-        let other = directory.deletingLastPathComponent().appendingPathComponent("unconfigured-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: other) }
+        let other = try directory.deletingLastPathComponent().appendingPathComponent("unconfigured-\(UUID().uuidString)")
+        defer { FileManager.default.removeIfPresent(at: other) }
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         let file = other.appendingPathComponent("history.json")
         let plaintext = Data("[]".utf8)
@@ -88,7 +89,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testPendingHistoryWriteSurvivesLockAndRetriesAfterUnlock() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         history.append(outgoing: true, text: "first")
         AIAssistantHistory.flushAll()
         AIAssistantEncryptedStorage.setLocked(true)
@@ -96,11 +97,11 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         AIAssistantHistory.flushAll()
         AIAssistantEncryptedStorage.setLocked(false)
         AIAssistantHistory.flushAll()
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records.map(\.text), ["first", "second"])
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records.map(\.text), ["first", "second"])
     }
 
     func testStoresOpenedWhileLockedRecoverExistingConversationsAndMessages() throws {
-        let conversations = AIAssistantConversations(directory: directory)
+        let conversations = AIAssistantConversations(directory: try directory)
         let conversation = conversations.create(title: "Existing conversation")
         let folder = conversations.historyDirectory(conversation.id)
         AIAssistantHistory(directory: folder).append(outgoing: true, text: "Existing message")
@@ -108,7 +109,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         let historyFile = folder.appendingPathComponent("history.json")
         let original = try Data(contentsOf: historyFile)
         AIAssistantEncryptedStorage.setLocked(true)
-        let reopenedConversations = AIAssistantConversations(directory: directory)
+        let reopenedConversations = AIAssistantConversations(directory: try directory)
         let reopenedHistory = AIAssistantHistory(directory: folder)
         XCTAssertFalse(reopenedConversations.isStorageAvailable)
         XCTAssertFalse(reopenedHistory.isStorageAvailable)
@@ -124,8 +125,8 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testFreshStoresRecoverAfterInitialKeyConfigurationWithoutRelaunch() throws {
-        let fresh = directory.deletingLastPathComponent().appendingPathComponent("unconfigured-bootstrap-" + UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: fresh) }
+        let fresh = try directory.deletingLastPathComponent().appendingPathComponent("unconfigured-bootstrap-" + UUID().uuidString)
+        defer { FileManager.default.removeIfPresent(at: fresh) }
         let conversations = AIAssistantConversations(directory: fresh)
         let history = AIAssistantHistory(directory: fresh.appendingPathComponent("chat-1"))
         XCTAssertFalse(conversations.isStorageAvailable)
@@ -141,14 +142,14 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testCorruptCiphertextStaysRecoverableWithoutBlankReplacement() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         history.append(outgoing: true, text: "original")
         AIAssistantHistory.flushAll()
-        let file = directory.appendingPathComponent("history.json")
+        let file = try directory.appendingPathComponent("history.json")
         var broken = try Data(contentsOf: file)
         broken[broken.count - 2] ^= 3
         try broken.write(to: file)
-        let reopened = AIAssistantHistory(directory: directory)
+        let reopened = AIAssistantHistory(directory: try directory)
         XCTAssertFalse(reopened.isBlank)
         reopened.append(outgoing: false, text: "new")
         AIAssistantHistory.flushAll()
@@ -157,11 +158,11 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testLegacyRecoveryCopiesAndWidgetFilesAreEncryptedTogether() throws {
-        let copy = directory.appendingPathComponent("history.damaged-1.json")
-        let attachment = directory.appendingPathComponent("file-old.txt")
+        let copy = try directory.appendingPathComponent("history.damaged-1.json")
+        let attachment = try directory.appendingPathComponent("file-old.txt")
         try Data("{malformed sensitive content".utf8).write(to: copy)
         try Data("private attachment".utf8).write(to: attachment)
-        _ = AIAssistantConversations(directory: directory)
+        _ = AIAssistantConversations(directory: try directory)
         for file in [copy, attachment] {
             XCTAssertTrue(try Data(contentsOf: file).starts(with: Data("TGASSISTENC".utf8)))
         }
@@ -169,34 +170,34 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testInterruptedMigrationStageDoesNotReplaceTheLegacySource() throws {
-        let file = directory.appendingPathComponent("history.json")
+        let file = try directory.appendingPathComponent("history.json")
         let legacy = Data("[]".utf8)
         try legacy.write(to: file)
-        let stage = directory.appendingPathComponent(".encrypted-interrupted")
+        let stage = try directory.appendingPathComponent(".encrypted-interrupted")
         try Data("interrupted ciphertext".utf8).write(to: stage)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: file), legacy)
         XCTAssertEqual(try Data(contentsOf: stage), Data("interrupted ciphertext".utf8))
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records, [])
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records, [])
     }
 
     func testAccountKeysAreIsolatedAndAProfileMoveKeepsAccess() throws {
-        let accountA = directory.appendingPathComponent("account-a")
-        let accountB = directory.appendingPathComponent("account-b")
+        let accountA = try directory.appendingPathComponent("account-a")
+        let accountB = try directory.appendingPathComponent("account-b")
         let first = accountA.appendingPathComponent("history.json")
         try AIAssistantEncryptedStorage.write(Data("first account".utf8), to: first)
         try FileManager.default.createDirectory(at: accountB, withIntermediateDirectories: true)
         let second = accountB.appendingPathComponent("history.json")
         try FileManager.default.copyItem(at: first, to: second)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: second))
-        let moved = directory.deletingLastPathComponent().appendingPathComponent("moved-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: moved) }
+        let moved = try directory.deletingLastPathComponent().appendingPathComponent("moved-\(UUID().uuidString)")
+        defer { FileManager.default.removeIfPresent(at: moved) }
         try FileManager.default.copyItem(at: directory, to: moved)
         AIAssistantEncryptedStorage.configure(rootDirectory: moved, key: key, legacyPreferences: nil)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: moved.appendingPathComponent("account-a/history.json")), Data("first account".utf8))
     }
 
     func testAttachmentsKeepNamesAndContentAndDecryptedCacheIsRemovedOnLock() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let data = Data("private document".utf8)
         let name = try XCTUnwrap(history.storeAttachment(data, name: "report.txt"))
         let attachment = AIAssistantRecord.Attachment(fileName: name, name: "report.txt", mimeType: "text/plain", size: Int64(data.count))
@@ -213,25 +214,25 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
 
     func testWidgetStateRejectsUnavailableStateAndRetriesWithoutDataLoss() throws {
         let page = "web-1.html"
-        let store = LocalWebWidgetStateStore(directory: directory)
+        let store = LocalWebWidgetStateStore(directory: try directory)
         XCTAssertTrue(store.apply([["op": "set", "key": "private", "value": "kept"]], forPage: page))
         store.flush()
         AIAssistantEncryptedStorage.setLocked(true)
-        let reopened = LocalWebWidgetStateStore(directory: directory)
+        let reopened = LocalWebWidgetStateStore(directory: try directory)
         XCTAssertFalse(reopened.apply([["op": "set", "key": "new", "value": "lost"]], forPage: page))
         AIAssistantEncryptedStorage.setLocked(false)
         XCTAssertEqual(reopened.state(forPage: page), ["private": "kept"])
         XCTAssertTrue(reopened.apply([["op": "set", "key": "next", "value": "saved"]], forPage: page))
         reopened.flush()
-        XCTAssertEqual(LocalWebWidgetStateStore(directory: directory).state(forPage: page), ["private": "kept", "next": "saved"])
+        XCTAssertEqual(LocalWebWidgetStateStore(directory: try directory).state(forPage: page), ["private": "kept", "next": "saved"])
     }
 
     func testFailedMigrationKeepsSourceAndCanRetry() throws {
-        let file = directory.appendingPathComponent("history.json")
+        let file = try directory.appendingPathComponent("history.json")
         let plaintext = Data("[]".utf8)
         try plaintext.write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) } }
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: file))
         XCTAssertEqual(try Data(contentsOf: file), plaintext)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
@@ -240,7 +241,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testAuditMigrationDropsContentButPreservesActionMetadata() throws {
-        let url = directory.appendingPathComponent("audit.log")
+        let url = try directory.appendingPathComponent("audit.log")
         let legacy = "{\"date\":\"2026-01-01T00:00:00Z\",\"action\":\"send_message\",\"chat\":\"private recipient\",\"detail\":\"secret message\",\"chatKey\":\"chat:1\",\"agent\":7,\"source\":\"assistant\",\"outcome\":\"blocked\",\"error\":\"private chat title\"}\n"
         try Data(legacy.utf8).write(to: url)
         let log = AIAgentAuditLog(url: url)
@@ -259,7 +260,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         XCTAssertEqual(log.all.count, 2)
     }
     func testRandomIVAndPrivateFilePermissions() throws {
-        let file = directory.appendingPathComponent("private.json")
+        let file = try directory.appendingPathComponent("private.json")
         let data = Data("sensitive data".utf8)
         try AIAssistantEncryptedStorage.write(data, to: file)
         let first = try Data(contentsOf: file)
@@ -271,9 +272,9 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testSymlinksCannotReadOrReplaceOtherFiles() throws {
-        let original = directory.appendingPathComponent("source.json")
+        let original = try directory.appendingPathComponent("source.json")
         try Data("secret source".utf8).write(to: original)
-        let link = directory.appendingPathComponent("history.json")
+        let link = try directory.appendingPathComponent("history.json")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: original)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: link))
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.write(Data("replaced".utf8), to: link))
@@ -281,7 +282,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testMaterializedAttachmentReflectsUpdatedEncryptedContent() throws {
-        let file = directory.appendingPathComponent("file-current.txt")
+        let file = try directory.appendingPathComponent("file-current.txt")
         try AIAssistantEncryptedStorage.write(Data("first".utf8), to: file)
         let materialized = AIAssistantEncryptedStorage.materializedURL(for: file)
         XCTAssertEqual(try String(contentsOf: materialized, encoding: .utf8), "first")
@@ -291,7 +292,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testBackgroundMigrationIncludesUnopenedAccountsAndLeavesOtherFilesAlone() throws {
-        let account = directory.appendingPathComponent("account-123")
+        let account = try directory.appendingPathComponent("account-123")
         let assistant = account.appendingPathComponent("ai-assistant/chat-9")
         try FileManager.default.createDirectory(at: assistant, withIntermediateDirectories: true)
         let history = assistant.appendingPathComponent("history.json")
@@ -299,7 +300,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         let unrelated = account.appendingPathComponent("other.json")
         for file in [history, hooks, unrelated] { try Data("legacy private content".utf8).write(to: file) }
         AIAssistantEncryptedStorage.setLocked(true)
-        AIAssistantEncryptedStorage.migrateAccounts(in: directory)
+        AIAssistantEncryptedStorage.migrateAccounts(in: try directory)
         XCTAssertEqual(try String(contentsOf: history, encoding: .utf8), "legacy private content")
         AIAssistantEncryptedStorage.setLocked(false)
         let migrated = expectation(description: "background account migration")
@@ -333,12 +334,12 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         preferences.set("updated first", forKey: first)
         preferences.set("second account ownership unknown", forKey: second)
         try AIAssistantEncryptedStorage.migrateLegacyPreferences(preferences, rootDirectory: directory)
-        let archive = directory.appendingPathComponent("assistant-legacy-prompts.json")
+        let archive = try directory.appendingPathComponent("assistant-legacy-prompts.json")
         let stored = try JSONDecoder().decode([String: String].self, from: AIAssistantEncryptedStorage.read(from: archive))
         XCTAssertEqual(stored, [first: "updated first", second: "second account ownership unknown"])
         XCTAssertNil(try Data(contentsOf: archive).range(of: Data("updated first".utf8)))
         XCTAssertEqual(preferences.string(forKey: "other"), "unrelated")
-        let target = directory.appendingPathComponent("account-1/ai-assistant/chat-1/failed-prompt.txt")
+        let target = try directory.appendingPathComponent("account-1/ai-assistant/chat-1/failed-prompt.txt")
         XCTAssertEqual(try AIAssistantEncryptedStorage.recoverLegacyPrompt(first, to: target, confirmed: true), "updated first")
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: target), Data("updated first".utf8))
         let remaining = try JSONDecoder().decode([String: String].self, from: AIAssistantEncryptedStorage.read(from: archive))
@@ -352,7 +353,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         let name = "ai_assistant_failed_prompt_4"
         preferences.set("pending request", forKey: name)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) } }
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.migrateLegacyPreferences(preferences, rootDirectory: directory))
         XCTAssertEqual(preferences.string(forKey: name), "pending request")
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
@@ -365,7 +366,7 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
         let suite = "assistant-legacy-prompts-\(UUID().uuidString)"
         let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
-        let archive = directory.appendingPathComponent("assistant-legacy-prompts.json")
+        let archive = try directory.appendingPathComponent("assistant-legacy-prompts.json")
         try AIAssistantEncryptedStorage.write(Data("bad archive".utf8), to: archive)
         let before = try Data(contentsOf: archive)
         preferences.set("keep this", forKey: "ai_assistant_failed_prompt_5")
@@ -376,11 +377,11 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
 
     func testLegacyPromptRecoveryRequiresConfirmationAndPreservesAStoredNewerRequest() throws {
         let name = "ai_assistant_failed_prompt_0"
-        let archive = directory.appendingPathComponent("assistant-legacy-prompts.json")
+        let archive = try directory.appendingPathComponent("assistant-legacy-prompts.json")
         let payload = try JSONEncoder().encode([name: "unassigned private prompt"])
         try AIAssistantEncryptedStorage.write(payload, to: archive)
         let before = try Data(contentsOf: archive)
-        let target = directory.appendingPathComponent("account-2/ai-assistant/failed-prompt.txt")
+        let target = try directory.appendingPathComponent("account-2/ai-assistant/failed-prompt.txt")
         XCTAssertTrue(AIAssistantEncryptedStorage.hasLegacyPrompt(name, in: target.deletingLastPathComponent()))
         XCTAssertNil(try AIAssistantEncryptedStorage.recoverLegacyPrompt(name, to: target, confirmed: false))
         XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
@@ -393,8 +394,8 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
 
     func testPendingWidgetClearPreservesEncryptedDataUntilTheKeyIsAvailable() throws {
         let page = "web-clear.html"
-        let file = directory.appendingPathComponent("web-clear.state.json")
-        let store = LocalWebWidgetStateStore(directory: directory)
+        let file = try directory.appendingPathComponent("web-clear.state.json")
+        let store = LocalWebWidgetStateStore(directory: try directory)
         for unavailable in ["locked", "wrong key"] {
             XCTAssertTrue(store.apply([["op": "set", "key": "original", "value": "private"]], forPage: page))
             store.flush()
@@ -402,15 +403,15 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
             if unavailable == "locked" {
                 AIAssistantEncryptedStorage.setLocked(true)
             } else {
-                AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: Data(repeating: 0x72, count: 32), legacyPreferences: nil)
+                AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: Data(repeating: 0x72, count: 32), legacyPreferences: nil)
             }
             XCTAssertTrue(store.apply([["op": "clear"]], forPage: page))
             store.flush()
             XCTAssertEqual(try Data(contentsOf: file), before, unavailable)
-            AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: key, legacyPreferences: nil)
+            AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: key, legacyPreferences: nil)
             AIAssistantEncryptedStorage.setLocked(false)
             store.flush()
-            XCTAssertEqual(LocalWebWidgetStateStore(directory: directory).state(forPage: page), [:])
+            XCTAssertEqual(LocalWebWidgetStateStore(directory: try directory).state(forPage: page), [:])
             let stored = try XCTUnwrap(LocalWebWidgetState.decode(try AIAssistantEncryptedStorage.read(from: file)))
             XCTAssertTrue(stored.values.isEmpty)
             XCTAssertFalse(stored.legacy)
@@ -418,13 +419,13 @@ final class AIAssistantEncryptedStorageTests: LocalAgentTestCase {
     }
 
     func testReplacingTheProfileKeyInvalidatesDecryptedFiles() throws {
-        let file = directory.appendingPathComponent("file-private.txt")
+        let file = try directory.appendingPathComponent("file-private.txt")
         try AIAssistantEncryptedStorage.write(Data("private attachment".utf8), to: file)
         let materialized = AIAssistantEncryptedStorage.materializedURL(for: file)
         XCTAssertTrue(FileManager.default.fileExists(atPath: materialized.path))
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: key, legacyPreferences: nil)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: key, legacyPreferences: nil)
         XCTAssertTrue(FileManager.default.fileExists(atPath: materialized.path))
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: Data(repeating: 0x65, count: 32), legacyPreferences: nil)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: Data(repeating: 0x65, count: 32), legacyPreferences: nil)
         XCTAssertFalse(FileManager.default.fileExists(atPath: materialized.path))
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: file))
     }

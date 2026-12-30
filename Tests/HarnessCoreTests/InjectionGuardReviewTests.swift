@@ -4,7 +4,7 @@ import XCTest
 final class InjectionGuardTestsReview: XCTestCase {
     private func realScript(home: URL) -> (String, Data?) -> Result<String, HarnessFailure> {
         let emptyPath = home.appendingPathComponent(".no-tools")
-        try? FileManager.default.createDirectory(at: emptyPath, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: emptyPath, withIntermediateDirectories: true) }
         return { mode, input in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -22,7 +22,7 @@ final class InjectionGuardTestsReview: XCTestCase {
                 return .failure(HarnessFailure("\(error)"))
             }
             feed.fileHandleForWriting.write(input ?? Data())
-            try? feed.fileHandleForWriting.close()
+            attempt("close a file") { try feed.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             return process.terminationStatus == 0 ? .success(String(decoding: data, as: UTF8.self)) : .failure(HarnessFailure("exit \(process.terminationStatus)"))
@@ -169,7 +169,7 @@ final class InjectionGuardTestsReview: XCTestCase {
     func testTheCheckWalksHighValueTreesFirstAndFailsClosedWhenTooBig() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("integrity-review-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         func write(_ path: String, _ text: String) throws {
             let url = home.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -397,7 +397,7 @@ final class InjectionGuardTestsReview: XCTestCase {
         XCTAssertEqual(asked, 1)
         let restarted = InjectionGuard()
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("windows-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         guardian.windowsURL = file
         guardian.turnBegan("dm2")
         guardian.noteOutside("dm2", privateData: true, because: "x")
@@ -600,8 +600,8 @@ final class InjectionGuardTestsReview: XCTestCase {
 
     func testACleanChatAfterARestartNeverAsksForItsLookupsOrConnections() {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("restart-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        attempt("create a folder") { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let before = InjectionGuard()
         before.exposuresURL = folder.appendingPathComponent("guard-exposures.json")
         before.windowsURL = folder.appendingPathComponent("guard-windows.json")
@@ -754,7 +754,7 @@ final class InjectionGuardTestsReview: XCTestCase {
         let end = try XCTUnwrap(script.range(of: "\n\n\ndef install_digest", range: start.upperBound ..< script.endIndex))
         let functions = String(script[start.lowerBound ..< end.lowerBound])
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("digest-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let driver = """
         import hashlib, os, shutil, sys, time
         HOME = sys.argv[1]

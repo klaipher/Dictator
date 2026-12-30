@@ -80,7 +80,7 @@ final class SpeedLanesTests: XCTestCase {
 
     func testAgentsKeepTheirSpeedAndWorkFolder() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
         let quick = try agents.create(name: "Quick Helper!", instructions: "Answer briefly.", speed: "Fast").get()
         XCTAssertEqual(quick.lane, .fast)

@@ -235,7 +235,7 @@ final class DesignLaneTests: XCTestCase {
         let edit: [String: Any] = ["old": "Header(text: title)", "new": "Header(text: title, tight: true)"]
         let model = FakeDesignModel([DesignLaneTests.answer([edit]), DesignLaneTests.answer([["old": "RowNext()", "new": "RowNext(gap: 3)"]])])
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("design-sheet-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let sheets = DesignCheatSheets(url: url)
         let lane = lane(telegram, model, sheets: sheets)
         XCTAssertEqual(lane.change(request: "tighter header", id: "settings.archive").body["ok"] as? Bool, true)

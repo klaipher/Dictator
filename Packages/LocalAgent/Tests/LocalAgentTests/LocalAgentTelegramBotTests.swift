@@ -297,7 +297,7 @@ final class LocalAgentTelegramBotSourceTests: LocalAgentTestCase {
     func testWatcherNoticesDictatorSocket() throws {
         let directory = NSTemporaryDirectory() + "tgbot-\(getpid())-\(UInt32.random(in: 0 ..< .max))"
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(atPath: directory) }
+        defer { FileManager.default.removeIfPresent(atPath: directory) }
         let path = directory + "/a.sock"
         let queue = DispatchQueue(label: "test")
         let clock = Clock()

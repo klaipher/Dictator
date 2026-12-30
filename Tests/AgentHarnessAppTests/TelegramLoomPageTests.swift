@@ -32,7 +32,7 @@ final class TelegramLoomPageTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("telegram-loom-activity-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: folder) }
         let url = TelegramActivityLog.url(root: folder)
         let outcomes = ["done", "declined", "blocked", "failed"]
         let lines = (0 ..< count).map { index in

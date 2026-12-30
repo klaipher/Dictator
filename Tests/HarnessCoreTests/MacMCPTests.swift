@@ -33,7 +33,7 @@ for line in sys.stdin:
     func testStartsListsCallsAndEnforcesRules() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let script = folder.appendingPathComponent("server.py")
         try MacMCPTests.server.write(to: script, atomically: true, encoding: .utf8)
         let store = MacMCPServers(url: folder.appendingPathComponent("mcp.json"), journal: Journal(url: nil))

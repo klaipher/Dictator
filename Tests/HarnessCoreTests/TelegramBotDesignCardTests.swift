@@ -9,9 +9,9 @@ final class TelegramBotDesignCardTests: XCTestCase {
     let lock = NSLock()
     var pressed: [(action: String, screen: String)] = []
 
-    override func setUp() {
+    override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-design-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         transport = FakeBotTransport()
         let secrets = MemoryBotSecrets()
         secrets.storedToken = token
@@ -31,12 +31,12 @@ final class TelegramBotDesignCardTests: XCTestCase {
         }
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
-    func card() -> FakeBotTransport.Call? {
+    func card() throws -> FakeBotTransport.Call? {
         return transport.snapshot().last { $0.method == "sendMessage" && $0.parameters["reply_markup"] != nil }
     }
 
@@ -44,7 +44,7 @@ final class TelegramBotDesignCardTests: XCTestCase {
         return ((call?.parameters["reply_markup"] as? [String: Any])?["inline_keyboard"] as? [[[String: Any]]])?.first ?? []
     }
 
-    func press(_ data: String, from user: Int64 = 42, message: Int64, update: Int64) {
+    func press(_ data: String, from user: Int64 = 42, message: Int64, update: Int64) throws {
         let query: [String: Any] = ["id": "q\(update)", "from": ["id": user, "is_bot": false, "first_name": "X"], "chat_instance": "c", "data": data, "message": ["message_id": message, "chat": ["id": 42, "type": "private"], "date": 0]]
         transport.push(.success([["update_id": update, "callback_query": query]]))
     }
@@ -69,8 +69,8 @@ final class TelegramBotDesignCardTests: XCTestCase {
         XCTAssertEqual(TelegramBotDesignButton.parse(undo)?.step, .undo)
         XCTAssertLessThanOrEqual(undo.utf8.count, 64)
         let message = Int64(100 + transport.snapshot().filter { $0.method == "sendMessage" || $0.method == "sendRichMessage" }.count)
-        press(undo, from: 7, message: message, update: 50)
-        press(undo, message: message, update: 51)
+        try press(undo, from: 7, message: message, update: 50)
+        try press(undo, message: message, update: 51)
         XCTAssertTrue(transport.wait { $0.contains { $0.method == "editMessageText" } })
         XCTAssertEqual(actions, ["loom_undo"], "only the owner's press counts")
         XCTAssertFalse(transport.snapshot().contains { $0.parameters["callback_query_id"] as? String == "q50" && $0.method == "answerCallbackQuery" && $0.parameters["text"] as? String == TelegramBotDesignButton.Step.undo.done })
@@ -78,12 +78,12 @@ final class TelegramBotDesignCardTests: XCTestCase {
         let edited = try XCTUnwrap(transport.snapshot().last { $0.method == "editMessageText" })
         XCTAssertEqual(buttons(edited).compactMap { TelegramBotDesignButton.parse($0["callback_data"] as? String ?? "")?.step }, [.redo, .original], "after an undo the card offers redo")
         let original = try XCTUnwrap(buttons(edited).last?["callback_data"] as? String)
-        press(original, message: message, update: 52)
+        try press(original, message: message, update: 52)
         XCTAssertTrue(transport.wait { calls in calls.filter { $0.method == "editMessageText" }.count == 2 })
         XCTAssertEqual(actions, ["loom_undo", "loom_goto"])
         let last = try XCTUnwrap(transport.snapshot().last { $0.method == "editMessageText" })
         XCTAssertTrue((last.parameters["text"] as? String ?? "").contains(CoreL10n.tr("telegramBotDesign.original")))
-        press(original, message: 999, update: 53)
+        try press(original, message: 999, update: 53)
         XCTAssertTrue(transport.wait { $0.contains { $0.parameters["callback_query_id"] as? String == "q53" } })
         XCTAssertEqual(actions.count, 2, "a press on another message does nothing")
     }

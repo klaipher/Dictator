@@ -8,7 +8,7 @@ final class AIAssistantTemporaryChatTests: LocalAgentTestCase {
 
     func testATemporaryChatIsNeverWrittenToDisk() throws {
         let root = directory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let store = AIAssistantConversations(directory: root)
         let kept = store.create(title: "Kept")
         guard let temporary = store.createTemporary() else {
@@ -39,7 +39,7 @@ final class AIAssistantTemporaryChatTests: LocalAgentTestCase {
 
     func testAChatKeyFindsOnlyItsOwnConversation() {
         let root = directory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let store = AIAssistantConversations(directory: root)
         let account: Int64 = 438078
         let askedInGroup = store.chatConversation(peer: -100500, title: "Test")
@@ -60,7 +60,7 @@ final class AIAssistantTemporaryChatTests: LocalAgentTestCase {
 
     func testTheShareListHasEveryAIChatNewestFirstWithoutTemporaryOnes() {
         let root = directory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let store = AIAssistantConversations(directory: root)
         let older = store.create(title: "Older")
         let agent = store.create(title: "Translator", agent: 7)
@@ -76,7 +76,7 @@ final class AIAssistantTemporaryChatTests: LocalAgentTestCase {
 
     func testATemporaryChatStaysOutOfListsAndLeavesNoFiles() {
         let root = directory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let store = AIAssistantConversations(directory: root)
         guard let temporary = store.createTemporary() else {
             return XCTFail("no temporary chat")
@@ -111,7 +111,7 @@ final class AIAssistantTemporaryChatTests: LocalAgentTestCase {
 
     func testPersistentHistoryStillSaves() {
         let root = directory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         AIAssistantHistory(directory: root).append(outgoing: true, text: "kept")
         XCTAssertEqual(AIAssistantHistory(directory: root).records.map(\.text), ["kept"])
         XCTAssertTrue(AIAssistantHistory(directory: root, persistent: false).records.isEmpty, "a temporary history never reads an old file either")

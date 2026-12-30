@@ -15,7 +15,7 @@ final class GuestSkillsTests: XCTestCase {
 
     func testAnUneditedOldVersionIsReplacedButTheUsersEditsStay() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("skills-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let folder = home.appendingPathComponent(".hermes/skills/harness/demo")
         let file = folder.appendingPathComponent("SKILL.md")
         let old = "old version\n"
@@ -40,7 +40,7 @@ final class GuestSkillsTests: XCTestCase {
 
     func testRepairRemovesAShippedOldSkillSoTheGoldenBootstrapInstallsTheNewOne() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("skills-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let skills = home.appendingPathComponent(".hermes/skills")
         let file = skills.appendingPathComponent("harness/demo/SKILL.md")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -77,7 +77,7 @@ final class GuestSkillsTests: XCTestCase {
         let input = Pipe(), output = Pipe()
         process.standardInput = input
         process.standardOutput = output
-        try? process.run()
+        attempt("start a process") { try process.run() }
         input.fileHandleForWriting.write(Data(text.utf8))
         input.fileHandleForWriting.closeFile()
         let data = output.fileHandleForReading.readDataToEndOfFile()

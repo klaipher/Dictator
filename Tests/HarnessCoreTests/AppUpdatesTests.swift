@@ -4,48 +4,48 @@ import XCTest
 
 final class AppUpdatesTests: XCTestCase {
     private static let identifier = "org.telegram.agent-harness"
-    private var folder: URL!
-
+    private var _folder: URL?
+    private var folder: URL { get throws { try XCTUnwrap(_folder) } }
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("app-updates-\(UUID().uuidString)", isDirectory: true)
+        _folder = FileManager.default.temporaryDirectory.appendingPathComponent("app-updates-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: folder)
+        FileManager.default.removeIfPresent(at: try folder)
     }
 
     @discardableResult
-    private func shell(_ script: String) -> (status: Int32, output: String) {
+    private func shell(_ script: String) throws -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", script]
-        process.currentDirectoryURL = folder
+        process.currentDirectoryURL = try folder
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
-        try? process.run()
+        attempt("start a process") { try process.run() }
         process.waitUntilExit()
         return (process.terminationStatus, String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
     }
 
-    private func makeKey(_ name: String) -> URL {
-        shell("openssl dsaparam -out \(name)-params.pem 1024 && openssl gendsa -out \(name)-private.pem \(name)-params.pem && openssl dsa -in \(name)-private.pem -pubout -out \(name)-public.pem")
-        return folder.appendingPathComponent("\(name)-public.pem")
+    private func makeKey(_ name: String) throws -> URL {
+        try shell("openssl dsaparam -out \(name)-params.pem 1024 && openssl gendsa -out \(name)-private.pem \(name)-params.pem && openssl dsa -in \(name)-private.pem -pubout -out \(name)-public.pem")
+        return try folder.appendingPathComponent("\(name)-public.pem")
     }
 
-    private func sign(_ archive: URL, key: String) -> String {
-        return shell("openssl dgst -sha1 -binary < '\(archive.path)' | openssl dgst -sha1 -sign \(key)-private.pem | openssl enc -base64 -A").output.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func sign(_ archive: URL, key: String) throws -> String {
+        return try shell("openssl dgst -sha1 -binary < '\(archive.path)' | openssl dgst -sha1 -sign \(key)-private.pem | openssl enc -base64 -A").output.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func makeArchive(build: Int, identifier: String = AppUpdatesTests.identifier, name: String = "Dictator") -> URL {
-        let app = folder.appendingPathComponent("build-\(build)-\(UUID().uuidString)/\(name).app/Contents", isDirectory: true)
-        try? FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+    private func makeArchive(build: Int, identifier: String = AppUpdatesTests.identifier, name: String = "Dictator") throws -> URL {
+        let app = try folder.appendingPathComponent("build-\(build)-\(UUID().uuidString)/\(name).app/Contents", isDirectory: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: app.appendingPathComponent("MacOS"), withIntermediateDirectories: true) }
         let info: NSDictionary = ["CFBundleIdentifier": identifier, "CFBundleVersion": String(build), "CFBundleShortVersionString": "1.0"]
         info.write(to: app.appendingPathComponent("Info.plist"), atomically: true)
-        try? Data("binary".utf8).write(to: app.appendingPathComponent("MacOS/\(name)"))
-        let archive = folder.appendingPathComponent("Teleharness-\(build)-\(UUID().uuidString).app.zip")
-        shell("ditto -c -k --keepParent '\(app.deletingLastPathComponent().path)' '\(archive.path)'")
+        attempt("write a file") { try Data("binary".utf8).write(to: app.appendingPathComponent("MacOS/\(name)")) }
+        let archive = try folder.appendingPathComponent("Teleharness-\(build)-\(UUID().uuidString).app.zip")
+        try shell("ditto -c -k --keepParent '\(app.deletingLastPathComponent().path)' '\(archive.path)'")
         return archive
     }
 
@@ -64,8 +64,8 @@ final class AppUpdatesTests: XCTestCase {
         return Data(lines.joined(separator: "\n").utf8)
     }
 
-    private func updates(build: Int = 3977, publicKey: URL?, edPublicKey: Data? = nil, verifyCode: @escaping (URL, String) -> Result<Void, HarnessFailure> = { _, _ in .success(()) }) -> AppUpdates {
-        return AppUpdates(currentBuild: build, currentVersion: "1.0", bundleIdentifier: AppUpdatesTests.identifier, directory: folder.appendingPathComponent("state", isDirectory: true), publicKey: publicKey, edPublicKey: edPublicKey, journal: Journal(url: nil), verifyCode: verifyCode)
+    private func updates(build: Int = 3977, publicKey: URL?, edPublicKey: Data? = nil, verifyCode: @escaping (URL, String) -> Result<Void, HarnessFailure> = { _, _ in .success(()) }) throws -> AppUpdates {
+        return AppUpdates(currentBuild: build, currentVersion: "1.0", bundleIdentifier: AppUpdatesTests.identifier, directory: try folder.appendingPathComponent("state", isDirectory: true), publicKey: publicKey, edPublicKey: edPublicKey, journal: Journal(url: nil), verifyCode: verifyCode)
     }
 
     func testParsesTheTelegramAppcastFormat() {
@@ -94,10 +94,10 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testVerifiesASparkleDSASignatureAndRejectsTamperingAndOtherKeys() throws {
-        let key = makeKey("good")
-        let other = makeKey("other")
-        let archive = makeArchive(build: 3978)
-        let signature = sign(archive, key: "good")
+        let key = try makeKey("good")
+        let other = try makeKey("other")
+        let archive = try makeArchive(build: 3978)
+        let signature = try sign(archive, key: "good")
         XCTAssertFalse(signature.isEmpty)
         XCTAssertTrue(HarnessUpdateVerifier.verifyDSA(archive: archive, signature: signature, publicKey: key))
         XCTAssertFalse(HarnessUpdateVerifier.verifyDSA(archive: archive, signature: signature, publicKey: other), "a signature from another key is refused")
@@ -112,7 +112,7 @@ final class AppUpdatesTests: XCTestCase {
 
     func testVerifiesAnEd25519SignatureAndRejectsTamperingAndOtherKeys() throws {
         let key = Curve25519.Signing.PrivateKey()
-        let archive = makeArchive(build: 3978)
+        let archive = try makeArchive(build: 3978)
         let signature = try key.signature(for: Data(contentsOf: archive)).base64EncodedString()
         let publicKey = key.publicKey.rawRepresentation
         XCTAssertTrue(HarnessUpdateVerifier.verifyEd25519(archive: archive, signature: signature, publicKey: publicKey))
@@ -131,44 +131,44 @@ final class AppUpdatesTests: XCTestCase {
     func testABundledEd25519KeyIsReadOrRefusesEverything() throws {
         XCTAssertNil(HarnessUpdateVerifier.edKey(at: nil), "no key file: only the DSA signature is checked")
         let key = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation
-        let file = folder.appendingPathComponent("ed25519_pub.txt")
+        let file = try folder.appendingPathComponent("ed25519_pub.txt")
         try Data((key.base64EncodedString() + "\n").utf8).write(to: file)
         XCTAssertEqual(HarnessUpdateVerifier.edKey(at: file), key)
         try Data("not a key".utf8).write(to: file)
         XCTAssertEqual(HarnessUpdateVerifier.edKey(at: file), Data(), "a damaged key file matches no signature instead of switching the check off")
-        XCTAssertEqual(HarnessUpdateVerifier.edKey(at: folder.appendingPathComponent("missing.txt")), Data())
+        XCTAssertEqual(HarnessUpdateVerifier.edKey(at: try folder.appendingPathComponent("missing.txt")), Data())
     }
 
     func testWithAnEd25519KeyAnUpdateNeedsBothSignatures() throws {
-        let dsa = makeKey("good")
+        let dsa = try makeKey("good")
         let ed = Curve25519.Signing.PrivateKey()
-        let archive = makeArchive(build: 3978)
-        let dsaSignature = sign(archive, key: "good")
+        let archive = try makeArchive(build: 3978)
+        let dsaSignature = try sign(archive, key: "good")
         let edSignature = try ed.signature(for: Data(contentsOf: archive)).base64EncodedString()
         let publicKey = ed.publicKey.rawRepresentation
 
-        let unsigned = updates(publicKey: dsa, edPublicKey: publicKey)
+        let unsigned = try updates(publicKey: dsa, edPublicKey: publicKey)
         XCTAssertNil(unsigned.appcast(appcast([(3978, dsaSignature, false, "10.13")])), "an item without the Ed25519 signature is never offered")
         XCTAssertThrowsError(try unsigned.archive(at: archive, build: 3978).get())
 
-        let forged = updates(publicKey: dsa, edPublicKey: publicKey)
+        let forged = try updates(publicKey: dsa, edPublicKey: publicKey)
         let other = try Curve25519.Signing.PrivateKey().signature(for: Data(contentsOf: archive)).base64EncodedString()
         XCTAssertEqual(forged.appcast(appcast([(3978, dsaSignature, false, "10.13")], ed: other))?.build, 3978)
         XCTAssertThrowsError(try forged.archive(at: archive, build: 3978).get())
         XCTAssertEqual(forged.state.name, "failed")
         XCTAssertTrue((forged.status["error"] as? String ?? "").contains("signature"))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("state/3978").path), "a refused archive is deleted")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try folder.appendingPathComponent("state/3978").path), "a refused archive is deleted")
 
-        let damagedKey = updates(publicKey: dsa, edPublicKey: Data())
+        let damagedKey = try updates(publicKey: dsa, edPublicKey: Data())
         _ = damagedKey.appcast(appcast([(3978, dsaSignature, false, "10.13")], ed: edSignature))
         XCTAssertThrowsError(try damagedKey.archive(at: archive, build: 3978).get())
 
-        let signed = updates(publicKey: dsa, edPublicKey: publicKey)
+        let signed = try updates(publicKey: dsa, edPublicKey: publicKey)
         XCTAssertEqual(signed.appcast(appcast([(3978, dsaSignature, false, "10.13")], ed: edSignature))?.edSignature, edSignature)
         XCTAssertEqual(try signed.archive(at: archive, build: 3978).get().build, 3978)
         XCTAssertEqual(signed.state.name, "ready")
 
-        let older = updates(publicKey: dsa)
+        let older = try updates(publicKey: dsa)
         XCTAssertEqual(older.appcast(appcast([(3978, dsaSignature, false, "10.13")], ed: edSignature))?.build, 3978, "a build without the key ignores the extra signature")
         XCTAssertEqual(try older.archive(at: archive, build: 3978).get().build, 3978)
     }
@@ -180,27 +180,27 @@ final class AppUpdatesTests: XCTestCase {
         guard FileManager.default.fileExists(atPath: signer.path), FileManager.default.fileExists(atPath: script.path) else {
             return
         }
-        let archive = makeArchive(build: 3978)
-        let privateKey = folder.appendingPathComponent("ed25519_priv.txt")
-        let generated = shell("swift '\(signer.path)' generate '\(privateKey.path)'")
+        let archive = try makeArchive(build: 3978)
+        let privateKey = try folder.appendingPathComponent("ed25519_priv.txt")
+        let generated = try shell("swift '\(signer.path)' generate '\(privateKey.path)'")
         guard generated.status == 0 else {
             throw XCTSkip("the swift interpreter can't run the signer here")
         }
         let publicKey = try XCTUnwrap(Data(base64Encoded: generated.output.trimmingCharacters(in: .whitespacesAndNewlines)))
         XCTAssertEqual((try FileManager.default.attributesOfItem(atPath: privateKey.path)[.posixPermissions] as? NSNumber)?.intValue, 0o600)
-        XCTAssertNotEqual(shell("swift '\(signer.path)' generate '\(privateKey.path)'").status, 0, "an existing key is never replaced")
-        let signature = shell("swift '\(signer.path)' sign '\(archive.path)' '\(privateKey.path)'").output.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertNotEqual(try shell("swift '\(signer.path)' generate '\(privateKey.path)'").status, 0, "an existing key is never replaced")
+        let signature = try shell("swift '\(signer.path)' sign '\(archive.path)' '\(privateKey.path)'").output.trimmingCharacters(in: .whitespacesAndNewlines)
         XCTAssertTrue(HarnessUpdateVerifier.verifyEd25519(archive: archive, signature: signature, publicKey: publicKey))
-        let xml = shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln' --ed-signature '\(signature)' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0")
+        let xml = try shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln' --ed-signature '\(signature)' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0")
         XCTAssertEqual(xml.status, 0)
         XCTAssertEqual(HarnessAppcastItem.parse(Data(xml.output.utf8)).first?.edSignature, signature, xml.output)
-        let plain = shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0")
+        let plain = try shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0")
         XCTAssertNil(HarnessAppcastItem.parse(Data(plain.output.utf8)).first?.edSignature)
         XCTAssertFalse(plain.output.contains("edSignature"))
     }
 
-    func testAnAppcastOffersOnlyANewerBuildAndKeepsAReadyOne() {
-        let updates = updates(publicKey: nil)
+    func testAnAppcastOffersOnlyANewerBuildAndKeepsAReadyOne() throws {
+        let updates = try updates(publicKey: nil)
         XCTAssertNil(updates.appcast(appcast([(3977, "c2ln", false, "10.13")])))
         XCTAssertEqual(updates.state, .idle)
         XCTAssertNotNil(updates.lastCheck)
@@ -211,23 +211,23 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testAnUpdateThatCouldNotBeCheckedIsNotCalledABadSignature() throws {
-        let key = makeKey("good")
-        let other = makeKey("other")
-        let archive = makeArchive(build: 3978)
-        let signature = sign(archive, key: "good")
+        let key = try makeKey("good")
+        let other = try makeKey("other")
+        let archive = try makeArchive(build: 3978)
+        let signature = try sign(archive, key: "good")
         let closed = FileManager.default.temporaryDirectory.appendingPathComponent("closed-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: closed.path)
         defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed.path)
-            try? FileManager.default.removeItem(at: closed)
+            attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed.path) }
+            FileManager.default.removeIfPresent(at: closed)
         }
         XCTAssertEqual(HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: key), .verified)
         XCTAssertEqual(HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: other), .mismatch)
         guard case .unchecked = HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: key, workspace: closed) else {
             return XCTFail("a folder the check can't write into is not a bad signature")
         }
-        let updates = updates(publicKey: key)
+        let updates = try updates(publicKey: key)
         updates.verifyWorkspace = closed
         XCTAssertNotNil(updates.appcast(appcast([(3978, signature, false, "10.13")])))
         guard case let .failure(failure) = updates.archive(at: archive, build: 3978) else {
@@ -245,12 +245,12 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testASignedArchiveBecomesReadyToInstall() throws {
-        let key = makeKey("good")
-        let archive = makeArchive(build: 3978)
-        let updates = updates(publicKey: key)
+        let key = try makeKey("good")
+        let archive = try makeArchive(build: 3978)
+        let updates = try updates(publicKey: key)
         var ready: (HarnessAppcastItem, URL)?
         updates.onReady = { ready = ($0, $1) }
-        XCTAssertNotNil(updates.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])))
+        XCTAssertNotNil(updates.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])))
         let result = updates.archive(at: archive, build: 3978)
         XCTAssertEqual(try result.get().build, 3978)
         guard case let .ready(item, app) = updates.state else {
@@ -265,8 +265,8 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertNil(updates.markInstalling())
     }
 
-    func testTelegramReportsProgressAndFailuresForTheOfferedBuildOnly() {
-        let updates = updates(publicKey: nil)
+    func testTelegramReportsProgressAndFailuresForTheOfferedBuildOnly() throws {
+        let updates = try updates(publicKey: nil)
         XCTAssertFalse(updates.downloadProgress(build: 3978, current: 10, total: 100), "nothing was offered yet")
         XCTAssertNotNil(updates.appcast(appcast([(3978, "c2ln", false, "10.13")])))
         XCTAssertFalse(updates.downloadProgress(build: 3990, current: 10, total: 100))
@@ -287,8 +287,8 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertEqual(updates.state.name, "available")
     }
 
-    func testAStuckUpdateAsksTelegramAgainButAFailedInstallDoesNot() {
-        let updates = updates(publicKey: nil)
+    func testAStuckUpdateAsksTelegramAgainButAFailedInstallDoesNot() throws {
+        let updates = try updates(publicKey: nil)
         let start = Date()
         XCTAssertFalse(updates.recheckIfStalled(now: start.addingTimeInterval(3600)), "idle never asks")
         XCTAssertNotNil(updates.appcast(appcast([(3978, "c2ln", false, "10.13")])))
@@ -306,13 +306,13 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testDuplicateArchiveDoesNotReplaceStagingDuringVerification() throws {
-        let key = makeKey("fixture")
-        let archive = makeArchive(build: 3978)
+        let key = try makeKey("fixture")
+        let archive = try makeArchive(build: 3978)
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var checks = 0
-        let updates = updates(publicKey: key, verifyCode: { _, _ in
+        let updates = try updates(publicKey: key, verifyCode: { _, _ in
             let first = lock.withLock {
                 checks += 1
                 return checks == 1
@@ -323,7 +323,7 @@ final class AppUpdatesTests: XCTestCase {
             }
             return .success(())
         })
-        XCTAssertNotNil(updates.appcast(appcast([(3978, sign(archive, key: "fixture"), false, "10.13")])))
+        XCTAssertNotNil(updates.appcast(appcast([(3978, try sign(archive, key: "fixture"), false, "10.13")])))
         let checked = expectation(description: "first archive checked")
         DispatchQueue.global().async {
             if case let .failure(error) = updates.archive(at: archive, build: 3978) {
@@ -345,17 +345,17 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testAnOlderBuildCheckedLateDoesNotReplaceANewerOffer() throws {
-        let key = makeKey("good")
-        let old = makeArchive(build: 3978)
-        let newer = makeArchive(build: 3979)
+        let key = try makeKey("good")
+        let old = try makeArchive(build: 3978)
+        let newer = try makeArchive(build: 3979)
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
-        let updates = updates(publicKey: key, verifyCode: { _, _ in
+        let updates = try updates(publicKey: key, verifyCode: { _, _ in
             entered.signal()
             release.wait()
             return .success(())
         })
-        XCTAssertNotNil(updates.appcast(appcast([(3978, sign(old, key: "good"), false, "10.13")])))
+        XCTAssertNotNil(updates.appcast(appcast([(3978, try sign(old, key: "good"), false, "10.13")])))
         let checked = expectation(description: "3978 checked")
         var result: Result<HarnessAppcastItem, HarnessFailure>?
         DispatchQueue.global().async {
@@ -363,7 +363,7 @@ final class AppUpdatesTests: XCTestCase {
             checked.fulfill()
         }
         XCTAssertEqual(entered.wait(timeout: .now() + 10), .success)
-        XCTAssertEqual(updates.appcast(appcast([(3979, sign(newer, key: "good"), false, "10.13")]))?.build, 3979)
+        XCTAssertEqual(updates.appcast(appcast([(3979, try sign(newer, key: "good"), false, "10.13")]))?.build, 3979)
         release.signal()
         wait(for: [checked], timeout: 10)
         guard case .failure = result else {
@@ -372,22 +372,22 @@ final class AppUpdatesTests: XCTestCase {
         guard case let .available(item) = updates.state, item.build == 3979 else {
             return XCTFail("the newer build stays offered, got \(updates.state)")
         }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("state/ready.json").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try folder.appendingPathComponent("state/ready.json").path))
     }
 
     func testABuildThatFailedToInstallTwiceIsNotOfferedOrInstalledAgainEvenBeforeTheRestartCheck() throws {
-        let key = makeKey("good")
-        let archive = makeArchive(build: 3978)
-        let first = updates(publicKey: key)
-        XCTAssertNotNil(first.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])))
+        let key = try makeKey("good")
+        let archive = try makeArchive(build: 3978)
+        let first = try updates(publicKey: key)
+        XCTAssertNotNil(first.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])))
         _ = try first.archive(at: archive, build: 3978).get()
         XCTAssertNotNil(first.markInstalling())
         _ = try first.archive(at: archive, build: 3978).get()
         XCTAssertNotNil(first.markInstalling())
-        XCTAssertNil(first.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])))
+        XCTAssertNil(first.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])))
         XCTAssertEqual(first.state.name, "installing", "a check while the second install is quitting the app leaves it installing, not failed")
-        let relaunched = updates(publicKey: key)
-        XCTAssertNil(relaunched.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])), "an appcast that arrives before the staged app is checked doesn't offer a third install")
+        let relaunched = try updates(publicKey: key)
+        XCTAssertNil(relaunched.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])), "an appcast that arrives before the staged app is checked doesn't offer a third install")
         guard case .failed = relaunched.state else {
             return XCTFail("it says why, got \(relaunched.state)")
         }
@@ -396,21 +396,21 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testAReadyUpdateSurvivesARestartAndIsDroppedOnceInstalled() throws {
-        let key = makeKey("good")
-        let archive = makeArchive(build: 3978)
-        let first = updates(publicKey: key)
-        XCTAssertNotNil(first.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])))
+        let key = try makeKey("good")
+        let archive = try makeArchive(build: 3978)
+        let first = try updates(publicKey: key)
+        XCTAssertNotNil(first.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])))
         _ = try first.archive(at: archive, build: 3978).get()
         guard case let .ready(_, app) = first.state else {
             return XCTFail("expected ready, got \(first.state)")
         }
 
-        let refused = updates(publicKey: key, verifyCode: { _, _ in .failure(HarnessFailure("not signed")) })
+        let refused = try updates(publicKey: key, verifyCode: { _, _ in .failure(HarnessFailure("not signed")) })
         refused.restoreReady()
         XCTAssertEqual(refused.state, .idle, "a staged app that fails the code check is not offered")
 
         _ = try first.archive(at: archive, build: 3978).get()
-        let restarted = updates(publicKey: key)
+        let restarted = try updates(publicKey: key)
         var restored: HarnessAppcastItem?
         restarted.onReady = { item, _ in restored = item }
         restarted.restoreReady()
@@ -423,37 +423,37 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertEqual(restored?.build, 3978)
 
         XCTAssertNotNil(restarted.markInstalling())
-        let afterOneTry = updates(publicKey: key)
+        let afterOneTry = try updates(publicKey: key)
         afterOneTry.restoreReady()
         guard case .ready = afterOneTry.state else {
             return XCTFail("one install that didn't take is tried again, got \(afterOneTry.state)")
         }
         XCTAssertNotNil(afterOneTry.markInstalling())
-        let afterTwoTries = updates(publicKey: key)
+        let afterTwoTries = try updates(publicKey: key)
         afterTwoTries.restoreReady()
         guard case .failed = afterTwoTries.state else {
             return XCTFail("a swap that keeps failing must not relaunch-loop, got \(afterTwoTries.state)")
         }
         XCTAssertFalse(afterTwoTries.recheckIfStalled(now: Date().addingTimeInterval(24 * 3600)))
-        XCTAssertNil(afterTwoTries.appcast(appcast([(3978, sign(archive, key: "good"), false, "10.13")])), "an update check doesn't offer the same build again, which would download and install it once more")
+        XCTAssertNil(afterTwoTries.appcast(appcast([(3978, try sign(archive, key: "good"), false, "10.13")])), "an update check doesn't offer the same build again, which would download and install it once more")
         if case .failed = afterTwoTries.state {} else {
             XCTFail("it stays failed, got \(afterTwoTries.state)")
         }
 
-        let installed = updates(build: 3978, publicKey: key)
+        let installed = try updates(build: 3978, publicKey: key)
         installed.restoreReady()
         XCTAssertEqual(installed.state, .idle)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("state/3978").path), "the installed build's staging folder is removed")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("state/ready.json").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try folder.appendingPathComponent("state/3978").path), "the installed build's staging folder is removed")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try folder.appendingPathComponent("state/ready.json").path))
     }
 
     func testRefusesTamperedUnsignedOrMismatchedArchives() throws {
-        let key = makeKey("good")
-        let archive = makeArchive(build: 3978)
-        let signature = sign(archive, key: "good")
+        let key = try makeKey("good")
+        let archive = try makeArchive(build: 3978)
+        let signature = try sign(archive, key: "good")
 
-        let tampered = updates(publicKey: key)
-        let copy = folder.appendingPathComponent("tampered.zip")
+        let tampered = try updates(publicKey: key)
+        let copy = try folder.appendingPathComponent("tampered.zip")
         try FileManager.default.copyItem(at: archive, to: copy)
         let handle = try FileHandle(forWritingTo: copy)
         handle.seekToEndOfFile()
@@ -463,27 +463,27 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertThrowsError(try tampered.archive(at: copy, build: 3978).get())
         XCTAssertEqual(tampered.state.name, "failed")
         XCTAssertTrue((tampered.status["error"] as? String ?? "").contains("signature"))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("state/3978").path), "a refused archive is deleted")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try folder.appendingPathComponent("state/3978").path), "a refused archive is deleted")
 
-        let unsigned = updates(publicKey: key)
+        let unsigned = try updates(publicKey: key)
         XCTAssertNil(unsigned.appcast(appcast([(3978, "", false, "10.13")])), "an item without a signature is never offered")
         XCTAssertThrowsError(try unsigned.archive(at: archive, build: 3978).get())
 
-        let noKey = updates(publicKey: nil)
+        let noKey = try updates(publicKey: nil)
         _ = noKey.appcast(appcast([(3978, signature, false, "10.13")]))
         XCTAssertThrowsError(try noKey.archive(at: archive, build: 3978).get())
 
-        let wrongBuild = makeArchive(build: 3979)
-        let mismatched = updates(publicKey: key)
-        _ = mismatched.appcast(appcast([(3978, sign(wrongBuild, key: "good"), false, "10.13")]))
+        let wrongBuild = try makeArchive(build: 3979)
+        let mismatched = try updates(publicKey: key)
+        _ = mismatched.appcast(appcast([(3978, try sign(wrongBuild, key: "good"), false, "10.13")]))
         XCTAssertThrowsError(try mismatched.archive(at: wrongBuild, build: 3978).get(), "the app inside must be the announced build")
 
-        let otherApp = makeArchive(build: 3978, identifier: "com.example.other")
-        let foreign = updates(publicKey: key)
-        _ = foreign.appcast(appcast([(3978, sign(otherApp, key: "good"), false, "10.13")]))
+        let otherApp = try makeArchive(build: 3978, identifier: "com.example.other")
+        let foreign = try updates(publicKey: key)
+        _ = foreign.appcast(appcast([(3978, try sign(otherApp, key: "good"), false, "10.13")]))
         XCTAssertThrowsError(try foreign.archive(at: otherApp, build: 3978).get(), "a signed archive of a different app is refused")
 
-        let codeRefused = updates(publicKey: key, verifyCode: { _, _ in .failure(HarnessFailure("The update isn't signed by Telegram.")) })
+        let codeRefused = try updates(publicKey: key, verifyCode: { _, _ in .failure(HarnessFailure("The update isn't signed by Telegram.")) })
         _ = codeRefused.appcast(appcast([(3978, signature, false, "10.13")]))
         XCTAssertThrowsError(try codeRefused.archive(at: archive, build: 3978).get())
         XCTAssertEqual(codeRefused.status["error"] as? String, "The update isn't signed by Telegram.")
@@ -491,36 +491,36 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertThrowsError(try updates(publicKey: key).archive(at: archive, build: 3978).get(), "an archive nobody offered is refused")
     }
 
-    func testTheRealCodeCheckRefusesAnUnsignedApp() {
-        let archive = makeArchive(build: 3978)
-        shell("ditto -x -k '\(archive.path)' unpacked")
-        let app = folder.appendingPathComponent("unpacked/Dictator.app")
+    func testTheRealCodeCheckRefusesAnUnsignedApp() throws {
+        let archive = try makeArchive(build: 3978)
+        try shell("ditto -x -k '\(archive.path)' unpacked")
+        let app = try folder.appendingPathComponent("unpacked/Dictator.app")
         guard case .failure = HarnessUpdateVerifier.verifyCode(app: app, bundleIdentifier: AppUpdatesTests.identifier) else {
             return XCTFail("an unsigned app must not pass")
         }
     }
 
-    func testAutoInstallIsOnByDefaultAndPersists() {
-        let first = updates(publicKey: nil)
+    func testAutoInstallIsOnByDefaultAndPersists() throws {
+        let first = try updates(publicKey: nil)
         XCTAssertTrue(first.autoInstall)
         first.autoInstall = false
-        XCTAssertFalse(updates(publicKey: nil).autoInstall)
+        XCTAssertFalse(try updates(publicKey: nil).autoInstall)
     }
 
     func testTheSocketEndpointsDriveTheUpdate() throws {
-        let key = makeKey("good")
-        let archive = makeArchive(build: 3978)
+        let key = try makeKey("good")
+        let archive = try makeArchive(build: 3978)
         let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: ClientHooks(link: { nil }), journal: Journal(url: nil))
         XCTAssertEqual(groupsRequest(server, "GET", "/v1/update/status").status, 404)
 
-        let updates = updates(publicKey: key)
+        let updates = try updates(publicKey: key)
         server.updates = updates
         let ready = expectation(description: "ready")
         updates.onReady = { _, _ in ready.fulfill() }
         XCTAssertEqual(groupsRequest(server, "GET", "/v1/update/status").json["build"] as? Int, 3977)
         XCTAssertEqual(groupsRequest(server, "POST", "/v1/update/appcast", ["nope": 1]).status, 400)
 
-        let xml = String(decoding: appcast([(3978, sign(archive, key: "good"), false, "10.13")]), as: UTF8.self)
+        let xml = String(decoding: appcast([(3978, try sign(archive, key: "good"), false, "10.13")]), as: UTF8.self)
         let offered = groupsRequest(server, "POST", "/v1/update/appcast", ["xml": xml])
         XCTAssertEqual(offered.status, 200)
         XCTAssertEqual((offered.json["wanted"] as? [String: Any])?["internalUrl"] as? String, "https://t.me/teleharness_files/3978")
@@ -540,15 +540,15 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertEqual((groupsRequest(server, "GET", "/v1/status").json["appUpdate"] as? [String: Any])?["state"] as? String, "ready")
     }
 
-    func testTheCIAppcastParsesBackIntoTheUpdate() {
+    func testTheCIAppcastParsesBackIntoTheUpdate() throws {
         let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../buildbox/teleharness-appcast.py").standardizedFileURL
         guard FileManager.default.fileExists(atPath: script.path) else {
             return
         }
-        let archive = makeArchive(build: 3978)
-        let notes = folder.appendingPathComponent("notes.txt")
-        try? Data("Faster boot\nFixed <menu> & tabs".utf8).write(to: notes)
-        let xml = shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln+/=' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0 --notes '\(notes.path)'")
+        let archive = try makeArchive(build: 3978)
+        let notes = try folder.appendingPathComponent("notes.txt")
+        attempt("write a file") { try Data("Faster boot\nFixed <menu> & tabs".utf8).write(to: notes) }
+        let xml = try shell("python3 -I '\(script.path)' --build 3978 --version 1.1 --signature 'c2ln+/=' --archive '\(archive.path)' --internal-url https://t.me/teleharness_files/77 --minimum-system 14.0 --notes '\(notes.path)'")
         XCTAssertEqual(xml.status, 0)
         let items = HarnessAppcastItem.parse(Data(xml.output.utf8))
         XCTAssertEqual(items.count, 1, xml.output)
@@ -572,8 +572,8 @@ final class AppUpdatesTests: XCTestCase {
     }
 
     func testATranslocatedAppIsUpdatedWhereItReallyIs() throws {
-        let updates = updates(publicKey: nil)
-        let installed = folder.appendingPathComponent("Applications/Dictator.app", isDirectory: true)
+        let updates = try updates(publicKey: nil)
+        let installed = try folder.appendingPathComponent("Applications/Dictator.app", isDirectory: true)
         let contents = installed.appendingPathComponent("Contents", isDirectory: true)
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         let info: NSDictionary = ["CFBundleIdentifier": AppUpdatesTests.identifier, "CFBundleVersion": "3977"]

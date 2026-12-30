@@ -3,19 +3,21 @@ import XCTest
 @testable import HarnessCore
 
 final class FileTransferTests: XCTestCase {
-    private var root: URL!
-    private var transfer: FileTransfer!
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
+    private var _transfer: FileTransfer?
+    private var transfer: FileTransfer { get throws { try XCTUnwrap(_transfer) } }
     private let key = Data(repeating: 7, count: 32)
     private let iv = Data(repeating: 9, count: 16)
 
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("transfer-tests-\(UUID().uuidString)", isDirectory: true)
+        _root = FileManager.default.temporaryDirectory.appendingPathComponent("transfer-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transfer = FileTransfer(directory: root.appendingPathComponent(FileTransfer.folderName, isDirectory: true))
+        _transfer = FileTransfer(directory: try root.appendingPathComponent(FileTransfer.folderName, isDirectory: true))
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: try root)
     }
 
     private func bytes(_ count: Int, seed: UInt8 = 7) -> Data {
@@ -43,11 +45,11 @@ final class FileTransferTests: XCTestCase {
         XCTAssertEqual(ref.bytes, data.count)
         XCTAssertEqual(ref.key.count, 32)
         XCTAssertEqual(ref.iv.count, 16)
-        let path = transfer.directory.appendingPathComponent(ref.name)
+        let path = try transfer.directory.appendingPathComponent(ref.name)
         var info = stat()
         XCTAssertEqual(stat(path.path, &info), 0)
         XCTAssertEqual(info.st_mode & 0o777, 0o600)
-        XCTAssertEqual(stat(transfer.directory.path, &info), 0)
+        XCTAssertEqual(stat(try transfer.directory.path, &info), 0)
         XCTAssertEqual(info.st_mode & 0o777, 0o700)
         XCTAssertEqual(try transfer.directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
         let onDisk = try Data(contentsOf: path)
@@ -56,14 +58,14 @@ final class FileTransferTests: XCTestCase {
         XCTAssertEqual(TransferRef(ref.json), ref)
         XCTAssertEqual(try transfer.data(ref).get(), data)
         XCTAssertEqual(files(), [], "a transfer file is used once")
-        XCTAssertNotNil(transfer.data(ref).failureText)
+        XCTAssertNotNil(try transfer.data(ref).failureText)
     }
 
     func testWrongKeyFailsTheHash() throws {
         let data = bytes(5000)
         let written = try XCTUnwrap(transfer.write(data))
         let other = TransferRef(name: written.name, bytes: written.bytes, sha256: written.sha256, key: key, iv: iv)
-        XCTAssertEqual(transfer.data(other).failureText, "the transferred file didn't arrive intact")
+        XCTAssertEqual(try transfer.data(other).failureText, "the transferred file didn't arrive intact")
         XCTAssertEqual(files(), [])
     }
 
@@ -73,7 +75,7 @@ final class FileTransferTests: XCTestCase {
         XCTAssertEqual(ref.bytes, data.count)
         let encoded = try transfer.base64(ref).get()
         XCTAssertEqual(Data(base64Encoded: encoded), data)
-        XCTAssertNil(transfer.write(base64: "not base64 at all!"))
+        XCTAssertNil(try transfer.write(base64: "not base64 at all!"))
         XCTAssertEqual(files(), [])
     }
 
@@ -97,31 +99,31 @@ final class FileTransferTests: XCTestCase {
         XCTAssertNil(TransferRef(with("key", Data(count: 16).base64EncodedString())))
         XCTAssertNil(TransferRef(with("iv", nil)), "a plaintext ref from the first version is not accepted")
         XCTAssertNil(TransferRef(with("path", "/etc/passwd")))
-        XCTAssertNotNil(FileTransfer.payload(with("bytes", Int.max), transfer: transfer).failureText)
+        XCTAssertNotNil(FileTransfer.payload(with("bytes", Int.max), transfer: try transfer).failureText)
     }
 
     func testSymlinkAndHardlinkAreRejectedAndTheTargetIsKept() throws {
-        let secret = root.appendingPathComponent("secret.txt")
+        let secret = try root.appendingPathComponent("secret.txt")
         let content = Data("private key".utf8)
         try content.write(to: secret)
-        _ = transfer.write(Data())
+        _ = try transfer.write(Data())
         let digest = FileTransfer.hex(SHA256.hash(data: content))
         let symlinkName = String(repeating: "b", count: 32)
         try FileManager.default.createSymbolicLink(atPath: transfer.directory.appendingPathComponent(symlinkName).path, withDestinationPath: secret.path)
-        XCTAssertEqual(transfer.data(ref(symlinkName, bytes: content.count, sha256: digest)).failureText, "the transferred file is not a plain file")
+        XCTAssertEqual(try transfer.data(ref(symlinkName, bytes: content.count, sha256: digest)).failureText, "the transferred file is not a plain file")
         let hardlinkName = String(repeating: "c", count: 32)
-        XCTAssertEqual(link(secret.path, transfer.directory.appendingPathComponent(hardlinkName).path), 0)
-        XCTAssertEqual(transfer.data(ref(hardlinkName, bytes: content.count, sha256: digest)).failureText, "the transferred file is not a plain file")
+        XCTAssertEqual(link(secret.path, try transfer.directory.appendingPathComponent(hardlinkName).path), 0)
+        XCTAssertEqual(try transfer.data(ref(hardlinkName, bytes: content.count, sha256: digest)).failureText, "the transferred file is not a plain file")
         XCTAssertEqual(try Data(contentsOf: secret), content)
         XCTAssertFalse(files().contains(symlinkName))
         XCTAssertFalse(files().contains(hardlinkName))
     }
 
     func testFolderThatIsASymlinkIsRefused() throws {
-        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let elsewhere = try root.appendingPathComponent("elsewhere", isDirectory: true)
         try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: transfer.directory.path, withDestinationPath: elsewhere.path)
-        XCTAssertNil(transfer.write(Data("x".utf8)))
+        XCTAssertNil(try transfer.write(Data("x".utf8)))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path), [])
     }
 
@@ -129,12 +131,12 @@ final class FileTransferTests: XCTestCase {
         let data = bytes(1000)
         let written = try XCTUnwrap(transfer.write(data))
         let forged = TransferRef(name: written.name, bytes: written.bytes, sha256: String(repeating: "0", count: 64), key: written.key, iv: written.iv)
-        XCTAssertEqual(transfer.data(forged).failureText, "the transferred file didn't arrive intact")
+        XCTAssertEqual(try transfer.data(forged).failureText, "the transferred file didn't arrive intact")
         XCTAssertEqual(files(), [])
         let second = try XCTUnwrap(transfer.write(data))
-        XCTAssertEqual(transfer.data(TransferRef(name: second.name, bytes: 999, sha256: second.sha256, key: second.key, iv: second.iv)).failureText, "the transferred file has the wrong size")
+        XCTAssertEqual(try transfer.data(TransferRef(name: second.name, bytes: 999, sha256: second.sha256, key: second.key, iv: second.iv)).failureText, "the transferred file has the wrong size")
         let third = try XCTUnwrap(transfer.write(data))
-        XCTAssertNotNil(transfer.data(third, limit: 999).failureText, "a file over the cap is refused before it is read")
+        XCTAssertNotNil(try transfer.data(third, limit: 999).failureText, "a file over the cap is refused before it is read")
         XCTAssertEqual(files(), [])
     }
 
@@ -145,7 +147,7 @@ final class FileTransferTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-FileTransfer.maxAge - 60)], ofItemAtPath: transfer.directory.appendingPathComponent(stale.name).path)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(3600)], ofItemAtPath: transfer.directory.appendingPathComponent(future.name).path)
         try Data("junk".utf8).write(to: transfer.directory.appendingPathComponent("junk.tmp"))
-        XCTAssertEqual(transfer.sweep(), 3)
+        XCTAssertEqual(try transfer.sweep(), 3)
         XCTAssertEqual(files(), [fresh.name])
         XCTAssertEqual(try transfer.data(fresh).get(), Data("fresh".utf8))
         XCTAssertLessThanOrEqual(FileTransfer.maxAge, 8 * 60)
@@ -155,7 +157,7 @@ final class FileTransferTests: XCTestCase {
         let data = bytes(5000)
         XCTAssertEqual(try FileTransfer.payload(data.base64EncodedString(), transfer: nil).get(), data)
         XCTAssertEqual(try FileTransfer.payload(nil, transfer: transfer).get(), nil)
-        XCTAssertNotNil(FileTransfer.payload("%%%", transfer: transfer).failureText)
+        XCTAssertNotNil(FileTransfer.payload("%%%", transfer: try transfer).failureText)
         let written = try XCTUnwrap(transfer.write(data))
         XCTAssertNotNil(FileTransfer.payload(written.json, transfer: nil).failureText, "a ref needs a transfer folder")
         XCTAssertEqual(try FileTransfer.payload(written.json, transfer: transfer).get(), data)
@@ -170,16 +172,16 @@ final class FileTransferTests: XCTestCase {
         let unread = try XCTUnwrap(transfer.write(Data("kept".utf8)))
         let first = ref(unread.name, bytes: thirty)
         let second = ref(String(repeating: "d", count: 32), bytes: thirty)
-        XCTAssertEqual(UploadStore.parse([["name": "big", "data": second.json], ["name": "big2", "data": first.json]], transfer: transfer).failureText.map { $0.contains("at most 40 MB") || $0.contains("transferred file") }, true)
-        XCTAssertNotNil(UploadStore.parse([["name": "huge", "data": ref(String(repeating: "e", count: 32), bytes: 1).json.merging(["bytes": Int.max]) { $1 }]], transfer: transfer).failureText)
+        XCTAssertEqual(UploadStore.parse([["name": "big", "data": second.json], ["name": "big2", "data": first.json]], transfer: try transfer).failureText.map { $0.contains("at most 40 MB") || $0.contains("transferred file") }, true)
+        XCTAssertNotNil(UploadStore.parse([["name": "huge", "data": ref(String(repeating: "e", count: 32), bytes: 1).json.merging(["bytes": Int.max]) { $1 }]], transfer: try transfer).failureText)
     }
 
     func testMissingUploadNamesTheAttachmentAndCanBeRetriedInline() throws {
         let written = try XCTUnwrap(transfer.write(Data([1])))
-        transfer.remove(written.name)
+        try transfer.remove(written.name)
         let files: [[String: Any]] = [["name": "photo.jpg", "data": written.json]]
         for language in CoreL10n.languages {
-            let result = UploadStore.parse(files, transfer: transfer, language: language)
+            let result = UploadStore.parse(files, transfer: try transfer, language: language)
             guard case let .failure(error) = result else { return XCTFail("Expected a missing file") }
             XCTAssertTrue(error.retryable)
             XCTAssertEqual(error.message, "“photo.jpg” — the transferred file is missing")
@@ -194,7 +196,7 @@ final class FileTransferTests: XCTestCase {
         let second = try XCTUnwrap(transfer.write(data))
         let batch = [["name": "first.bin", "data": first.json], ["name": "second.bin", "data": second.json]]
 
-        XCTAssertEqual(UploadStore.parse(batch, transfer: transfer).failureText, "“second.bin” — Attachments are at most 40 MB per message.")
+        XCTAssertEqual(UploadStore.parse(batch, transfer: try transfer).failureText, "“second.bin” — Attachments are at most 40 MB per message.")
         XCTAssertEqual(Set(files()), [first.name, second.name])
         let retry = try UploadStore.parse([batch[0]], transfer: transfer).get()
         XCTAssertTrue(retry.first?.data == data)
@@ -227,7 +229,7 @@ final class FileTransferTests: XCTestCase {
 
         let other = try XCTUnwrap(transfer.write(data))
         let misplaced = try TransferDeclaration.parse([other.json.merging(["path": ["name"]]) { $1 }]).get()
-        XCTAssertNotNil(transfer.resolveResult(["name": "clip.mov"], declarations: misplaced).failureText, "a declaration must point at a null slot")
+        XCTAssertNotNil(try transfer.resolveResult(["name": "clip.mov"], declarations: misplaced).failureText, "a declaration must point at a null slot")
         XCTAssertEqual(files(), [])
     }
 
@@ -257,7 +259,7 @@ final class FileTransferTests: XCTestCase {
 
     func testBrokerOffloadsLargeDataOnlyForAnAppThatSaidItCan() throws {
         let broker = ActionBroker(journal: Journal(url: nil), reconnectWait: 0)
-        broker.transfer = transfer
+        broker.transfer = try transfer
         let data = bytes(FileTransfer.threshold + 100)
 
         let modern = try sendFile(broker, data: data, features: [FileTransfer.feature])
@@ -282,7 +284,7 @@ final class FileTransferTests: XCTestCase {
 
     func testBrokerRefusesParamsThatNameATransferFile() throws {
         let broker = ActionBroker(journal: Journal(url: nil), reconnectWait: 0)
-        broker.transfer = transfer
+        broker.transfer = try transfer
         _ = broker.next(wait: 0, features: [FileTransfer.feature])
         let written = try XCTUnwrap(transfer.write(Data("x".utf8)))
         let params = try JSONSerialization.data(withJSONObject: ["chat": "me", "data": written.json])
@@ -302,19 +304,19 @@ final class FileTransferTests: XCTestCase {
     func testInlineParamsGivesAnOldTelegramBase64AndKeepsTheFile() throws {
         let data = bytes(FileTransfer.threshold * 2)
         var params: [String: Any] = ["chat": "1", "text": "", "file": ["name": "a.png", "mime": "image/png", "data": data.base64EncodedString()]]
-        let names = transfer.offloadParams(&params)
+        let names = try transfer.offloadParams(&params)
         XCTAssertEqual(names.count, 1)
         XCTAssertNotNil(TransferRef((params["file"] as? [String: Any])?["data"]))
         let inlined = try XCTUnwrap(transfer.inlineParams(try JSONSerialization.data(withJSONObject: params)))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: inlined) as? [String: Any])
         XCTAssertEqual(((object["file"] as? [String: Any])?["data"] as? String).flatMap { Data(base64Encoded: $0) }, data)
         XCTAssertEqual(files(), names)
-        let path = transfer.directory.appendingPathComponent(names[0]).path
-        let target = root.appendingPathComponent("target")
+        let path = try transfer.directory.appendingPathComponent(names[0]).path
+        let target = try root.appendingPathComponent("target")
         try Data("other".utf8).write(to: target)
         try FileManager.default.removeItem(atPath: path)
         try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: target.path)
-        XCTAssertNil(transfer.inlineParams(try JSONSerialization.data(withJSONObject: params)), "inlining validates the file like a read")
+        XCTAssertNil(try transfer.inlineParams(try JSONSerialization.data(withJSONObject: params)), "inlining validates the file like a read")
     }
 
     private func respond(_ server: ClientServer, _ method: String, _ path: String, _ body: [String: Any]) throws -> (Int, [String: Any]) {
@@ -362,7 +364,7 @@ final class FileTransferTests: XCTestCase {
         let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil), broker: broker)
         let (_, plain) = try respond(server, "GET", "/v1/status", [:])
         XCTAssertNil(plain["features"])
-        server.transfer = transfer
+        server.transfer = try transfer
         let (_, status) = try respond(server, "GET", "/v1/status", [:])
         XCTAssertEqual(status["features"] as? [String], [FileTransfer.feature])
 
@@ -395,7 +397,7 @@ final class FileTransferTests: XCTestCase {
     func testResultContentIsNeverReadAsAFile() throws {
         let broker = ActionBroker(journal: Journal(url: nil), reconnectWait: 0)
         let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: ClientHooks(link: { nil }), journal: Journal(url: nil), broker: broker)
-        server.transfer = transfer
+        server.transfer = try transfer
         let planted = try XCTUnwrap(transfer.write(Data("secret".utf8)))
 
         let script = try pendingCall(broker, action: "mini_app_script")

@@ -93,7 +93,7 @@ final class ChatTimersTests: XCTestCase {
 
     func testTimersSurviveARestartAndCanBeCancelled() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("timers-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = ChatTimers(url: url, journal: journal()) { _ in true }
         let timer = try first.set(seconds: 3600, message: "later", chat: "1-2").get()
         let second = ChatTimers(url: url, journal: journal()) { _ in true }
@@ -105,7 +105,7 @@ final class ChatTimersTests: XCTestCase {
 
     func testAnOverdueTimerRingsRightAfterARestart() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("timers-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let stored = [ChatTimer(id: 1, chat: "1-4", message: "missed", due: Date().addingTimeInterval(-30), created: Date().addingTimeInterval(-40))]
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -122,7 +122,7 @@ final class ChatTimersTests: XCTestCase {
 
     func testATimerOverdueForAnHourStillGetsItsRetries() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("timers-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let stored = [ChatTimer(id: 1, chat: "1-4", message: "call Anna", due: Date().addingTimeInterval(-3600), created: Date().addingTimeInterval(-7200))]
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

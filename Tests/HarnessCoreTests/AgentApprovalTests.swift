@@ -2,15 +2,15 @@ import XCTest
 @testable import HarnessCore
 
 final class AgentApprovalTests: XCTestCase {
-    private var folder: URL!
-
+    private var _folder: URL?
+    private var folder: URL { get throws { try XCTUnwrap(_folder) } }
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("agent-approval-\(UUID().uuidString)")
+        _folder = FileManager.default.temporaryDirectory.appendingPathComponent("agent-approval-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: folder)
+        FileManager.default.removeIfPresent(at: try folder)
     }
 
     private static let approvalEvent = #"event: approval.request\#ndata: {"event":"approval.request","run_id":"chatcmpl-abc","request_id":"p1","execution_generation":3,"command":"rm -rf /tmp/build","description":"recursive delete","choices":["once","session","always","deny"],"session_id":"s"}\#n\#n"#

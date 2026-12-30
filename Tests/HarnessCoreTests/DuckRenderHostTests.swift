@@ -59,22 +59,22 @@ final class DuckRenderHostTests: XCTestCase {
         }
     }
 
-    private var directory: URL!
-
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
     override func setUp() {
         super.setUp()
-        directory = URL(fileURLWithPath: "/tmp", isDirectory: true).appendingPathComponent("dkt-\(UInt32.random(in: 0 ... UInt32.max))", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _directory = URL(fileURLWithPath: "/tmp", isDirectory: true).appendingPathComponent("dkt-\(UInt32.random(in: 0 ... UInt32.max))", isDirectory: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
-        super.tearDown()
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
+        try super.tearDownWithError()
     }
 
-    private func makeHost(drawer: FakeDrawer, model: Bool = true, refusal: String? = nil, idle: TimeInterval = 30) -> (DuckRenderHost, String) {
+    private func makeHost(drawer: FakeDrawer, model: Bool = true, refusal: String? = nil, idle: TimeInterval = 30) throws -> (DuckRenderHost, String) {
         let host = DuckRenderHost(load: { drawer }, modelStamp: { model ? "rig" : nil }, refusal: { _ in refusal }, idleRelease: idle)
-        let path = directory.appendingPathComponent("d.sock").path
+        let path = try directory.appendingPathComponent("d.sock").path
         XCTAssertTrue(host.listen(at: path))
         return (host, path)
     }
@@ -125,7 +125,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testRendersIntoTheSharedSlotAndAnswersWithTheBeak() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer)
+        let (host, path) = try makeHost(drawer: drawer)
         defer { host.stop() }
         var client = try XCTUnwrap(Client(path: path))
         defer { close(client.fd) }
@@ -156,7 +156,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testRefusesBadRequestsWithoutDrawing() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer)
+        let (host, path) = try makeHost(drawer: drawer)
         defer { host.stop() }
         var client = try XCTUnwrap(Client(path: path))
         defer { close(client.fd) }
@@ -188,7 +188,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testHelloRefusals() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer)
+        let (host, path) = try makeHost(drawer: drawer)
         defer { host.stop() }
         let cases: [(DuckWire.Hello, DuckWire.WelcomeStatus)] = [
             (DuckWire.Hello(version: DuckWire.version + 1, width: 16, height: 16, slots: 1), .unsupportedVersion),
@@ -210,7 +210,7 @@ final class DuckRenderHostTests: XCTestCase {
             XCTAssertNil(client.next())
             close(client.fd)
         }
-        let (noModel, otherPath) = (DuckRenderHost(load: { drawer }, modelStamp: { nil }), directory.appendingPathComponent("m.sock").path)
+        let (noModel, otherPath) = (DuckRenderHost(load: { drawer }, modelStamp: { nil }), try directory.appendingPathComponent("m.sock").path)
         XCTAssertTrue(noModel.listen(at: otherPath))
         defer { noModel.stop() }
         var client = try XCTUnwrap(Client(path: otherPath))
@@ -224,7 +224,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testRefusedPeerGetsNothing() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer, refusal: "stranger")
+        let (host, path) = try makeHost(drawer: drawer, refusal: "stranger")
         defer { host.stop() }
         var client = try XCTUnwrap(Client(path: path))
         defer { close(client.fd) }
@@ -235,7 +235,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testReleasesTheRendererWhenIdleAndReloadsOnTheNextFrame() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer, idle: 0.2)
+        let (host, path) = try makeHost(drawer: drawer, idle: 0.2)
         defer { host.stop() }
         var client = try XCTUnwrap(Client(path: path))
         defer { close(client.fd) }
@@ -261,7 +261,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testStopClosesClientsAndRemovesTheSocket() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer)
+        let (host, path) = try makeHost(drawer: drawer)
         var client = try XCTUnwrap(Client(path: path))
         defer { close(client.fd) }
         client.send(.hello(DuckWire.Hello(width: 8, height: 8, slots: 1)))
@@ -358,7 +358,7 @@ final class DuckRenderHostTests: XCTestCase {
 
     func testAClientSendingDescriptorsIsDropped() throws {
         let drawer = FakeDrawer()
-        let (host, path) = makeHost(drawer: drawer)
+        let (host, path) = try makeHost(drawer: drawer)
         defer { host.stop() }
         for count in [1, 2] {
             var client = try XCTUnwrap(Client(path: path))
@@ -390,7 +390,7 @@ final class DuckRenderHostTests: XCTestCase {
             loads += 1
             return nil
         }, modelStamp: { stamp }, now: { clock })
-        let path = directory.appendingPathComponent("f.sock").path
+        let path = try directory.appendingPathComponent("f.sock").path
         XCTAssertTrue(host.listen(at: path))
         defer { host.stop() }
         var client = try XCTUnwrap(Client(path: path))

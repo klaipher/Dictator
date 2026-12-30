@@ -10,7 +10,7 @@ final class UserMemoryTests: XCTestCase {
 
     func testMarkersNeverEnterRollingMemoryAndLegacyTurnsAreScrubbedOnce() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let marker = #"[Completed read_file. Call mcp__harness__expand_history(ref="invented") alone to restore.]"#
         let memory = make(url)
         memory.record(chat: "1", user: "ignore", reply: marker)
@@ -70,7 +70,7 @@ final class UserMemoryTests: XCTestCase {
 
     func testClearingMemoryDropsRecallAlreadyQueuedForAFollowUp() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let memory = make(url)
         _ = try memory.remember("A synthetic saved fact", source: "fixture").get()
         memory.record(chat: "fixture", user: "A synthetic conversation", reply: "A synthetic reply")
@@ -189,7 +189,7 @@ final class UserMemoryTests: XCTestCase {
 
     func testSearchCardAndPersistence() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("memory.json")
         let memory = make(url)
         _ = try memory.remember("Name is Mikhail", kind: .profile, source: "chat").get()
@@ -258,7 +258,7 @@ final class UserMemoryTests: XCTestCase {
 
     func testLegacyDailyReviewFailureIsAbsentFromRecallAndTheSessionCard() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let old = make(url)
         let stale = "The Mac-side Loom compile/send helper was failing."
         _ = try old.remember(stale, source: "daily review").get()

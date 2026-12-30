@@ -5,7 +5,7 @@ final class EgressRelayLocalNetworkTests: XCTestCase {
     func testTheRelayNeverDialsANameThatResolvesToTheLocalNetwork() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("relay-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let relay = folder.appendingPathComponent("egress.py")
         try EgressGuest.relay.write(to: relay, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")

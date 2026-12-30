@@ -6,7 +6,7 @@ final class HookInboxRetentionTests: XCTestCase {
     func testAddingOneDeliveryAtCapacityKeepsOtherReceiptsAfterReopening() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("inbox.json")
         let current = Date(timeIntervalSince1970: 1_700_000_000)
         let seen = Dictionary(uniqueKeysWithValues: (1...AppHooks.maximumSeen).map {

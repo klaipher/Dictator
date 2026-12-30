@@ -325,7 +325,7 @@ final class GuestScriptsTests: XCTestCase {
 final class GuestCrashTests: XCTestCase {
     func testAKernelPanicOnTheConsoleCountsAsACrash() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("console-\(UUID().uuidString).log")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         XCTAssertFalse(Harness.guestCrashed(console: url), "no console yet")
         let boot = String(repeating: "[  OK  ] Started a service.\n", count: 4000)
         try Data(boot.utf8).write(to: url)
@@ -337,7 +337,7 @@ final class GuestCrashTests: XCTestCase {
 
     func testADiskErrorNamesTheFirstFailure() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("console-\(UUID().uuidString).log")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Data("[  OK  ] Started a service.\n[ 812.1] I/O error, dev vda, sector 123 op 0x1:(WRITE)\n[ 812.2] EXT4-fs error (device vda1): ext4_journal_check_start:84: comm python3: Detected aborted journal\n".utf8).write(to: url)
         XCTAssertNil(Harness.diskFailure(console: url), "an error alone doesn't mean the disk went read-only")
         try Data("[  OK  ] Started a service.\n[ 812.1] I/O error, dev vda, sector 123 op 0x1:(WRITE)\n[ 812.3] EXT4-fs (vda1): Remounting filesystem read-only\n".utf8).write(to: url)

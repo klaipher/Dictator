@@ -311,14 +311,14 @@ final class LocalAgentGroupClientTests: LocalAgentTestCase {
 }
 
 final class LocalAgentGroupAccessTests: LocalAgentTestCase {
-    private var url: URL!
-
+    private var _url: URL?
+    private var url: URL { get throws { try XCTUnwrap(_url) } }
     override func setUp() {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("group-access-\(UUID().uuidString).json")
+        _url = FileManager.default.temporaryDirectory.appendingPathComponent("group-access-\(UUID().uuidString).json")
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: url)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try url)
     }
 
     func testNarrowestAccessIsTheStrictestOfTheMembers() {
@@ -336,9 +336,9 @@ final class LocalAgentGroupAccessTests: LocalAgentTestCase {
         XCTAssertEqual(empty.allowedChats, [])
     }
 
-    func testGroupChatsUseTheMembersAccessAndNeverGeneral() {
-        let write = LocalAgentPermissions.defaultActions.first { $0.value == .confirm }!.key
-        let store = AIAgentAccessStore(url: url)
+    func testGroupChatsUseTheMembersAccessAndNeverGeneral() throws {
+        let write = try XCTUnwrap(LocalAgentPermissions.defaultActions.first { $0.value == .confirm }).key
+        let store = AIAgentAccessStore(url: try url)
         store.set(AIAgentAccess(level: .readOnly), for: AIAgentAccess.key(agent: nil))
         store.set(AIAgentAccess(level: .readOnly), for: AIAgentAccess.key(agent: 3))
         store.set(AIAgentAccess(level: .ask, folders: [2]), for: AIAgentAccess.key(agent: 4))

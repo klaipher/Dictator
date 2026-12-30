@@ -260,7 +260,7 @@ final class AgentStopTests: XCTestCase {
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         hermes.hang = true
-        Thread.detachNewThread { _ = try? link.message(chat: "438078-7", text: "a long task", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "438078-7", text: "a long task", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "438078-7") && hermes.requests.contains { $0.path == "/v1/chat/completions" } })
         Thread.sleep(forTimeInterval: 0.2)
         XCTAssertTrue(link.cancel(chat: "438078-7", because: "by the user"))
@@ -274,7 +274,7 @@ final class AgentStopTests: XCTestCase {
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         hermes.hang = true
         hermes.namesRunAfter = 0.5
-        Thread.detachNewThread { _ = try? link.message(chat: "438078-8", text: "a long task", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "438078-8", text: "a long task", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "438078-8") && hermes.requests.contains { $0.path == "/v1/chat/completions" } })
         XCTAssertTrue(link.cancel(chat: "438078-8", because: "by the user"))
         XCTAssertTrue(waitFor { !link.isRunning(chat: "438078-8") })
@@ -290,7 +290,7 @@ final class AgentStopTests: XCTestCase {
         defer { AgentLink.runIdWait = wait }
         hermes.hang = true
         hermes.namesRunAfter = 3
-        Thread.detachNewThread { _ = try? link.message(chat: "438078-9", text: "a long task", onDelta: { _ in }) }
+        Thread.detachNewThread { attempt("send a message") { _ = try link.message(chat: "438078-9", text: "a long task", onDelta: { _ in }) } }
         XCTAssertTrue(waitFor { link.isRunning(chat: "438078-9") && hermes.requests.contains { $0.path == "/v1/chat/completions" } })
         XCTAssertTrue(link.cancel(chat: "438078-9", because: "by the user"))
         XCTAssertTrue(waitFor(2) { !link.isRunning(chat: "438078-9") })

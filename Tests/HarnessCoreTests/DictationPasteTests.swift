@@ -190,7 +190,7 @@ final class DictationPasteTests: XCTestCase {
 
     func testDetectsTheChromiumMajorVersionFromTheBundleFramework() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("dictation-chromium-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         func bundle(_ name: String, _ frameworks: [(String, [String])]) throws -> URL {
             let bundle = root.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)

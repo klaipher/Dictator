@@ -197,7 +197,7 @@ final class AgentAskStopTests: XCTestCase {
         agents.cancel = { _ = link.cancel(chat: $0, because: "with the chat that asked") }
         let own = expectation(description: "the agent's own turn")
         DispatchQueue.global().async {
-            _ = try? link.message(chat: researcher.chatKey, text: "the user's own message", remember: false)
+            attempt("send a message") { _ = try link.message(chat: researcher.chatKey, text: "the user's own message", remember: false) }
             own.fulfill()
         }
         XCTAssertTrue(waitFor { link.isRunning(chat: researcher.chatKey) })

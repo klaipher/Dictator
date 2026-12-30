@@ -18,7 +18,7 @@ final class VMServerSecretsTests: XCTestCase {
     func testAVMServerGetsOnlyTheSecretsItDeclares() throws {
         let home = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("vm-secrets-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".harness"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         try "export GITHUB_TOKEN='gh-1'\nexport NOTION_TOKEN='it'\\''s'\nexport OPENAI_API_KEY='sk-2'\n".write(to: home.appendingPathComponent(".harness/secrets.env"), atomically: true, encoding: .utf8)
         XCTAssertEqual(try run(GuestScripts.launcher(secrets: ["GITHUB_TOKEN", "NOTION_TOKEN"]), home: home), "gh=gh-1 openai= notion=it's")
         XCTAssertEqual(try run(GuestScripts.launcher(secrets: []), home: home), "gh=gh-1 openai=sk-2 notion=it's", "a server that declares nothing keeps every secret, as before")

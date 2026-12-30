@@ -2,15 +2,15 @@ import XCTest
 @testable import HarnessCore
 
 final class MacToolNeverRuleTests: XCTestCase {
-    private var folder: URL!
-
+    private var _folder: URL?
+    private var folder: URL { get throws { try XCTUnwrap(_folder) } }
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("mac-tool-never-\(UUID().uuidString)/AgentHarness", isDirectory: true)
+        _folder = FileManager.default.temporaryDirectory.appendingPathComponent("mac-tool-never-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+        FileManager.default.removeIfPresent(at: try folder.deletingLastPathComponent())
     }
 
     private func filesServer() -> MacMCPServer {
@@ -22,7 +22,7 @@ final class MacToolNeverRuleTests: XCTestCase {
     }
 
     func testNeverOnAToolPromptIsTheToolsNeverRuleAndTheRefusalSaysWhereToChangeIt() throws {
-        let url = folder.appendingPathComponent("mcp.json")
+        let url = try folder.appendingPathComponent("mcp.json")
         let store = MacMCPServers(url: url, journal: Journal(url: nil))
         var asked: [MacConfirmation] = []
         store.confirm = { confirmation in
@@ -50,10 +50,10 @@ final class MacToolNeverRuleTests: XCTestCase {
     }
 
     func testHarnessKeepsNeverForMacToolsInPluginsAndMovesEarlierAnswersThere() throws {
-        let paths = HarnessPaths(root: folder)
-        let setup = MacMCPServers(url: folder.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
+        let paths = HarnessPaths(root: try folder)
+        let setup = MacMCPServers(url: try folder.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
         _ = try setup.save(filesServer()).get()
-        let earlier = RememberedAnswers(url: folder.appendingPathComponent("remembered-answers.json"), journal: nil)
+        let earlier = RememberedAnswers(url: try folder.appendingPathComponent("remembered-answers.json"), journal: nil)
         let claude = MacConfirmation(script: "claude-code", title: "Run a Claude Code task?", text: "")
         earlier.remember(prompt("write_file"), allowed: false)
         earlier.remember(prompt("move_file"), allowed: true)

@@ -30,7 +30,7 @@ final class TelegramActivityPageTests: XCTestCase {
     private func feed(_ count: Int) throws -> TelegramActivityFeed {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-activity-page-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: folder) }
         let url = TelegramActivityLog.url(root: folder)
         let lines = (0 ..< count).map { #"{"action":"send_message","chat":"c\#($0)","date":"2026-11-06T00:\#(String(format: "%02d", $0 % 60)):00Z","outcome":"done","source":"agent"}"# }
         try Data(lines.joined(separator: "\n").utf8).write(to: url)

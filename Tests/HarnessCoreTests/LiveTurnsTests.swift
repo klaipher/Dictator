@@ -440,7 +440,7 @@ final class LiveTurnsTests: XCTestCase {
 
     func testRestartKeepsReceiptWithUnattendedReplyUntilTelegramAcknowledges() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let file = root.appendingPathComponent("tasks.json")
         let journal = Journal(url: nil)
         func storage() -> BackgroundTasks {

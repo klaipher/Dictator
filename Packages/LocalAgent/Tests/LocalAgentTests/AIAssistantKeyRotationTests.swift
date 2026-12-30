@@ -3,50 +3,53 @@ import CommonCrypto
 @testable import LocalAgent
 
 final class AIAssistantKeyRotationTests: LocalAgentTestCase {
-    private var directory: URL!
-    private var builder: URL!
-    private var checker: URL!
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
+    private var _builder: URL?
+    private var builder: URL { get throws { try XCTUnwrap(_builder) } }
+    private var _checker: URL?
+    private var checker: URL { get throws { try XCTUnwrap(_checker) } }
     private let previous = Data(repeating: 0x41, count: 32)
     private let current = Data(repeating: 0x42, count: 32)
     private let unrelated = Data(repeating: 0x43, count: 32)
     private let stamp = Date(timeIntervalSince1970: 1_700_000_000)
     private var heldMigrations: (() -> Void)?
 
-    override func setUp() {
+    override func setUpWithError() throws {
         AIAssistantStorageLog.setSink { _ in }
         AIAssistantEncryptedStorage.rotationHook = nil
         let temporary = FileManager.default.temporaryDirectory
-        directory = temporary.appendingPathComponent("assistant-rotation-\(UUID().uuidString)").resolvingSymlinksInPath()
-        builder = temporary.appendingPathComponent("assistant-rotation-builder-\(UUID().uuidString)").resolvingSymlinksInPath()
-        checker = temporary.appendingPathComponent("assistant-rotation-checker-\(UUID().uuidString)").resolvingSymlinksInPath()
-        for folder in [directory!, builder!, checker!] {
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _directory = temporary.appendingPathComponent("assistant-rotation-\(UUID().uuidString)").resolvingSymlinksInPath()
+        _builder = temporary.appendingPathComponent("assistant-rotation-builder-\(UUID().uuidString)").resolvingSymlinksInPath()
+        _checker = temporary.appendingPathComponent("assistant-rotation-checker-\(UUID().uuidString)").resolvingSymlinksInPath()
+        for folder in [try XCTUnwrap(directory), try XCTUnwrap(builder), try XCTUnwrap(checker)] {
+            attempt("create a folder") { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         }
         AIAssistantEncryptedStorage.setLocked(false)
-        AIAssistantEncryptedStorage.configure(rootDirectory: builder, key: previous, legacyPreferences: nil)
-        AIAssistantEncryptedStorage.configure(rootDirectory: checker, key: current, legacyPreferences: nil)
-        configure(previous)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try builder, key: previous, legacyPreferences: nil)
+        AIAssistantEncryptedStorage.configure(rootDirectory: try checker, key: current, legacyPreferences: nil)
+        try configure(previous)
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         releaseMigrations()
         AIAssistantEncryptedStorage.rotationHook = nil
         AIAssistantEncryptedStorage.setLocked(false)
         AIAssistantHistory.flushAll()
-        configure(current)
+        try configure(current)
         AIAssistantEncryptedStorage.waitForMigrations()
-        for folder in [directory!, builder!, checker!] {
+        for folder in [try XCTUnwrap(directory), try XCTUnwrap(builder), try XCTUnwrap(checker)] {
             makeWritable(folder)
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
         }
     }
 
-    private func configure(_ key: Data, previous: Data? = nil) {
-        AIAssistantEncryptedStorage.configure(rootDirectory: directory, key: key, previousKey: previous, legacyPreferences: nil)
+    private func configure(_ key: Data, previous: Data? = nil) throws {
+        AIAssistantEncryptedStorage.configure(rootDirectory: try directory, key: key, previousKey: previous, legacyPreferences: nil)
     }
 
-    private func rotate() {
-        configure(current, previous: previous)
+    private func rotate() throws {
+        try configure(current, previous: previous)
     }
 
     private func holdMigrations() {
@@ -60,31 +63,33 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     }
 
     private var isComplete: Bool {
-        return AIAssistantEncryptedStorage.isPreviousKeyMigrationComplete(rootDirectory: directory)
+        get throws {
+            return AIAssistantEncryptedStorage.isPreviousKeyMigrationComplete(rootDirectory: try directory)
+        }
     }
 
     private func makeWritable(_ folder: URL) {
         guard let entries = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
         for case let entry as URL in entries {
             var isDirectory: ObjCBool = false
             if FileManager.default.fileExists(atPath: entry.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: entry.path)
+                attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: entry.path) }
             }
         }
     }
 
-    private func waitForCompletion(file: StaticString = #filePath, line: UInt = #line) {
+    private func waitForCompletion(file: StaticString = #filePath, line: UInt = #line) throws {
         let deadline = Date().addingTimeInterval(10)
-        while !isComplete, Date() < deadline {
+        while try !isComplete, Date() < deadline {
             AIAssistantEncryptedStorage.waitForMigrations()
             Thread.sleep(forTimeInterval: 0.01)
         }
-        XCTAssertTrue(isComplete, "the rotation pass did not finish", file: file, line: line)
+        XCTAssertTrue(try isComplete, "the rotation pass did not finish", file: file, line: line)
     }
 
     private func store(_ text: String, at relative: String, stamped: Bool = true) throws -> URL {
-        let file = directory.appendingPathComponent(relative)
+        let file = try directory.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try AIAssistantEncryptedStorage.write(Data(text.utf8), to: file)
         if stamped {
@@ -94,14 +99,14 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     }
 
     private func previousBytes(_ text: String, at relative: String) throws -> Data {
-        let file = builder.appendingPathComponent(relative)
+        let file = try builder.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try AIAssistantEncryptedStorage.write(Data(text.utf8), to: file)
         return try Data(contentsOf: file)
     }
 
     private func readWithCurrentOnly(_ file: URL) throws -> String {
-        let copy = checker.appendingPathComponent(String(file.path.dropFirst(directory.path.count + 1)))
+        let copy = try checker.appendingPathComponent(String(file.path.dropFirst(try directory.path.count + 1)))
         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(contentsOf: file).write(to: copy)
         return String(decoding: try AIAssistantEncryptedStorage.read(from: copy), as: UTF8.self)
@@ -151,21 +156,21 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     func testReadingWithThePreviousKeyNeverRewritesAFileAndOnlyThePassReseals() throws {
         let records = [AIAssistantRecord(id: 1, outgoing: true, text: "sealed before rotation", date: 1)]
         let encoded = try JSONEncoder().encode(records)
-        let file = directory.appendingPathComponent("account-1/ai-assistant/chat-1/history.json")
+        let file = try directory.appendingPathComponent("account-1/ai-assistant/chat-1/history.json")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try AIAssistantEncryptedStorage.write(encoded, to: file)
         try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: file.path)
-        let legacy = directory.appendingPathComponent("account-1/ai-assistant/chat-1/notes.txt")
+        let legacy = try directory.appendingPathComponent("account-1/ai-assistant/chat-1/notes.txt")
         try formatOneSealed(Data("format one before rotation".utf8), namespace: "/account-1/ai-assistant/chat-1", key: previous).write(to: legacy)
         try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: legacy.path)
         AIAssistantEncryptedStorage.waitForMigrations()
         let before = try Data(contentsOf: file)
         let legacyBefore = try Data(contentsOf: legacy)
-        configure(current)
+        try configure(current)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: file))
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: legacy))
         holdMigrations()
-        rotate()
+        try rotate()
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: file), encoded)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: legacy), Data("format one before rotation".utf8))
         let history = AIAssistantHistory(directory: file.deletingLastPathComponent())
@@ -174,9 +179,9 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         XCTAssertTrue(AIAssistantDamagedFile.copies(of: file).isEmpty)
         XCTAssertEqual(try Data(contentsOf: file), before)
         XCTAssertEqual(try Data(contentsOf: legacy), legacyBefore)
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(file), String(decoding: encoded, as: UTF8.self))
         XCTAssertEqual(try readWithCurrentOnly(legacy), "format one before rotation")
         XCTAssertTrue(try isFormatTwo(legacy))
@@ -187,15 +192,15 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     func testWritesAfterRotationUseTheCurrentKey() throws {
         let file = try store("old", at: "account-1/ai-assistant/history.json")
         holdMigrations()
-        rotate()
+        try rotate()
         try AIAssistantEncryptedStorage.write(Data("new".utf8), to: file)
-        let created = directory.appendingPathComponent("account-1/ai-assistant/chat-2/history.json")
+        let created = try directory.appendingPathComponent("account-1/ai-assistant/chat-2/history.json")
         try AIAssistantEncryptedStorage.write(Data("fresh".utf8), to: created)
         XCTAssertEqual(try readWithCurrentOnly(file), "new")
         XCTAssertEqual(try readWithCurrentOnly(created), "fresh")
         releaseMigrations()
         AIAssistantEncryptedStorage.waitForMigrations()
-        configure(previous)
+        try configure(previous)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: file))
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: created))
     }
@@ -207,20 +212,20 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let damagedCopy = try store("kept aside", at: "account-1/ai-assistant/chat-2/history.damaged-1700000000.json")
         let hooks = try store("hook outbox", at: "account-1/agent-hook-events.json")
         let archive = try store("legacy prompts", at: "assistant-legacy-prompts.json")
-        let formatOne = directory.appendingPathComponent("account-1/ai-assistant/chat-2/failed-prompt.txt")
+        let formatOne = try directory.appendingPathComponent("account-1/ai-assistant/chat-2/failed-prompt.txt")
         try formatOneSealed(Data("format one".utf8), namespace: "/account-1/ai-assistant/chat-2", key: previous).write(to: formatOne)
         try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: formatOne.path)
-        let unrelatedFile = directory.appendingPathComponent("account-1/other.json")
+        let unrelatedFile = try directory.appendingPathComponent("account-1/other.json")
         try Data("not assistant storage".utf8).write(to: unrelatedFile)
-        configure(current)
+        try configure(current)
         let fresh = try store("already current", at: "account-1/ai-assistant/chat-3/history.json")
         let freshBytes = try Data(contentsOf: fresh)
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
-        rotate()
-        XCTAssertFalse(isComplete, "nothing is complete before a pass of this process checked the files")
+        try rotate()
+        XCTAssertFalse(try isComplete, "nothing is complete before a pass of this process checked the files")
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         let expected: [(URL, String)] = [(history, "chat history"), (conversations, "conversation list"), (attachment, "private attachment"), (damagedCopy, "kept aside"), (hooks, "hook outbox"), (archive, "legacy prompts"), (formatOne, "format one"), (fresh, "already current")]
         for (file, text) in expected {
             XCTAssertEqual(try readWithCurrentOnly(file), text, file.lastPathComponent)
@@ -234,24 +239,24 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
     func testAPassInterruptedByACrashLeavesNoStagingFilesAndFinishesLater() throws {
         let pending = try store("still on the previous key", at: "account-1/ai-assistant/chat-1/history.json")
         let hooks = try store("hook outbox", at: "account-1/agent-hook-events.json")
-        configure(current)
+        try configure(current)
         let resealed = try store("already resealed", at: "account-1/ai-assistant/chat-2/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        let resealing = directory.appendingPathComponent(AIAssistantEncryptedStorage.resealingDirectoryName)
+        let resealing = try directory.appendingPathComponent(AIAssistantEncryptedStorage.resealingDirectoryName)
         try FileManager.default.createDirectory(at: resealing, withIntermediateDirectories: true)
         var leftovers = [resealing.appendingPathComponent(UUID().uuidString)]
         for folder in ["account-1", ""] {
-            leftovers.append(directory.appendingPathComponent(folder).appendingPathComponent(".encrypted-" + UUID().uuidString))
+            leftovers.append(try directory.appendingPathComponent(folder).appendingPathComponent(".encrypted-" + UUID().uuidString))
         }
         for leftover in leftovers {
             try FileManager.default.copyItem(at: resealed, to: leftover)
         }
-        let inFolder = directory.appendingPathComponent("account-1/ai-assistant/chat-1/.encrypted-" + UUID().uuidString)
+        let inFolder = try directory.appendingPathComponent("account-1/ai-assistant/chat-1/.encrypted-" + UUID().uuidString)
         try Data("partial".utf8).write(to: inFolder)
-        let foreign = directory.appendingPathComponent(".encrypted-not-a-staging-file")
+        let foreign = try directory.appendingPathComponent(".encrypted-not-a-staging-file")
         try Data("unrelated".utf8).write(to: foreign)
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         for leftover in leftovers {
             XCTAssertFalse(FileManager.default.fileExists(atPath: leftover.path), leftover.path)
         }
@@ -264,75 +269,75 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
 
     func testCompletionNeedsAPassForTheKeyPairIsNeverReportedWhileLockedAndRestoresRevokeIt() throws {
         _ = try store("first account", at: "account-1/ai-assistant/history.json")
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         AIAssistantEncryptedStorage.setLocked(true)
-        XCTAssertFalse(isComplete, "never complete while locked")
+        XCTAssertFalse(try isComplete, "never complete while locked")
         AIAssistantEncryptedStorage.setLocked(false)
-        waitForCompletion()
-        configure(current, previous: unrelated)
-        XCTAssertFalse(isComplete, "the result belongs to one key pair")
+        try waitForCompletion()
+        try configure(current, previous: unrelated)
+        XCTAssertFalse(try isComplete, "the result belongs to one key pair")
         AIAssistantEncryptedStorage.waitForMigrations()
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
 
         let restoredBytes = try previousBytes("restored from a backup", at: "account-2/ai-assistant/chat-4/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
-        let restored = directory.appendingPathComponent("account-2/ai-assistant/chat-4/history.json")
+        let restored = try directory.appendingPathComponent("account-2/ai-assistant/chat-4/history.json")
         try FileManager.default.createDirectory(at: restored.deletingLastPathComponent(), withIntermediateDirectories: true)
         try restoredBytes.write(to: restored)
-        XCTAssertFalse(isComplete, "a restored folder revokes completion at once")
+        XCTAssertFalse(try isComplete, "a restored folder revokes completion at once")
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(restored), "restored from a backup")
 
-        let replaced = directory.appendingPathComponent("account-1/ai-assistant/history.json")
+        let replaced = try directory.appendingPathComponent("account-1/ai-assistant/history.json")
         let singleBytes = try previousBytes("single restored file", at: "account-1/ai-assistant/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
         try singleBytes.write(to: replaced)
-        XCTAssertFalse(isComplete, "a single file restored in place revokes completion at once")
+        XCTAssertFalse(try isComplete, "a single file restored in place revokes completion at once")
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(replaced), "single restored file")
     }
 
     func testReadingAFileThatStillNeedsThePreviousKeyRevokesCompletion() throws {
         _ = try store("resealed", at: "account-1/ai-assistant/history.json")
         let outside = try store("outside the assistant folders", at: "chat-9/history.json")
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
-        XCTAssertTrue(isComplete)
+        XCTAssertTrue(try isComplete)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: outside), Data("outside the assistant folders".utf8))
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
     }
 
     func testAFileThatCannotBeResealedKeepsCompletionFalseUntilItIs() throws {
         let file = try store("locked folder", at: "account-1/ai-assistant/chat-5/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: file.deletingLastPathComponent().path)
-        let finished = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory] notification in
-            return notification.userInfo?["root"] as? String == directory!.path && notification.userInfo?["complete"] as? Bool == false
+        let finished = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory = try directory] notification in
+            return notification.userInfo?["root"] as? String == directory.path && notification.userInfo?["complete"] as? Bool == false
         }
-        rotate()
+        try rotate()
         wait(for: [finished], timeout: 10)
         AIAssistantEncryptedStorage.waitForMigrations()
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: file), Data("locked folder".utf8))
         XCTAssertThrowsError(try readWithCurrentOnly(file))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.deletingLastPathComponent().path)
         AIAssistantEncryptedStorage.setLocked(true)
         AIAssistantEncryptedStorage.setLocked(false)
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(file), "locked folder")
         XCTAssertEqual(try modified(file), stamp)
     }
 
     func testWithoutThePreviousKeyAFileThatNeedsItIsKeptUnreadableAndUntouched() throws {
-        let folder = directory.appendingPathComponent("account-1/ai-assistant")
+        let folder = try directory.appendingPathComponent("account-1/ai-assistant")
         let conversations = AIAssistantConversations(directory: folder)
         let chat = conversations.create(title: "Before rotation")
         let historyFolder = conversations.historyDirectory(chat.id)
@@ -341,9 +346,9 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let file = historyFolder.appendingPathComponent("history.json")
         let before = try Data(contentsOf: file)
         let listBefore = try Data(contentsOf: folder.appendingPathComponent("conversations.json"))
-        configure(current)
+        try configure(current)
         AIAssistantEncryptedStorage.waitForMigrations()
-        AIAssistantEncryptedStorage.migrateRoot(directory.path)
+        AIAssistantEncryptedStorage.migrateRoot(try directory.path)
         let unreadable = AIAssistantHistory(directory: historyFolder)
         XCTAssertFalse(unreadable.isBlank)
         unreadable.append(outgoing: true, text: "must not replace the history")
@@ -352,16 +357,16 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let list = AIAssistantConversations(directory: folder)
         XCTAssertNil(list.createUnselected(title: "must not replace the list", agent: 1))
         XCTAssertFalse(list.delete(chat.id))
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         XCTAssertEqual(try Data(contentsOf: file), before)
         XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("conversations.json")), listBefore)
         XCTAssertTrue(AIAssistantDamagedFile.copies(of: file).isEmpty)
-        rotate()
+        try rotate()
         XCTAssertTrue(unreadable.reloadIfUnavailable())
         XCTAssertEqual(unreadable.records.map(\.text), ["must survive"])
         XCTAssertTrue(list.reloadIfUnavailable())
         XCTAssertEqual(list.conversation(chat.id)?.title, "Before rotation")
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertTrue(try readWithCurrentOnly(file).contains("must survive"))
     }
 
@@ -371,13 +376,13 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         var bytes = try Data(contentsOf: broken)
         bytes[bytes.count - 3] ^= 0x10
         try bytes.write(to: broken)
-        configure(unrelated)
+        try configure(unrelated)
         let foreign = try store("other profile", at: "account-1/ai-assistant/chat-7/history.json")
         let foreignBytes = try Data(contentsOf: foreign)
-        configure(previous)
+        try configure(previous)
         AIAssistantEncryptedStorage.waitForMigrations()
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         XCTAssertEqual(try Data(contentsOf: broken), bytes)
         XCTAssertEqual(try Data(contentsOf: foreign), foreignBytes)
         XCTAssertThrowsError(try AIAssistantEncryptedStorage.read(from: broken))
@@ -396,7 +401,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         AIAssistantEncryptedStorage.waitForMigrations()
         var latest: [Int: String] = [:]
         let latestLock = NSLock()
-        rotate()
+        try rotate()
         let group = DispatchGroup()
         for worker in 0 ..< 4 {
             DispatchQueue.global().async(group: group) {
@@ -410,7 +415,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             }
         }
         group.wait()
-        waitForCompletion()
+        try waitForCompletion()
         for (index, file) in files.enumerated() {
             XCTAssertEqual(try readWithCurrentOnly(file), latest[index] ?? "v0-\(index)", file.lastPathComponent)
         }
@@ -425,8 +430,8 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             guard stage == "listed", copy.value == nil else { return }
             copy.value = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
         }
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         let kept = try XCTUnwrap(copy.value)
         XCTAssertEqual(try readWithCurrentOnly(kept), "kept")
         XCTAssertEqual(try readWithCurrentOnly(history), "kept")
@@ -440,44 +445,44 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             guard stage == "verified", copy.value == nil else { return }
             copy.value = AIAssistantDamagedFile.setAside(history, keepingOriginal: true)
         }
-        let revoked = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory] notification in
-            return notification.userInfo?["root"] as? String == directory!.path && notification.userInfo?["complete"] as? Bool == false
+        let revoked = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory = try directory] notification in
+            return notification.userInfo?["root"] as? String == directory.path && notification.userInfo?["complete"] as? Bool == false
         }
-        rotate()
+        try rotate()
         wait(for: [revoked], timeout: 10)
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(try XCTUnwrap(copy.value)), "kept")
     }
 
     func testAPreviousKeyFileAppearingAfterThePassCheckedEverythingIsNotReportedComplete() throws {
         _ = try store("first", at: "account-1/ai-assistant/history.json")
-        let late = directory.appendingPathComponent("account-1/ai-assistant/chat-8/history.json")
+        let late = try directory.appendingPathComponent("account-1/ai-assistant/chat-8/history.json")
         let lateBytes = try previousBytes("arrived late", at: "account-1/ai-assistant/chat-8/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
         let fired = LocalAgentSetting<Bool>(false)
         AIAssistantEncryptedStorage.rotationHook = { stage in
             guard stage == "verified", !fired.value else { return }
             fired.value = true
-            try? FileManager.default.createDirectory(at: late.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? lateBytes.write(to: late)
+            attempt("create a folder") { try FileManager.default.createDirectory(at: late.deletingLastPathComponent(), withIntermediateDirectories: true) }
+            attempt("write a file") { try lateBytes.write(to: late) }
         }
-        rotate()
+        try rotate()
         AIAssistantEncryptedStorage.waitForMigrations()
         holdMigrations()
         XCTAssertTrue(fired.value)
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(late), "arrived late")
     }
 
     func testResealingABigFileKeepsOtherStorageCallsFast() throws {
-        let file = directory.appendingPathComponent("account-1/ai-assistant/file-big.bin")
+        let file = try directory.appendingPathComponent("account-1/ai-assistant/file-big.bin")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try AIAssistantEncryptedStorage.write(Data(count: 96 << 20), to: file)
-        let probe = directory.appendingPathComponent("account-1/ai-assistant/history.json")
+        let probe = try directory.appendingPathComponent("account-1/ai-assistant/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
-        rotate()
+        try rotate()
         var worst: TimeInterval = 0
         var samples = 0
         let start = Date()
@@ -485,7 +490,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         while !finished, Date().timeIntervalSince(start) < 30 {
             let began = Date()
             _ = AIAssistantEncryptedStorage.isAvailable(for: probe)
-            finished = isComplete
+            finished = try isComplete
             worst = max(worst, Date().timeIntervalSince(began))
             samples += 1
             usleep(500)
@@ -500,20 +505,20 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         _ = try store("inside", at: "account-1/ai-assistant/history.json")
         let outside = try store("outside", at: "account-1/other-store/data.json")
         let removed = try store("removed later", at: "account-1/other-store/old.json")
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         XCTAssertThrowsError(try readWithCurrentOnly(outside))
         holdMigrations()
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: outside), Data("outside".utf8))
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: removed), Data("removed later".utf8))
         try FileManager.default.removeItem(at: removed)
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         releaseMigrations()
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(outside), "outside")
         AIAssistantEncryptedStorage.setLocked(true)
         AIAssistantEncryptedStorage.setLocked(false)
-        waitForCompletion()
+        try waitForCompletion()
         XCTAssertEqual(try readWithCurrentOnly(outside), "outside")
     }
 
@@ -522,13 +527,13 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
         let movable = try store("movable", at: "account-1/ai-assistant/chat-2/history.json")
         AIAssistantEncryptedStorage.waitForMigrations()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck.deletingLastPathComponent().path)
-        let finished = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory] notification in
-            return notification.userInfo?["root"] as? String == directory!.path && notification.userInfo?["complete"] as? Bool == false
+        let finished = expectation(forNotification: AIAssistantEncryptedStorage.previousKeyMigrationDidFinish, object: nil) { [directory = try directory] notification in
+            return notification.userInfo?["root"] as? String == directory.path && notification.userInfo?["complete"] as? Bool == false
         }
-        rotate()
+        try rotate()
         wait(for: [finished], timeout: 10)
         AIAssistantEncryptedStorage.waitForMigrations()
-        XCTAssertFalse(isComplete)
+        XCTAssertFalse(try isComplete)
         XCTAssertEqual(try readWithCurrentOnly(movable), "movable")
         XCTAssertThrowsError(try readWithCurrentOnly(stuck))
         XCTAssertEqual(try AIAssistantEncryptedStorage.read(from: stuck), Data("stuck".utf8))
@@ -536,7 +541,7 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
 
     func testStorageDeletionsWaitWhileAResealedFileIsMovedIntoPlace() throws {
         _ = try store("resealed", at: "account-1/ai-assistant/chat-1/history.json")
-        let victim = directory.appendingPathComponent("account-1/ai-assistant/chat-1/web-1.snapshot")
+        let victim = try directory.appendingPathComponent("account-1/ai-assistant/chat-1/web-1.snapshot")
         try Data("snapshot".utf8).write(to: victim)
         AIAssistantEncryptedStorage.waitForMigrations()
         let waited = LocalAgentSetting<Bool?>(nil)
@@ -549,8 +554,8 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             }
             waited.value = done.wait(timeout: .now() + 0.3) == .timedOut && FileManager.default.fileExists(atPath: victim.path)
         }
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         XCTAssertEqual(waited.value, true)
         XCTAssertEqual(done.wait(timeout: .now() + 5), .success)
         XCTAssertFalse(FileManager.default.fileExists(atPath: victim.path))
@@ -567,12 +572,12 @@ final class AIAssistantKeyRotationTests: LocalAgentTestCase {
             AIAssistantEncryptedStorage.remove(page)
             AIAssistantHistory.removeDirectory(history.deletingLastPathComponent())
         }
-        rotate()
-        waitForCompletion()
+        try rotate()
+        try waitForCompletion()
         XCTAssertTrue(fired.value)
         XCTAssertFalse(FileManager.default.fileExists(atPath: page.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.deletingLastPathComponent().path))
         AIAssistantEncryptedStorage.waitForMigrations()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent(AIAssistantEncryptedStorage.resealingDirectoryName).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try directory.appendingPathComponent(AIAssistantEncryptedStorage.resealingDirectoryName).path))
     }
 }

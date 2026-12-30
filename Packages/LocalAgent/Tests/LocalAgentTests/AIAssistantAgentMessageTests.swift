@@ -2,15 +2,15 @@ import XCTest
 @testable import LocalAgent
 
 final class AIAssistantAgentMessageTests: LocalAgentTestCase {
-    private var directory: URL!
-
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-agent-message-\(UUID().uuidString)")
-        AIAssistantTestStorage.configure(directory)
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
+    override func setUpWithError() throws {
+        _directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-agent-message-\(UUID().uuidString)")
+        AIAssistantTestStorage.configure(try directory)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
     }
 
     func testThePollSaysWhatThisTelegramUnderstands() {
@@ -105,7 +105,7 @@ final class AIAssistantAgentMessageTests: LocalAgentTestCase {
     }
 
     func testTheQuestionIsStoredUnderACaptionAndTheAnswerAsAPlainReply() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let kai = AIAssistantRecord.Sender(agent: 2, name: "Kai", emoji: "🦊")
         let asked = AIAssistantAgentMessage(text: "What does it cost?", chat: "42-3", agent: 5, agentName: "Researcher", sender: kai).append(to: history)
         XCTAssertEqual(asked.map(\.text), ["Message from 🦊 Kai", "What does it cost?"])
@@ -118,13 +118,13 @@ final class AIAssistantAgentMessageTests: LocalAgentTestCase {
         XCTAssertNotEqual(answered[0].service, true)
 
         AIAssistantHistory.flushAll()
-        let reopened = AIAssistantHistory(directory: directory)
+        let reopened = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(reopened.records.map(\.sender), [nil, kai, nil])
         XCTAssertEqual(reopened.records.map(\.text), ["Message from 🦊 Kai", "What does it cost?", "120 EUR"])
     }
 
-    func testTheAgentLaterReadsTheQuestionAsAskedByThatAgentNotByTheUser() {
-        let history = AIAssistantHistory(directory: directory)
+    func testTheAgentLaterReadsTheQuestionAsAskedByThatAgentNotByTheUser() throws {
+        let history = AIAssistantHistory(directory: try directory)
         history.append(outgoing: true, text: "hi")
         history.append(outgoing: false, text: "hello")
         AIAssistantAgentMessage(text: "What does it cost?", chat: nil, agent: 5, sender: AIAssistantRecord.Sender(agent: 2, name: "Kai")).append(to: history)
@@ -142,19 +142,19 @@ final class AIAssistantAgentMessageTests: LocalAgentTestCase {
         let old = "[{\"id\":1,\"outgoing\":false,\"text\":\"hello\",\"date\":100,\"kind\":\"text\"}]"
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(old.utf8).write(to: directory.appendingPathComponent("history.json"))
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(history.records.count, 1)
         XCTAssertNil(history.records[0].sender)
     }
 
     func testAnAgentsChatIsCreatedWithoutLeavingTheOneOnScreen() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let current = store.current
         let made = try XCTUnwrap(store.createUnselected(title: "Researcher", agent: 5))
         XCTAssertEqual(made.agent, 5)
         XCTAssertEqual(made.title, "Researcher")
         XCTAssertEqual(store.current, current)
         XCTAssertEqual(store.conversation(agent: 5)?.id, made.id)
-        XCTAssertEqual(AIAssistantConversations(directory: directory).conversation(agent: 5)?.id, made.id)
+        XCTAssertEqual(AIAssistantConversations(directory: try directory).conversation(agent: 5)?.id, made.id)
     }
 }

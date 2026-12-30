@@ -83,7 +83,7 @@ final class PluginManifestTests: XCTestCase {
     func testPluginFilesAreReadOnceUntilOneChanges() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-cache-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         _ = try integrations.save(markdown: "---\nid: standup\nname: Standup\nsummary: Notes.\n---\nGuide.").get()
         for _ in 0 ..< 5 {
@@ -98,7 +98,7 @@ final class PluginManifestTests: XCTestCase {
 
     func testRemovingAPluginDoesNotRevealAnotherDefinitionWithTheSameID() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         let first = "---\nid: sample\nname: Sample\nsummary: A sample plugin.\n---\nGuide."
         _ = try integrations.save(markdown: first).get()
@@ -117,7 +117,7 @@ final class PluginManifestTests: XCTestCase {
 
     func testUserPluginFilesSaveListAndRemove() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         XCTAssertThrowsError(try integrations.save(markdown: coda.replacingOccurrences(of: "id: coda", with: "id: gmail")).get())
@@ -136,7 +136,7 @@ final class PluginManifestTests: XCTestCase {
 
     func testInstalledPluginCommandsUseManifestOrderAndCurrentInstallState() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("command-list-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         for id in ["plugin2", "plugin1", "plugin3"] {
             let file = """
@@ -183,7 +183,7 @@ final class PluginManifestTests: XCTestCase {
         XCTAssertEqual(PluginLibrary.builtIn.first { $0.id == "weather" }?.commands.map(\.name), ["weather"])
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("plugin-commands-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
         _ = try integrations.save(markdown: file).get()

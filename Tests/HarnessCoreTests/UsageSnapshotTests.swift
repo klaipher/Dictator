@@ -5,7 +5,7 @@ final class UsageSnapshotTests: XCTestCase {
     func testStatusUsesTheRunningCountWhenItsFileIsUnavailable() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let paths = HarnessPaths(root: root)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "fixture-\(UUID().uuidString)"))
         let saved = UsageCounter(url: paths.usage, limit: 10)
         _ = saved.consume()

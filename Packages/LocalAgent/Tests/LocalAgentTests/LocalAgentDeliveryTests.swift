@@ -8,7 +8,7 @@ func readMockHTTPRequest(from fd: Int32) -> String {
     let separator = Data("\r\n\r\n".utf8)
     var expectedLength: Int?
     while true {
-        var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        var descriptor = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
         let ready = poll(&descriptor, 1, 2000)
         if ready < 0 && errno == EINTR {
             continue
@@ -107,7 +107,7 @@ final class ScriptedAgentServer {
                 if isStopped {
                     break
                 }
-                var descriptor = pollfd(fd: server, events: Int16(POLLIN), revents: 0)
+                var descriptor = pollfd(fd: server, events: Int16(clamping: POLLIN), revents: 0)
                 guard poll(&descriptor, 1, 20) > 0 else {
                     continue
                 }
@@ -167,7 +167,7 @@ final class LocalAgentUploadDeliveryTests: LocalAgentTestCase {
         defer {
             LocalAgentFileTransfer.folder = nil
             LocalAgentFileTransfer.forgetPeers()
-            try? FileManager.default.removeItem(at: folder)
+            FileManager.default.removeIfPresent(at: folder)
         }
         let oldError = #"{"error":"file data must be base64 or a transferred file"}"#
         let cases: [(ScriptedAgentServer.Step, Int, Bool)] = [
@@ -456,7 +456,7 @@ final class LocalAgentScopeCacheTests: LocalAgentTestCase {
 
     func testAnAccountThatTakesTheSlotOfAnotherGetsItsOwnFolderChats() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("scope-access-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let store = AIAgentAccessStore(url: url)
         store.set(AIAgentAccess(folders: [9]), for: AIAgentAccess.key(agent: 4))
         let service = LocalAgentActionService(accessStore: store)
@@ -481,7 +481,7 @@ final class LocalAgentScopeCacheTests: LocalAgentTestCase {
 
     func testADispatcherTheServiceDoesNotKnowIsNeverCached() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("scope-access-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let store = AIAgentAccessStore(url: url)
         store.set(AIAgentAccess(folders: [9]), for: AIAgentAccess.key(agent: 4))
         let service = LocalAgentActionService(accessStore: store)

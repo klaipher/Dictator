@@ -886,7 +886,7 @@ final class ChatGPTAccountTests: XCTestCase {
             let token = self.form(request)["refresh_token"] ?? ""
             sent.append(token)
             if token == "second-refresh" {
-                try? put("third-refresh")
+                attempt("save a value") { try put("third-refresh") }
             }
             return (400, Data("{\"error\":\"refresh_token_reused\"}".utf8))
         }

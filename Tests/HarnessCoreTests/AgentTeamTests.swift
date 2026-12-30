@@ -161,7 +161,7 @@ final class AgentTeamTests: XCTestCase {
 
     func testUnreportedResultIsPostedAfterARestart() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         var task = BackgroundTask(id: 1, title: "Hotels", prompt: "x", chat: "42", startedAt: Date())
         task.status = .finished
         task.wake = true
@@ -311,7 +311,7 @@ final class AgentTeamTests: XCTestCase {
 final class ScratchAgentTests: XCTestCase {
     func testEvaluationAgentsAreHiddenUnsavedAndReadOnly() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
         var changes = 0
         agents.onChange = { changes += 1 }

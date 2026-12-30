@@ -71,7 +71,6 @@ func exchange(_ raw: String, serve: @escaping (Int32) -> Void) -> (head: String,
 
 final class ProxyServerTests: XCTestCase {
     private var proxy: ProxyServer!
-
     override func setUp() {
         StubProtocol.requests = []
         StubProtocol.bodies = []
@@ -213,13 +212,13 @@ final class ProxyServerTests: XCTestCase {
         XCTAssertFalse(GuestScripts.bootstrap(config: .default, agentAPIKey: "vm-test-key").contains("session_affinity_header"))
     }
 
-    func testBootstrapCarriesAgentKeyButNotProviderKey() {
+    func testBootstrapCarriesAgentKeyButNotProviderKey() throws {
         let result = exchange("GET /harness/bootstrap.sh HTTP/1.1\r\n\r\n", serve: proxy.serve)
         XCTAssertTrue(result.body.contains("agent-key-0123456789"))
         XCTAssertFalse(result.body.contains("sk-or-real"))
     }
 
-    func testTelegramAndUnknownRoutesNeverLeaveHost() {
+    func testTelegramAndUnknownRoutesNeverLeaveHost() throws {
         XCTAssertTrue(exchange("POST /telegram/bot1:x/sendMessage HTTP/1.1\r\nContent-Length: 0\r\n\r\n", serve: proxy.serve).head.hasPrefix("HTTP/1.1 404"))
         XCTAssertTrue(exchange("GET /http://evil.example/ HTTP/1.1\r\n\r\n", serve: proxy.serve).head.hasPrefix("HTTP/1.1 404"))
         XCTAssertTrue(StubProtocol.requests.isEmpty)
@@ -533,7 +532,7 @@ final class AgentBridgeTests: XCTestCase {
         let body = "{\"chat\":\"9\",\"text\":\"yo\",\"stream\":true}"
         let streamed = exchange("POST /v1/message HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: server.serve)
         XCTAssertTrue(streamed.head.contains("application/x-ndjson"))
-        let lines = streamed.body.split(separator: "\n").map { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: String] }
+        let lines = streamed.body.split(separator: "\n").map { return try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: String] }
         XCTAssertNotNil(lines.first??["turn"], "the stream names its turn first")
         XCTAssertEqual(Array(lines.dropFirst()), [["delta": "echo"], ["delta": ": "], ["delta": "yo"], ["reply": "echo: yo"]])
     }

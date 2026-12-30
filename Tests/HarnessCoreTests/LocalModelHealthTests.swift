@@ -124,7 +124,7 @@ final class LocalModelHealthTests: XCTestCase {
 
     func testFirstLMStudioSetupFindsWhicheverPortAnswers() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lmstudio-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.lmstudio.\(getpid())"))
         harness.handlesSignals = false

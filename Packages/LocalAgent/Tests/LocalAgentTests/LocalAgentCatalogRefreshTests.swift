@@ -2,28 +2,28 @@ import XCTest
 @testable import LocalAgent
 
 final class LocalAgentCatalogRefreshTests: LocalAgentTestCase {
-    private var folder: URL!
-
+    private var _folder: URL?
+    private var folder: URL { get throws { try XCTUnwrap(_folder) } }
     override func setUp() {
         super.setUp()
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString)/Dictator.app/Contents/Resources")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _folder = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString)/Dictator.app/Contents/Resources")
+        attempt("create a folder") { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         LocalAgentCatalog.reset()
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         LocalAgentCatalog.reset()
-        try? FileManager.default.removeItem(at: folder.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())
-        super.tearDown()
+        FileManager.default.removeIfPresent(at: try folder.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())
+        try super.tearDownWithError()
     }
 
     private func write(_ names: [String], version: String, modified: Date) throws -> URL {
-        let url = folder.appendingPathComponent("telegram-tools.json")
+        let url = try folder.appendingPathComponent("telegram-tools.json")
         let tools = names.map { ["name": $0, "rule": "confirm"] }
         try JSONSerialization.data(withJSONObject: ["tools": tools]).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
         let info: NSDictionary = ["CFBundleVersion": version]
-        info.write(to: folder.deletingLastPathComponent().appendingPathComponent("Info.plist"), atomically: true)
+        info.write(to: try folder.deletingLastPathComponent().appendingPathComponent("Info.plist"), atomically: true)
         return url
     }
 

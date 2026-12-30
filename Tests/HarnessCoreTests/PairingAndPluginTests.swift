@@ -227,7 +227,6 @@ final class PairingTests: XCTestCase {
     private var root: URL!
     private var secrets: SecretStore!
     private var harness: Harness!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-pairing-\(UUID().uuidString)")
         secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
@@ -235,18 +234,18 @@ final class PairingTests: XCTestCase {
         harness.handlesSignals = false
     }
 
-    override func tearDown() {
-        try? secrets.remove(.llm)
+    override func tearDownWithError() throws {
+        attempt("remove the item") { try secrets.remove(.llm) }
         for account in [PairingSeal.keyAccount, StateSeal.account] {
-            try? secrets.remove(account: account)
+            attempt("remove the item") { try secrets.remove(account: account) }
         }
         for provider in LLMProviders.all {
-            try? secrets.remove(account: Harness.keyAccount(provider.id))
+            attempt("remove the item") { try secrets.remove(account: Harness.keyAccount(provider.id)) }
         }
         for index in 1 ... 3 {
-            try? secrets.remove(account: Harness.keyAccount("custom-\(index)"))
+            attempt("remove the item") { try secrets.remove(account: Harness.keyAccount("custom-\(index)")) }
         }
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func testOmniRouteConnectsAsACustomEndpointWithItsLocalAddress() throws {
@@ -391,7 +390,7 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.sendsEffort, false, "an edit without the switch keeps it")
     }
 
-    private func accept(models: [String] = ["claude-sonnet-5-5"], status: Int = 200) {
+    private func accept(models: [String] = ["claude-sonnet-5-5"], status: Int = 200) throws {
         harness.keyValidator = LLMKeyValidator { _ in (status, try! JSONSerialization.data(withJSONObject: ["data": models.map { ["id": $0] }])) }
     }
 
@@ -401,7 +400,7 @@ final class PairingTests: XCTestCase {
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         harness.currentLink = link
         harness.setPhase(.ready)
-        accept()
+        try accept()
 
         let (status, body) = harness.updateCredentials(["provider": "anthropic", "apiKey": "sk-ant-valid-key-1"])
         XCTAssertEqual(status, 200, "\(body)")
@@ -449,7 +448,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAcceptStoresTheKeyAndPairs() throws {
-        accept()
+        try accept()
         harness.pairingRequested = true
         var changed = false
         harness.onCredentialsChanged = { changed = true }
@@ -473,7 +472,7 @@ final class PairingTests: XCTestCase {
         XCTAssertFalse(raw.contains("sk-ant-valid-key-1"))
     }
 
-    func testSetupProgressOnlyMovesForwardAndFinishesWhenTheAgentIsReady() {
+    func testSetupProgressOnlyMovesForwardAndFinishesWhenTheAgentIsReady() throws {
         XCTAssertNil(harness.phaseProgress)
         harness.setPhase(.provisioning, "Downloading Debian")
         harness.startSetup(plugins: [HarnessPlugins.toolboxId])
@@ -496,7 +495,7 @@ final class PairingTests: XCTestCase {
         XCTAssertNil(harness.phaseProgress, "a new setup starts over")
     }
 
-    func testABootThatNeverGetsReadyIsRestartedAFewTimesThenReported() {
+    func testABootThatNeverGetsReadyIsRestartedAFewTimesThenReported() throws {
         let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil)
         let machine = HarnessVirtualMachine(paths: harness.paths, config: .default, mode: .run, proxy: proxy, journal: Journal(url: nil))
         var restarts = 0
@@ -568,7 +567,7 @@ final class PairingTests: XCTestCase {
         XCTAssertTrue(harness.incidents.needsAttention)
     }
 
-    func testAPhaseChangeTellsTheAppAtOnce() {
+    func testAPhaseChangeTellsTheAppAtOnce() throws {
         let changed = expectation(description: "phase change reported")
         changed.assertForOverFulfill = false
         harness.onPhaseChange = { changed.fulfill() }
@@ -577,7 +576,7 @@ final class PairingTests: XCTestCase {
         harness.onPhaseChange = nil
     }
 
-    func testAFailedSetupShowsWhichStepFailed() {
+    func testAFailedSetupShowsWhichStepFailed() throws {
         harness.setPhase(.provisioning, "Downloading Debian")
         harness.startSetup(plugins: [])
         harness.updateSetup {
@@ -591,7 +590,7 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(harness.setupProgress?[.agent].detail, "hermes install")
     }
 
-    func testANewSetupAttemptClearsTheLastAttemptsFailure() {
+    func testANewSetupAttemptClearsTheLastAttemptsFailure() throws {
         harness.incidents.dismiss()
         harness.setPhase(.failed, "provisioning failed: /usr/bin/tar was stopped by signal 15 before it finished; it runs again on the next start")
         XCTAssertTrue(harness.incidents.needsAttention)
@@ -619,7 +618,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAcceptWithoutCredentialsStartsWithTheKeySavedInTeleharness() throws {
-        accept()
+        try accept()
         XCTAssertEqual(harness.updateCredentials(["provider": "anthropic", "apiKey": "sk-ant-valid-key-1"]).0, 200)
         XCTAssertFalse(try harness.loadConfig().paired)
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
@@ -642,7 +641,7 @@ final class PairingTests: XCTestCase {
         harness.pairingRequested = true
         XCTAssertEqual(harness.pair(["accept": false]).0, 200)
         XCTAssertFalse(harness.pairingRequested)
-        accept(status: 401)
+        try accept(status: 401)
         harness.pairingRequested = true
         let (status, body) = harness.pair(["accept": true, "provider": "openai", "apiKey": "sk-proj-wrong-key"])
         XCTAssertEqual(status, 400)
@@ -654,10 +653,10 @@ final class PairingTests: XCTestCase {
     }
 
     func testCredentialsUpdateKeepsPairingAndDisconnectClearsIt() throws {
-        accept(models: ["grok-4"])
+        try accept(models: ["grok-4"])
         harness.pairingRequested = true
         XCTAssertEqual(harness.pair(["accept": true, "provider": "xai", "apiKey": "xai-first-key-1"]).0, 200)
-        accept(models: ["gpt-5"])
+        try accept(models: ["gpt-5"])
         let (status, body) = harness.updateCredentials(["provider": "openai", "apiKey": "sk-proj-second-1"])
         XCTAssertEqual(status, 200, "\(body)")
         XCTAssertEqual(try harness.loadConfig().provider, "openai")
@@ -666,7 +665,7 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(harness.updateCredentials(["provider": "openai"]).0, 200)
         XCTAssertEqual(harness.updateCredentials(["provider": "anthropic"]).0, 400)
         XCTAssertEqual(harness.providerKey("xai"), "xai-first-key-1", "connecting a second account keeps the first")
-        accept(models: ["grok-4", "grok-5"])
+        try accept(models: ["grok-4", "grok-5"])
         let (back, backBody) = harness.updateCredentials(["provider": "xai"])
         XCTAssertEqual(back, 200, "\(backBody)")
         XCTAssertEqual(try harness.loadConfig().provider, "xai")
@@ -713,7 +712,7 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(harness.statusJSON()["plugins"] as? [String], ["whisper"])
     }
 
-    func testPluginInstallRefusesWithoutAProvisionedImage() {
+    func testPluginInstallRefusesWithoutAProvisionedImage() throws {
         let done = expectation(description: "refused")
         harness.installPlugin(id: "whisper") { result in
             if case let .failure(error) = result {
@@ -730,7 +729,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testControlSocketRoutesThroughTheHarness() throws {
-        accept()
+        try accept()
         let hooks = ClientHooks(
             link: { nil },
             status: { [harness] in harness!.statusJSON() },
@@ -784,7 +783,7 @@ final class PairingTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(reply.body.utf8)) as? [String: Any])
         let path = try XCTUnwrap(body["path"] as? String)
         XCTAssertTrue(path.hasSuffix(".zip") && FileManager.default.fileExists(atPath: path), path)
-        try? FileManager.default.removeItem(atPath: path)
+        FileManager.default.removeIfPresent(atPath: path)
     }
 
     func testPendingReplayWaitsForAReadyAgent() throws {
@@ -839,7 +838,7 @@ final class PluginTests: XCTestCase {
 
     func testEachMaintenanceDiskKeepsItsMostRecentFailureLog() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: UUID().uuidString))
         let capture = root.appendingPathComponent("install.log")
         let baseLog = root.appendingPathComponent("plugin-install-base.log")
@@ -862,7 +861,7 @@ final class PluginTests: XCTestCase {
         XCTAssertTrue(script.contains("\nHARNESS_WHISPER_SERVER\n"))
         XCTAssertTrue(script.contains("VSOCK-LISTEN:\(HarnessPlugins.whisperPort)"))
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("maintenance-\(getpid()).sh")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try script.write(to: url, atomically: true, encoding: .utf8)
         let bash = Process()
         bash.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -876,7 +875,7 @@ final class PluginTests: XCTestCase {
 
     func testWhisperServerCompiles() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("whisper_server_\(getpid()).py")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try HarnessPlugins.whisperServer.write(to: url, atomically: true, encoding: .utf8)
         let python = Process()
         python.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -905,7 +904,7 @@ final class PluginTests: XCTestCase {
 
     func testPluginStoreRoundTrip() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("plugins-\(getpid()).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         XCTAssertEqual(PluginStore.load(from: url), PluginStore())
         var store = PluginStore()
         store.installed["whisper"] = PluginStore.Record(version: 1, installedAt: Date(timeIntervalSince1970: 1_800_000_000))
@@ -949,12 +948,12 @@ final class LocalModelTests: XCTestCase {
         harness.handlesSignals = false
     }
 
-    override func tearDown() {
-        try? secrets.remove(.llm)
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        attempt("remove the item") { try secrets.remove(.llm) }
+        FileManager.default.removeIfPresent(at: root)
     }
 
-    private func serve(models: [String]?) {
+    private func serve(models: [String]?) throws {
         harness.keyValidator = LLMKeyValidator { [unowned self] request in
             self.requested.append(request.url!)
             guard let models else { return nil }
@@ -963,7 +962,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testOllamaConnectsWithoutAKey() throws {
-        serve(models: ["nomic-embed-text", "qwen3:14b", "llama3.2"])
+        try serve(models: ["nomic-embed-text", "qwen3:14b", "llama3.2"])
         let (status, body) = harness.updateCredentials(["provider": "ollama", "apiKey": ""])
         XCTAssertEqual(status, 200, "\(body)")
         XCTAssertEqual(body["model"] as? String, "qwen3:14b")
@@ -978,20 +977,20 @@ final class LocalModelTests: XCTestCase {
 
     func testLocalProviderKeepsTheStoredCloudKey() throws {
         try secrets.set(.llm, value: "sk-or-cloud-key")
-        serve(models: ["some-model"])
+        try serve(models: ["some-model"])
         XCTAssertEqual(harness.updateCredentials(["provider": "lmstudio", "baseURL": "http://localhost:5555/v1"]).0, 200)
         XCTAssertEqual(try harness.loadConfig().llmBaseURL, "http://localhost:5555/v1")
         XCTAssertEqual(try harness.loadConfig().model, "some-model")
         XCTAssertEqual(try secrets.get(.llm), "sk-or-cloud-key")
     }
 
-    func testLocalProviderRefusesRemoteAddressesAndEmptyServers() {
-        serve(models: [])
+    func testLocalProviderRefusesRemoteAddressesAndEmptyServers() throws {
+        try serve(models: [])
         XCTAssertEqual(harness.updateCredentials(["provider": "ollama", "baseURL": "http://example.com:11434/v1"]).0, 400)
         let (status, body) = harness.updateCredentials(["provider": "ollama"])
         XCTAssertEqual(status, 400)
         XCTAssertTrue((body["error"] as? String ?? "").contains("ollama pull"))
-        serve(models: nil)
+        try serve(models: nil)
         XCTAssertEqual(harness.updateCredentials(["provider": "ollama"]).0, 502)
     }
 
@@ -1124,7 +1123,7 @@ final class VMServerTests: XCTestCase {
     func testAChangeMadeWhileTheMacAsksIsKept() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("permissions-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let telegram = root.appendingPathComponent("telegram.json")
         let mac = root.appendingPathComponent("mac.json")
         var start = TelegramPermissions()
@@ -1192,11 +1191,11 @@ final class VMServerTests: XCTestCase {
 
     func testStoppingControlRemovesTheSocketSoTelegramSeesAQuitNotACrash() throws {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hq-\(UUID().uuidString.prefix(8))")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())")
         defer {
             for account in [PairingSeal.keyAccount, StateSeal.account] {
-                try? secrets.remove(account: account)
+                attempt("remove the item") { try secrets.remove(account: account) }
             }
         }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
@@ -1209,7 +1208,7 @@ final class VMServerTests: XCTestCase {
 
     func testStoppingTheVMDuringAPluginInstallEndsTheStartInsteadOfFailingThePlugin() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-stop-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil)
@@ -1234,7 +1233,7 @@ final class VMServerTests: XCTestCase {
 
     func testAVMThatCannotStartLeavesNothingRunning() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-nostart-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         try FileManager.default.createDirectory(at: harness.paths.vm, withIntermediateDirectories: true)
@@ -1257,7 +1256,7 @@ final class VMServerTests: XCTestCase {
 
     func testABootThatCannotStartDoesNotCountAsACrashedBoot() throws {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hm-\(UUID().uuidString.prefix(8))")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         defer { harness.stopControl() }
@@ -1285,7 +1284,7 @@ final class VMServerTests: XCTestCase {
         }
         let disk = try FileHandle(forReadingFrom: harness.paths.disk)
         XCTAssertEqual(try disk.read(upToCount: 20), Data("the agent's own disk".utf8), "the agent's disk is the one it had")
-        try? disk.close()
+        attempt("close a file") { try disk.close() }
         XCTAssertFalse(FileManager.default.fileExists(atPath: harness.paths.diskBackup.path))
         let done = expectation(description: "a fresh start ends")
         harness.run(fresh: true) { _ in done.fulfill() }
@@ -1295,7 +1294,7 @@ final class VMServerTests: XCTestCase {
 
     func testABatchInstallKeepsACancelForAnInstallStillWaiting() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-cancel-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let plugin = try XCTUnwrap(harness.resolvedPlugin(id: HarnessPlugins.toolboxId))
@@ -1311,7 +1310,7 @@ final class VMServerTests: XCTestCase {
 
     func testAFailureThatStopsTheVMIsStillShownAfterTheStop() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-giveup-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil)
@@ -1335,7 +1334,7 @@ final class VMServerTests: XCTestCase {
 
     func testASetupThatFailedAfterProvisioningRecoversWhenTheAgentComesUp() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-setupcard-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         harness.startSetup(plugins: [])
@@ -1359,7 +1358,7 @@ final class VMServerTests: XCTestCase {
 
     func testRestartNeverCutsOffRunningWorkAndCollapsesRequests() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-idle-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let lock = NSLock()
@@ -1398,7 +1397,7 @@ final class VMServerTests: XCTestCase {
 
     func testRestartWaitsUntilTheAgentIsIdle() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-idle-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let lock = NSLock()

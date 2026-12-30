@@ -30,7 +30,7 @@ final class GroupAttributionTests: XCTestCase {
     private func start(_ rig: Rig, _ keys: [String], remember: Bool = false) {
         for key in keys {
             DispatchQueue.global().async {
-                _ = try? rig.link.message(chat: key, text: "go", remember: remember, record: false, onDelta: { _ in }, onProgress: { _ in })
+                attempt("send a message") { _ = try rig.link.message(chat: key, text: "go", remember: remember, record: false, onDelta: { _ in }, onProgress: { _ in }) }
             }
         }
         XCTAssertTrue(GroupGates.until { keys.allSatisfy { rig.link.isRunning(chat: $0) } })
@@ -163,7 +163,7 @@ final class GroupAttributionTests: XCTestCase {
         }
         func answering(_ chat: String) {
             DispatchQueue.global().async {
-                _ = try? link.message(chat: chat, text: "go", remember: false, record: false, onDelta: { _ in }, onProgress: { _ in })
+                attempt("send a message") { _ = try link.message(chat: chat, text: "go", remember: false, record: false, onDelta: { _ in }, onProgress: { _ in }) }
             }
             XCTAssertTrue(GroupGates.until { link.isRunning(chat: chat) })
         }

@@ -4,7 +4,6 @@ import XCTest
 
 final class MediaWorkerTests: XCTestCase {
     private var worker: MediaWorker!
-
     private static var cli: URL {
         Bundle(for: MediaWorkerTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("agent-harness")
     }
@@ -64,7 +63,7 @@ final class MediaWorkerTests: XCTestCase {
         XCTAssertNil(worker.processIdentifier)
     }
 
-    func testAVideoGoesThroughTheWorkerAndReportsItsErrors() {
+    func testAVideoGoesThroughTheWorkerAndReportsItsErrors() throws {
         let missing = URL(fileURLWithPath: "/nonexistent/clip.mp4")
         guard case let .failure(error) = MediaAnalyzer.video(url: missing, frames: 2, timeout: 10, worker: worker) else {
             return XCTFail("a missing file fails")

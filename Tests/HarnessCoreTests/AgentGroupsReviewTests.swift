@@ -58,7 +58,7 @@ final class AgentGroupsReviewTests: XCTestCase {
 
     func testGroupIdsAreNeverReused() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("groups-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let agents = CustomAgents(url: nil, journal: Journal(url: nil))
         _ = try agents.create(name: "Kai", instructions: "x").get()
         let groups = AgentGroups(url: url, journal: Journal(url: nil), agents: agents)
@@ -82,7 +82,7 @@ final class AgentGroupsReviewTests: XCTestCase {
 
     func testPartialAvatarsDecodeWithoutLosingAgents() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("agents-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         try Data(#"[{"id": 1, "name": "Kai", "instructions": "x", "created": "2026-10-01T10:00:00Z", "avatar": {"emoji": "🐳"}}, {"id": 2, "name": "Mia", "instructions": "x", "created": "2026-10-01T10:00:00Z", "avatar": {"emoji": 5, "palette": "x", "shape": 99}}]"#.utf8).write(to: url)
         let agents = CustomAgents(url: url, journal: Journal(url: nil))
         XCTAssertEqual(agents.all.map(\.name), ["Kai", "Mia"])
@@ -122,7 +122,7 @@ final class AgentGroupsReviewTests: XCTestCase {
         let store2 = try groups.create(name: "Again", members: [kai.id]).get()
         let next = groupsRequest(server, "POST", "/v1/groups/message", ["chat": "777", "group": store2.id, "text": "plan"])
         XCTAssertTrue(next.body.contains("echo"), "a stop with no turn running doesn't silence the next turn: \(next.body)")
-        XCTAssertNil((next.body.split(separator: "\n").last.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any])?["stopped"])
+        XCTAssertNil((next.body.split(separator: "\n").last.flatMap { return try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any])?["stopped"])
     }
 
     func testNotesAreCappedAndAReseededMemberDropsGroupNotes() throws {

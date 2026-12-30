@@ -128,7 +128,7 @@ final class AgentUpdateTests: XCTestCase {
         var requests: [URLRequest] = []
         var answer: (Int, [String: String], Data, URL?)? = (200, ["ETag": "\"abc\""], Data(#"{"tag_name":"v0.22.7","target_commitish":"b200f5bc60e31588ba2cb60e288029c4a54ba5fa","html_url":"https://github.com/NousResearch/hermes-agent/releases/tag/v0.22.7","published_at":"2026-11-03T21:53:16Z","prerelease":false,"draft":false}"#.utf8), nil)
         let cache = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hermes-release-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: cache) }
+        defer { FileManager.default.removeIfPresent(at: cache) }
         let releases = HermesReleases(cacheURL: cache, fetch: { request in
             requests.append(request)
             if request.httpMethod == "HEAD" {
@@ -221,7 +221,7 @@ final class AgentUpdateTests: XCTestCase {
     func testAnUpdateNeverLiftsAnIntegrityBlock() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update-block.\(getpid())"))
         harness.handlesSignals = false
@@ -252,7 +252,7 @@ final class AgentUpdateTests: XCTestCase {
     func testRebuildingTheComputerLiftsTheIntegrityBlockTheOldVMRaised() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.rebuild-block.\(getpid())"))
         harness.handlesSignals = false
@@ -366,7 +366,7 @@ final class AgentUpdateTests: XCTestCase {
         XCTAssertEqual(driver.marks, 1, "and again once it finished, so what the old agent logged while it ran doesn't count")
 
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("log-scan-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let bin = root.appendingPathComponent("bin", isDirectory: true)
         let logs = root.appendingPathComponent("home/.hermes/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
@@ -425,7 +425,7 @@ final class AgentUpdateTests: XCTestCase {
         let locked = logs.appendingPathComponent("locked.log")
         try append("Traceback hidden\n", to: "locked.log")
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) } }
         XCTAssertEqual(try guest(HermesInstaller.logScanCommand), "", "a log that can't be read doesn't fail the update with its error message")
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
         try FileManager.default.removeItem(at: locked)
@@ -442,7 +442,7 @@ final class AgentUpdateTests: XCTestCase {
     func testAVersionThatFailedIsNotTriedAgainOnItsOwn() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update-failed.\(getpid())"))
         harness.handlesSignals = false
@@ -503,7 +503,7 @@ final class AgentUpdateTests: XCTestCase {
     func testAnUpdateSaysWhyItCantRunYet() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update-blocker.\(getpid())"))
         harness.handlesSignals = false
@@ -521,7 +521,7 @@ final class AgentUpdateTests: XCTestCase {
     func testTheUpdatedVersionIsRememberedForAResetVM() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        defer { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update.\(getpid())"))
         harness.handlesSignals = false

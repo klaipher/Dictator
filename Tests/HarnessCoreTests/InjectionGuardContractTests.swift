@@ -64,7 +64,7 @@ final class InjectionGuardTestsContract: XCTestCase {
                 return ["ok": false, "error": "python didn't start"]
             }
             input.fileHandleForWriting.write(try! JSONSerialization.data(withJSONObject: job))
-            try? input.fileHandleForWriting.close()
+            attempt("close a file") { try input.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             let line = String(decoding: data, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
@@ -76,7 +76,7 @@ final class InjectionGuardTestsContract: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("guardian-contract-\(UUID().uuidString)")
         let home = folder.appendingPathComponent("home")
         try FileManager.default.createDirectory(at: home.appendingPathComponent(".hermes"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         try Data("alias ll='ls -l'\n".utf8).write(to: home.appendingPathComponent(".bashrc"))
         try Data("model: x\n".utf8).write(to: home.appendingPathComponent(".hermes/config.yaml"))
         let broker = ActionBroker(journal: Journal(url: nil), timeouts: [:])

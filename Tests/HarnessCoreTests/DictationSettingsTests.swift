@@ -9,7 +9,7 @@ final class DictationSettingsTests: XCTestCase {
 
     private func temporaryFile() -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("dictation-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         return directory.appendingPathComponent("dictation.json")
     }
 

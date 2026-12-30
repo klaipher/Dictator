@@ -5,7 +5,7 @@ import XCTest
 final class EnterableDirectoryTests: XCTestCase {
     func testScratchDirectoriesStayEnterableUnderANarrowUmask() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("enterable-" + UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let previous = umask(0o177)
         defer { umask(previous) }
         for name in ["extract", "seed"] {

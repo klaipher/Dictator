@@ -624,9 +624,9 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         try GuestFiles.harnessMCP.write(to: scriptURL, atomically: true, encoding: .utf8)
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         close(listenFd)
-        try? FileManager.default.removeItem(at: scriptURL)
+        FileManager.default.removeIfPresent(at: scriptURL)
     }
 
     private func runServer(_ messages: [[String: Any]], service: String = "telegram", arguments: [String] = [], guestHome: URL? = nil) throws -> [[String: Any]] {
@@ -683,7 +683,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
 
     func testProjectsAreSentThroughGuestMCPByIdWithoutSource() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root.appendingPathComponent("widgets"), withIntermediateDirectories: true)
         let journal = Journal(url: nil)
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: journal, connect: FakeHermes().connect)
@@ -716,7 +716,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
 
     func testSavedWidgetSendAndResendThroughGuestMCP() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let folder = root.appendingPathComponent("widgets/calculator")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let source = try XCTUnwrap(LoomWidget.example("calculator"))
@@ -907,7 +907,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
 final class TelegramPermissionsTests: XCTestCase {
     func testEditsRoundTripInTheAppSchema() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("perm-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         var permissions = try TelegramPermissions.load(from: url)
         XCTAssertEqual(permissions, TelegramPermissions())
         try permissions.apply(["set", "read_messages", "allow"])

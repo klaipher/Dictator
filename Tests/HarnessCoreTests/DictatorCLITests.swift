@@ -205,7 +205,7 @@ final class DictatorMCPTests: XCTestCase {
     func testMCPReachesARealSetupScopedSocketAndIsRefusedEverythingElse() throws {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hm-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let socket = root.appendingPathComponent("a.sock")
         let server = ClientServer(socketURL: socket, hooks: ClientHooks(link: { nil }, status: { ["phase": "notProvisioned"] }), journal: Journal(url: nil))
         let routes = SetupRouteHook()

@@ -79,7 +79,7 @@ server.shutdown()
     private func run(_ mode: String) throws -> [String: Any] {
         let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("speech-download-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let script = folder.appendingPathComponent("speak.py")
         let driver = folder.appendingPathComponent("driver.py")
         try HarnessPlugins.speakScript.replacingOccurrences(of: "{__VOICES__}", with: "{}").write(to: script, atomically: true, encoding: .utf8)

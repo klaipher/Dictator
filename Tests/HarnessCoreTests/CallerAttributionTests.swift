@@ -11,7 +11,7 @@ final class CallerAttributionTests: XCTestCase {
         var ownerChat: String? {
             didSet {
                 if let ownerChat {
-                    _ = try? link.message(chat: ownerChat, text: "hello")
+                    attempt("send a message") { _ = try link.message(chat: ownerChat, text: "hello") }
                 }
             }
         }
@@ -267,7 +267,7 @@ with TemporaryDirectory() as root:
     private func holdTurn(_ key: String, in rig: Rig) {
         rig.hermes.hangs = { _ in true }
         DispatchQueue.global().async {
-            _ = try? rig.link.runDetached(key: key, text: "hello", timeout: 15, cancelKey: key, onProgress: { _ in })
+            attempt("run a detached turn") { _ = try rig.link.runDetached(key: key, text: "hello", timeout: 15, cancelKey: key, onProgress: { _ in }) }
         }
         XCTAssertTrue(GroupGates.until { rig.link.isRunning(chat: key) })
         addTeardownBlock { rig.link.cancel(chat: key) }
@@ -596,7 +596,7 @@ print("queued and bounded")
     func testTaintedEgressAsksEvenWithAnAlwaysAnswerOnDisk() throws {
         let rig = Rig()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let url = root.appendingPathComponent("remembered-answers.json")
         let stored = RememberedAnswers(url: url, journal: nil)
         let hosts = ["proxy.golang.org", "sum.golang.org", "registry.npmjs.org", "api.github.com"]
@@ -644,7 +644,7 @@ print("queued and bounded")
         let hooks = ["hook-1-5550001", "hook-2-5550001"]
         for key in hooks {
             DispatchQueue.global().async {
-                _ = try? link.message(chat: key, text: "go", remember: false, record: false, onDelta: { _ in }, onProgress: { _ in })
+                attempt("send a message") { _ = try link.message(chat: key, text: "go", remember: false, record: false, onDelta: { _ in }, onProgress: { _ in }) }
             }
         }
         XCTAssertTrue(GroupGates.until { hooks.allSatisfy { link.isRunning(chat: $0) } })
@@ -686,7 +686,7 @@ print("queued and bounded")
     func testTheGuestBridgeNamesTheProgramBehindEveryConnection() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bridge-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let bridge = folder.appendingPathComponent("bridge.py")
         try CallerBridge.script.write(to: bridge, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")

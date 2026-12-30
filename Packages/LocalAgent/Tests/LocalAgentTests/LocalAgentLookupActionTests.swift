@@ -30,25 +30,26 @@ extension EngineEnvironment {
 }
 
 final class LocalAgentLookupActionTests: LocalAgentTestCase {
-    private var environment: EngineEnvironment!
-    private var dispatcher: LocalAgentActionDispatcher!
-
+    private var _environment: EngineEnvironment?
+    private var environment: EngineEnvironment { get throws { try XCTUnwrap(_environment) } }
+    private var _dispatcher: LocalAgentActionDispatcher?
+    private var dispatcher: LocalAgentActionDispatcher { get throws { try XCTUnwrap(_dispatcher) } }
     private let news = LocalAgentChat(id: "-1009", title: "News", kind: .channel, username: "news", unread: nil)
     private let quiet = LocalAgentChat(id: "-1010", title: "Quiet", kind: .channel, username: "quiet", unread: nil)
     private let alice = LocalAgentChat(id: "5", title: "Alice", kind: .user, username: "alice", unread: nil)
     private let me = LocalAgentChat(id: "9", title: "Saved Messages", kind: .saved, username: nil, unread: nil)
 
-    override func setUp() {
-        environment = EngineEnvironment()
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
+    override func setUpWithError() throws {
+        _environment = EngineEnvironment()
+        _dispatcher = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false) })
     }
 
     private func perform(_ action: String, _ params: [String: Any], on dispatcher: LocalAgentActionDispatcher? = nil) throws -> [String: Any] {
         return try XCTUnwrap((dispatcher ?? self.dispatcher).perform(action: action, params: params).get() as? [String: Any])
     }
 
-    private func refused(_ action: String, _ params: [String: Any], file: StaticString = #filePath, line: UInt = #line) {
-        guard case .invalid = dispatcher.perform(action: action, params: params).failureValue else {
+    private func refused(_ action: String, _ params: [String: Any], file: StaticString = #filePath, line: UInt = #line) throws {
+        guard case .invalid = try dispatcher.perform(action: action, params: params).failureValue else {
             return XCTFail("\(action) \(params) should be refused as invalid", file: file, line: line)
         }
     }
@@ -60,10 +61,10 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
         XCTAssertFalse(String(describing: won.fields).contains("SECRET-SLUG-42"), "the won gift link is never passed on")
         var fields = won.fields
         fields["prize"] = "Telegram Premium for 3 months each"
-        environment.giveawayFacts = LocalAgentPeopleFacts(fields: fields, people: ["admin_of": quiet], lists: ["channels": [news, quiet]])
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@quiet"]) })
+        try environment.giveawayFacts = LocalAgentPeopleFacts(fields: fields, people: ["admin_of": quiet], lists: ["channels": [news, quiet]])
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@quiet"]) })
         let status = try perform("giveaway_status", ["chat": "-1001234", "message_id": 42], on: guarded)
-        XCTAssertEqual(environment.calls.last, "giveaway -1001234 42")
+        XCTAssertEqual(try environment.calls.last, "giveaway -1001234 42")
         XCTAssertEqual(status["your_status"] as? String, "won Telegram Premium")
         let channels = try XCTUnwrap(status["channels"] as? [[String: Any]])
         XCTAssertEqual(channels.map { $0["id"] as? String }, ["-1009"])
@@ -75,7 +76,7 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
 
         var scoped = LocalAgentPermissions(fullAccess: false)
         scoped.allowedChats = ["-1001234"]
-        let folder = LocalAgentActionDispatcher(environment: environment, permissions: { scoped })
+        let folder = LocalAgentActionDispatcher(environment: try environment, permissions: { scoped })
         let open = try perform("giveaway_status", ["chat": "-1001234", "message_id": 42], on: folder)
         XCTAssertEqual((open["channels"] as? [[String: Any]])?.count, 2, "a folder-scoped agent still sees the channels a giveaway names")
         XCTAssertNil(open["channels_hidden"])
@@ -84,15 +85,15 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
         XCTAssertNotNil(admin.adminOf)
         XCTAssertEqual(admin.fields["state"] as? String, "running")
 
-        refused("giveaway_status", ["chat": "-1001234", "message_id": NSNumber(value: 9_999_999_999)])
-        refused("giveaway_status", ["chat": "-1001234"])
-        refused("giveaway_status", ["chat": "@alice", "message_id": 1])
-        environment.titleFallback["@quiet"] = quiet
-        XCTAssertEqual(environment.resolveChat("@quiet"), quiet)
+        try refused("giveaway_status", ["chat": "-1001234", "message_id": NSNumber(value: 9_999_999_999)])
+        try refused("giveaway_status", ["chat": "-1001234"])
+        try refused("giveaway_status", ["chat": "@alice", "message_id": 1])
+        try environment.titleFallback["@quiet"] = quiet
+        XCTAssertEqual(try environment.resolveChat("@quiet"), quiet)
         guard case .blocked = guarded.perform(action: "giveaway_status", params: ["chat": "@quiet", "message_id": 1]).failureValue else {
             return XCTFail("a giveaway in a blocked channel isn't read")
         }
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testGiftCodeInfoTakesCodesAndLinksAndRedactsPeople() throws {
@@ -115,18 +116,18 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
         XCTAssertNil(LocalAgentActionDispatcher.giftCodeSlug(42))
         XCTAssertNil(LocalAgentActionDispatcher.giftCodeSlug(""))
 
-        environment.giftFacts = LocalAgentPeopleFacts(fields: ["prize": "Telegram Premium for 6 months", "used": false], people: ["from": alice, "for": me])
+        try environment.giftFacts = LocalAgentPeopleFacts(fields: ["prize": "Telegram Premium for 6 months", "used": false], people: ["from": alice, "for": me])
         let open = try perform("gift_code_info", ["code": "https://t.me/giftcode/abc"])
-        XCTAssertEqual(environment.calls.last, "gift abc")
+        XCTAssertEqual(try environment.calls.last, "gift abc")
         XCTAssertEqual((open["from"] as? [String: Any])?["id"] as? String, "5")
         XCTAssertEqual(open["for"] as? String, "me")
         XCTAssertEqual(open["used"] as? Bool, false)
 
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["5"]) })
         XCTAssertEqual(try perform("gift_code_info", ["code": "abc"], on: guarded)["from"] as? String, "hidden")
-        refused("gift_code_info", ["code": "bad code!"])
-        refused("gift_code_info", [:])
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        try refused("gift_code_info", ["code": "bad code!"])
+        try refused("gift_code_info", [:])
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testCollectibleInfoChecksInputAndSaysWhenTelegramReturnedNothing() throws {
@@ -141,52 +142,52 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
         XCTAssertNil(LocalAgentActionDispatcher.collectiblePhone("+888٠١٢٣٤٥٦٧"))
 
         let unknown = try perform("collectible_info", ["username": "@durov"])
-        XCTAssertEqual(environment.calls.last, "collectible durov -")
+        XCTAssertEqual(try environment.calls.last, "collectible durov -")
         XCTAssertEqual(unknown["collectible"] as? String, "unknown")
 
-        environment.collectible = LocalAgentCollectible(purchaseDate: 1_700_000_000, currency: "USD", amount: 12_345, cryptoCurrency: "TON", cryptoAmount: 2_500_000_000, url: "https://fragment.com/username/durov")
+        try environment.collectible = LocalAgentCollectible(purchaseDate: 1_700_000_000, currency: "USD", amount: 12_345, cryptoCurrency: "TON", cryptoAmount: 2_500_000_000, url: "https://fragment.com/username/durov")
         let sold = try perform("collectible_info", ["phone": "+888 0123 4567"])
-        XCTAssertEqual(environment.calls.last, "collectible - 88801234567")
+        XCTAssertEqual(try environment.calls.last, "collectible - 88801234567")
         XCTAssertEqual(sold["collectible"] as? Bool, true)
         XCTAssertEqual((sold["price"] as? [String: Any])?["amount"] as? Double, 123.45)
         XCTAssertEqual((sold["crypto_price"] as? [String: Any])?["amount"] as? Double, 2.5)
         XCTAssertEqual(sold["fragment_url"] as? String, "https://fragment.com/username/durov")
-        environment.collectible?.url = "javascript:alert(1)"
+        try environment.collectible?.url = "javascript:alert(1)"
         XCTAssertNil(try perform("collectible_info", ["phone": "+88801234567"])["fragment_url"])
         XCTAssertEqual(LocalAgentActionDispatcher.moneyJSON(500, currency: "jpy")["amount"] as? Double, 500)
 
-        refused("collectible_info", [:])
-        refused("collectible_info", ["username": "@durov", "phone": "+88801234567"])
-        refused("collectible_info", ["phone": "+15550100"])
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@Durov"]) })
+        try refused("collectible_info", [:])
+        try refused("collectible_info", ["username": "@durov", "phone": "+88801234567"])
+        try refused("collectible_info", ["phone": "+15550100"])
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@Durov"]) })
         guard case .blocked = guarded.perform(action: "collectible_info", params: ["username": "durov"]).failureValue else {
             return XCTFail("a username on the blocklist isn't looked up")
         }
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testPostAuthorSaysWhenAPostIsUnsigned() throws {
-        environment.authorFacts = LocalAgentPeopleFacts(fields: ["signature": "Anna"], people: ["author": alice])
+        try environment.authorFacts = LocalAgentPeopleFacts(fields: ["signature": "Anna"], people: ["author": alice])
         let signed = try perform("post_author", ["chat": "-1001234", "message_id": 7])
-        XCTAssertEqual(environment.calls.last, "author -1001234 7")
+        XCTAssertEqual(try environment.calls.last, "author -1001234 7")
         XCTAssertEqual(signed["signed"] as? Bool, true)
         XCTAssertEqual(signed["signature"] as? String, "Anna")
         XCTAssertEqual((signed["author"] as? [String: Any])?["id"] as? String, "5")
 
-        let guarded = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@alice"]) })
+        let guarded = LocalAgentActionDispatcher(environment: try environment, permissions: { LocalAgentPermissions(fullAccess: false, blockedChats: ["@alice"]) })
         let redacted = try perform("post_author", ["chat": "-1001234", "message_id": 7], on: guarded)
         XCTAssertEqual(redacted["author"] as? String, "hidden")
         XCTAssertNil(redacted["signature"], "a signature next to a hidden author would name them")
 
-        environment.authorFacts = LocalAgentPeopleFacts(fields: ["forwarded_signature": "Anna"], people: ["forwarded_from": alice])
+        try environment.authorFacts = LocalAgentPeopleFacts(fields: ["forwarded_signature": "Anna"], people: ["forwarded_from": alice])
         XCTAssertNil(try perform("post_author", ["chat": "-1001234", "message_id": 7], on: guarded)["forwarded_signature"])
         XCTAssertEqual(try perform("post_author", ["chat": "-1001234", "message_id": 7])["forwarded_signature"] as? String, "Anna")
 
-        environment.authorFacts = LocalAgentPeopleFacts()
+        try environment.authorFacts = LocalAgentPeopleFacts()
         let unsigned = try perform("post_author", ["chat": "-1001234", "message_id": 7])
         XCTAssertEqual(unsigned["signed"] as? Bool, false)
-        refused("post_author", ["chat": "-1001234", "message_id": -1])
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        try refused("post_author", ["chat": "-1001234", "message_id": -1])
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testAccountCheckupShowsFlagsNeverSecrets() throws {
@@ -215,12 +216,12 @@ final class LocalAgentLookupActionTests: LocalAgentTestCase {
         XCTAssertNil(off["recovery_email"])
         XCTAssertEqual(off["unknown"] as? [String], ["active_sessions", "privacy"])
 
-        environment.twoStep = nil
+        try environment.twoStep = nil
         let unanswered = try perform("account_checkup", [:])
-        XCTAssertEqual(environment.calls.last, "two-step")
+        XCTAssertEqual(try environment.calls.last, "two-step")
         XCTAssertEqual(unanswered["unknown"] as? [String], ["two_step_verification", "active_sessions", "privacy"])
         XCTAssertNil(unanswered["two_step_verification"], "an unanswered check is never reported as off")
-        XCTAssertTrue(environment.confirmations.isEmpty)
+        XCTAssertTrue(try environment.confirmations.isEmpty)
     }
 
     func testCatalogReadsAllowWithoutAsking() {

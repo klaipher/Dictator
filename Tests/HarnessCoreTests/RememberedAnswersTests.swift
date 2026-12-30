@@ -3,14 +3,13 @@ import XCTest
 
 final class RememberedAnswersTests: XCTestCase {
     private var directory: URL!
-
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("remembered-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
     }
 
     private var url: URL {

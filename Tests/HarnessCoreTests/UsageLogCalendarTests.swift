@@ -58,7 +58,7 @@ final class UsageLogCalendarTests: XCTestCase {
     func testDigestsGroupPreviouslyStoredEventsInUnsortedDayOrder() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let url = directory.appendingPathComponent("usage.json")
         let formatter = ISO8601DateFormatter()
         let today = try XCTUnwrap(formatter.date(from: "2025-04-04T00:00:00Z"))

@@ -85,8 +85,8 @@ final class LocalAgentBirthdayTests: LocalAgentTestCase {
         return LocalAgentChat(id: name, title: name, kind: .user, username: nil, unread: 0)
     }
 
-    func testUpcomingBirthdaysAreSoonestFirstAndRollOverTheYear() {
-        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 15))!
+    func testUpcomingBirthdaysAreSoonestFirstAndRollOverTheYear() throws {
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 15)))
         let list = [
             LocalAgentBirthday(chat: person("Jan"), day: 2, month: 1, year: 1990),
             LocalAgentBirthday(chat: person("Today"), day: 30, month: 12, year: nil),
@@ -106,11 +106,11 @@ final class LocalAgentBirthdayTests: LocalAgentTestCase {
 }
 
 final class LocalAgentReadByDateTests: LocalAgentTestCase {
-    func testADayEndsAtLocalMidnightAndAnInstantIsKeptAsIs() {
+    func testADayEndsAtLocalMidnightAndAnInstantIsKeptAsIs() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Moscow")!
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Moscow"))
         let end = LocalAgentActionDispatcher.endOfDay("2026-03-03", calendar: calendar)
-        XCTAssertEqual(end, Int32(calendar.date(from: DateComponents(year: 2026, month: 3, day: 4))!.timeIntervalSince1970))
+        XCTAssertEqual(end, Int32(saturating: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 4))).timeIntervalSince1970))
         XCTAssertEqual(LocalAgentActionDispatcher.endOfDay(1_700_000_000), 1_700_000_000)
         XCTAssertNil(LocalAgentActionDispatcher.endOfDay("someday"))
     }
@@ -118,7 +118,7 @@ final class LocalAgentReadByDateTests: LocalAgentTestCase {
     func testReadingADayStartsAtThatDaysLastMessages() throws {
         let environment = FakeEnvironment()
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions() })
-        let day = calendarDay(1_700_000_000)
+        let day = try calendarDay(1_700_000_000)
         let found = try dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": day, "limit": 5]).get() as? [String: Any]
         let ids = (found?["messages"] as? [[String: Any]])?.compactMap { $0["id"] as? Int }
         XCTAssertEqual(ids, [25, 26, 27, 28, 29], "the messages before the first one of the next day")
@@ -135,7 +135,7 @@ final class LocalAgentReadByDateTests: LocalAgentTestCase {
         environment.dayAnchor = nil
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions() })
         environment.cutChats = ["1"]
-        let past = dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": calendarDay(1_700_000_000 - 86400), "limit": 5])
+        let past = dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": try calendarDay(1_700_000_000 - 86400), "limit": 5])
         XCTAssertEqual(past.failureValue, .failed(LocalAgentActionDispatcher.dayNotFound), "the chat has newer messages and its older ones didn't load, so where that day ends was simply not found")
         environment.cutChats = []
         let before = try dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": calendarDay(1_700_000_000 - 86400), "limit": 5]).get() as? [String: Any]
@@ -143,7 +143,7 @@ final class LocalAgentReadByDateTests: LocalAgentTestCase {
         let latest = try dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": calendarDay(1_700_000_000), "limit": 5]).get() as? [String: Any]
         XCTAssertEqual((latest?["messages"] as? [[String: Any]])?.compactMap { $0["id"] as? Int }, [36, 37, 38, 39, 40], "nothing was written after that day, so its messages are the latest ones")
         environment.unsent = true
-        let unsent = dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": calendarDay(1_700_000_000 - 86400), "limit": 5])
+        let unsent = dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": try calendarDay(1_700_000_000 - 86400), "limit": 5])
         XCTAssertEqual(unsent.failureValue, .failed(LocalAgentActionDispatcher.dayBehindUnsent), "a page of nothing but messages that were never sent says nothing about the day, and nothing sent was read")
     }
 
@@ -152,7 +152,7 @@ final class LocalAgentReadByDateTests: LocalAgentTestCase {
         var permissions = LocalAgentPermissions()
         permissions.maxMessages = 100
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { permissions })
-        let before = calendarDay(1_700_000_000 - 86400)
+        let before = try calendarDay(1_700_000_000 - 86400)
         environment.upgradedChats = ["1"]
         environment.dayAnchor = nil
         XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "1", "date": before, "limit": 5]).failureValue, .failed(TelegramAgentEnvironment.earlierInOldGroup), "the read back stopped at the first message of the new group; that day's messages are in the old one")
@@ -247,9 +247,9 @@ final class LocalAgentReadByDateTests: LocalAgentTestCase {
         XCTAssertNil(none["next_before"])
     }
 
-    private func calendarDay(_ timestamp: TimeInterval) -> String {
+    private func calendarDay(_ timestamp: TimeInterval) throws -> String {
         let components = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: timestamp))
-        return String(format: "%04d-%02d-%02d", components.year!, components.month!, components.day!)
+        return String(format: "%04d-%02d-%02d", try XCTUnwrap(components.year), try XCTUnwrap(components.month), try XCTUnwrap(components.day))
     }
 }
 
@@ -1079,7 +1079,7 @@ final class LocalAgentChatFocusTests: LocalAgentTestCase {
         let atDay = try XCTUnwrap(dispatcher.perform(action: "open_chat", params: ["chat": "1", "date": "2026-10-27"]).get() as? [String: Any])
         XCTAssertEqual(atDay["message_id"] as? Int, 501)
         let localMidnight = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 27)))
-        XCTAssertEqual(environment.dateLookups, [Int32(localMidnight.timeIntervalSince1970)], "a day is the user's local day")
+        XCTAssertEqual(environment.dateLookups, [Int32(saturating: localMidnight.timeIntervalSince1970)], "a day is the user's local day")
         XCTAssertEqual(environment.focusedChats.map(\.1), [42, 501])
 
         guard case .failure(.invalid) = dispatcher.perform(action: "open_chat", params: ["chat": "1", "date": "2099-01-01"]) else {

@@ -6,17 +6,18 @@ import XCTest
 @testable import LocalAgent
 
 final class DictatorAssetsTests: LocalAgentTestCase {
-    private var root: URL!
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
     private let key = Curve25519.Signing.PrivateKey()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dictator-assets-\(UUID().uuidString)", isDirectory: true)
+        _root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dictator-assets-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: try root)
         try super.tearDownWithError()
     }
 
@@ -29,7 +30,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
     }
 
     private func pack(name: String, files: [String: Data]) throws -> (archive: URL, manifest: DictatorAssetManifest) {
-        let source = root.appendingPathComponent("source-\(UUID().uuidString)", isDirectory: true)
+        let source = try root.appendingPathComponent("source-\(UUID().uuidString)", isDirectory: true)
         var entries: [DictatorAssetFile] = []
         for (path, data) in files.sorted(by: { $0.key < $1.key }) {
             let url = source.appendingPathComponent(path)
@@ -38,7 +39,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
             entries.append(DictatorAssetFile(path: path, bytes: Int64(data.count), sha256: digest(data)))
         }
         let fingerprint = try XCTUnwrap(DictatorAssets.fingerprint(entries))
-        let archive = root.appendingPathComponent(DictatorAssets.archiveName(name: name, fingerprint: fingerprint))
+        let archive = try root.appendingPathComponent(DictatorAssets.archiveName(name: name, fingerprint: fingerprint))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
         process.arguments = ["-c", "-f", archive.path, "-C", source.path] + entries.map(\.path)
@@ -49,7 +50,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
         return (archive, manifest)
     }
 
-    private func json(_ manifest: DictatorAssetManifest, extra: [String: Any] = [:]) -> Data {
+    private func json(_ manifest: DictatorAssetManifest, extra: [String: Any] = [:]) throws -> Data {
         var object: [String: Any] = [
             "name": manifest.name,
             "fingerprint": manifest.fingerprint,
@@ -58,7 +59,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
             "archive": ["name": manifest.archive.path, "bytes": manifest.archive.bytes, "sha256": manifest.archive.sha256]
         ]
         extra.forEach { object[$0.key] = $0.value }
-        return try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) + Data("\n".utf8)
+        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) + Data("\n".utf8)
     }
 
     private func signed(_ content: Data, with signer: Curve25519.Signing.PrivateKey? = nil, length: Int? = nil) throws -> Data {
@@ -68,7 +69,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
 
     func testOnlyAManifestSignedWithTheUpdateKeyIsRead() throws {
         let (_, manifest) = try pack(name: "golden-base", files: ["dictator-arm64.raw.zst": Data("disk".utf8), "inputs.json": Data("[]".utf8)])
-        let content = json(manifest, extra: ["rawBytes": 17179869184, "baseFingerprint": NSNull()])
+        let content = try json(manifest, extra: ["rawBytes": 17179869184, "baseFingerprint": NSNull()])
         XCTAssertEqual(DictatorAssetManifest(signed: try signed(content), publicKey: publicKey), manifest)
         XCTAssertNil(DictatorAssetManifest(signed: content, publicKey: publicKey), "an unsigned manifest is never parsed")
         XCTAssertNil(DictatorAssetManifest(signed: try signed(content, with: Curve25519.Signing.PrivateKey()), publicKey: publicKey), "another key's signature is refused")
@@ -104,7 +105,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
     func testTelegramStoresTheVerifiedPairWithoutUnpackingIt() throws {
         let (archive, manifest) = try pack(name: "memory-pack", files: ["payload.tar.xz": Data(repeating: 7, count: 4096), "install.sh": Data("true".utf8)])
         let manifestData = try signed(json(manifest))
-        let folder = root.appendingPathComponent("assets", isDirectory: true)
+        let folder = try root.appendingPathComponent("assets", isDirectory: true)
         let old = folder.appendingPathComponent("memory-pack/fedcba9876543210", isDirectory: true)
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
         let placed = try DictatorAssets.place(archive: archive, manifestData: manifestData, manifest: manifest, into: folder).get()
@@ -123,7 +124,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
     func testADamagedArchiveOrManifestNeverReachesDictator() throws {
         let (archive, manifest) = try pack(name: "toolbox-pack", files: ["payload.tar.xz": Data("tools".utf8)])
         let manifestData = try signed(json(manifest))
-        let folder = root.appendingPathComponent("assets", isDirectory: true)
+        let folder = try root.appendingPathComponent("assets", isDirectory: true)
         let original = try Data(contentsOf: archive)
         var bytes = original
         bytes[bytes.count - 1] ^= 1
@@ -145,12 +146,12 @@ final class DictatorAssetsTests: LocalAgentTestCase {
     func testFilesTheEncryptedMediaBoxHoldsAreReadAndPlacedDecrypted() throws {
         let (archive, manifest) = try pack(name: "golden-base", files: ["dictator-arm64.raw.zst": Data(repeating: 5, count: 300_000), "inputs.json": Data("[]".utf8)])
         let manifestData = try signed(json(manifest))
-        let media = root.appendingPathComponent("media", isDirectory: true)
+        let media = try root.appendingPathComponent("media", isDirectory: true)
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
         let mediaBox = MediaBox(basePath: media.path, isMainProcess: true)
         var keyBytes = Data(count: 32)
         for index in 0 ..< 32 {
-            keyBytes[index] = UInt8(index * 7 % 251)
+            keyBytes[index] = UInt8(clamping: index * 7 % 251)
         }
         mediaBox.configureEncryption(key: try XCTUnwrap(MediaBoxEncryptionKey(id: 7, key: keyBytes)))
         mediaBox.encryptWrites = true
@@ -173,7 +174,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
         XCTAssertNotEqual(try Data(contentsOf: URL(fileURLWithPath: storedManifest.storagePath)), manifestData, "the media box keeps it encrypted on disk")
         XCTAssertNil(DictatorAssetManifest(signed: try Data(contentsOf: URL(fileURLWithPath: storedManifest.storagePath)), publicKey: publicKey), "the raw cache file is never what was posted")
         XCTAssertEqual(DictatorAssetManifest(signed: try XCTUnwrap(storedManifest.read()), publicKey: publicKey), manifest)
-        let folder = root.appendingPathComponent("assets", isDirectory: true)
+        let folder = try root.appendingPathComponent("assets", isDirectory: true)
         XCTAssertEqual(DictatorAssets.place(archive: URL(fileURLWithPath: storedArchive.storagePath), manifestData: manifestData, manifest: manifest, into: folder), .failure(.damaged), "copying the cache file would place ciphertext")
         let placed = try DictatorAssets.place(manifestData: manifestData, manifest: manifest, into: folder) { storedArchive.export(to: $0.path) }.get()
         XCTAssertEqual(try Data(contentsOf: placed.appendingPathComponent(manifest.archive.path)), try Data(contentsOf: archive))
@@ -181,7 +182,7 @@ final class DictatorAssetsTests: LocalAgentTestCase {
     }
 
     func testHashingABigArchiveKeepsTelegramsMemoryFlat() throws {
-        let big = root.appendingPathComponent("big.tar")
+        let big = try root.appendingPathComponent("big.tar")
         XCTAssertTrue(FileManager.default.createFile(atPath: big.path, contents: nil))
         let handle = try FileHandle(forWritingTo: big)
         try handle.truncate(atOffset: 384 << 20)

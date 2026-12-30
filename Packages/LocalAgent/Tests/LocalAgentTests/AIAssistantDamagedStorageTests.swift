@@ -10,7 +10,7 @@ final class AIAssistantDamagedStorageTests: LocalAgentTestCase {
         super.setUp()
         directory = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("damaged-storage-\(UUID().uuidString)", isDirectory: true)
         AIAssistantTestStorage.configure(directory)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         AIAssistantStorageLog.setSink { [weak self] text in
             guard let self else {
                 return
@@ -24,7 +24,7 @@ final class AIAssistantDamagedStorageTests: LocalAgentTestCase {
     override func tearDown() {
         AIAssistantHistory.flushAll()
         AIAssistantStorageLog.setSink { _ in }
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
         super.tearDown()
     }
 
@@ -321,7 +321,7 @@ final class AIAssistantDamagedStorageTests: LocalAgentTestCase {
         try JSONSerialization.data(withJSONObject: stored).writeAssistantFixture(to: file)
         let damaged = try Data(assistantContentsOf: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) } }
 
         let reopened = AIAssistantConversations(directory: directory)
         XCTAssertEqual(names("conversations.damaged-"), [])
@@ -331,7 +331,7 @@ final class AIAssistantDamagedStorageTests: LocalAgentTestCase {
     }
 
     private func takeEveryCopyName(of name: String) throws -> [URL] {
-        let now = Int(Date().timeIntervalSince1970)
+        let now = Int(saturating: Date().timeIntervalSince1970)
         var taken: [URL] = []
         for stamp in now ... now + 5 {
             for index in 0 ..< 10 {
@@ -374,7 +374,7 @@ final class AIAssistantDamagedStorageTests: LocalAgentTestCase {
         let garbage = Data("{\"this is\": not a history".utf8)
         try garbage.writeAssistantFixture(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+        defer { attempt("set file attributes") { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) } }
 
         let history = AIAssistantHistory(directory: directory)
         XCTAssertTrue(history.records.isEmpty)

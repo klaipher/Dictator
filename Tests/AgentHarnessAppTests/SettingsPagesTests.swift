@@ -129,7 +129,7 @@ final class SettingsPagesTests: XCTestCase {
         let controller = HarnessController.preview(SettingsPagesTests.states[0].1)
         XCTAssertFalse(controller.isRunning)
         let client = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: client) }
+        defer { FileManager.default.removeIfPresent(at: client) }
         let integrations = Integrations(url: nil, journal: Journal(url: nil), googleConfigured: {
             GoogleOAuthClient.load(file: nil, bundledFile: nil, environment: ["DICTATOR_GOOGLE_OAUTH_CLIENT_FILE": client.path]) != nil
         })

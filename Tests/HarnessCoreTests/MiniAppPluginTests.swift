@@ -55,7 +55,7 @@ final class MiniAppPluginTests: XCTestCase {
 
     func testADefaultPluginStaysRemovedOnceTheUserRemovesIt() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-integrations-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let integrations = Integrations(url: url, journal: Journal(url: nil))
         XCTAssertEqual(integrations.pendingDefaults().map(\.id), [GuestMiniApps.pluginId])
         integrations.markInstalled(GuestMiniApps.pluginId, true)
@@ -67,7 +67,7 @@ final class MiniAppPluginTests: XCTestCase {
         integrations.markInstalled(GuestMiniApps.pluginId, false)
         XCTAssertEqual(integrations.pendingDefaults().map(\.id), [GuestMiniApps.pluginId], "installing it again by hand makes it a default again")
         let legacy = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-legacy-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: legacy) }
+        defer { FileManager.default.removeIfPresent(at: legacy) }
         try Data(#"{"custom": [], "installed": {"weather": "2026-11-01T10:00:00Z"}}"#.utf8).write(to: legacy)
         let old = Integrations(url: legacy, journal: Journal(url: nil))
         XCTAssertNotNil(old.installedAt("weather"), "a file from before defaults still loads")
@@ -76,7 +76,7 @@ final class MiniAppPluginTests: XCTestCase {
 
     func testSetupWritesTheHelperAndAnOwnerOnlyTemplate() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("miniapp-home-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
+        defer { FileManager.default.removeIfPresent(at: home) }
         let offline = try recipe.setup.components(separatedBy: "\n").filter { !$0.hasPrefix("npm ") && !$0.contains("nodejs.org") }.joined(separator: "\n")
         let (status, output) = try run(["env", "HOME=\(home.path)", "bash", "-e"], input: offline)
         XCTAssertEqual(status, 0, output)

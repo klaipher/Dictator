@@ -17,7 +17,7 @@ final class AddonProfilesTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("Xcode.app"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("Figma.app"), withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let found = AddonProfiles.detected(applications: [folder])
         XCTAssertEqual(found.map(\.profile), ["apple", "design"])
         XCTAssertEqual(found.first?.app, "Xcode")
@@ -89,7 +89,7 @@ final class XcodeWorkspaceLookupTests: XCTestCase {
 final class MacRuntimeResolutionTests: XCTestCase {
     func testAProgramOnThePathIsUsedAsIsAndNothingIsInstalled() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("runtimes-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let npx = folder.appendingPathComponent("npx")
         try Data("#!/bin/sh\n".utf8).write(to: npx)

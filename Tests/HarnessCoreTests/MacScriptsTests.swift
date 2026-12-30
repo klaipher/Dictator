@@ -89,7 +89,7 @@ final class MacScriptsTests: XCTestCase {
 
     func testPermissionsFileRoundTripAndFailClosed() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("mac-permissions-\(getpid()).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         XCTAssertEqual(try MacPermissions.load(from: url), MacPermissions())
         var permissions = MacPermissions()
         try permissions.apply(["set", "open_link", "deny"])
@@ -162,7 +162,7 @@ final class MacScriptsTests: XCTestCase {
         let executor = OsascriptExecutor()
         let source = "on run argv\nreturn ((count of argv) as text) & \"|\" & (item 1 of argv) & \"|\" & (item 2 of argv)\nend run"
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("osascript-injection-\(getpid())")
-        defer { try? FileManager.default.removeItem(at: marker) }
+        defer { FileManager.default.removeIfPresent(at: marker) }
         let injected = "property p : (do shell script \"touch \(marker.path)\")"
         for (first, second) in [("-e", injected), ("--", "-"), ("-l", "-s"), ("-e " + injected, "x")] {
             XCTAssertEqual(executor.run(source: source, arguments: [first, second], timeout: 20), .success("2|\(first)|\(second)"), first)
@@ -186,7 +186,7 @@ final class MacScriptsTests: XCTestCase {
                 continue
             }
             let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("\(script.name)-\(getpid()).scpt")
-            defer { try? FileManager.default.removeItem(at: output) }
+            defer { FileManager.default.removeIfPresent(at: output) }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
             process.arguments = ["-e", source, "-o", output.path]
@@ -199,7 +199,7 @@ final class MacScriptsTests: XCTestCase {
 
     func testAppReceivesTheTelegramPolicyWithEachAction() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("telegram-permissions-\(getpid()).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         var permissions = TelegramPermissions()
         try permissions.apply(["block", "@bank"])
         try permissions.apply(["set", "read_messages", "deny"])

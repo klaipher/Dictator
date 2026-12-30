@@ -20,12 +20,12 @@ final class KeychainPinningTests: XCTestCase {
         verifiedCode = KeychainOwnership.verifiesOwnerCode
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         KeychainOwnership.verifiesOwnerCode = verifiedCode
         SecKeychainSetUserInteractionAllowed(interactionWasAllowed.boolValue)
         keychains.forEach { SecKeychainDelete($0) }
         keychains = []
-        try? FileManager.default.removeItem(at: folder)
+        FileManager.default.removeIfPresent(at: folder)
     }
 
     private func searchList() -> [String] {
@@ -110,7 +110,7 @@ final class KeychainPinningTests: XCTestCase {
         process.arguments = arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        try? process.run()
+        attempt("start a process") { try process.run() }
         process.waitUntilExit()
         return process.terminationStatus
     }
@@ -212,10 +212,10 @@ final class SealReviewAttackTests: XCTestCase {
         store = FakeSealStore()
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         harnesses.forEach { $0.stopSealing() }
         harnesses = []
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func launch() throws -> Harness {
@@ -247,7 +247,7 @@ final class SealReviewAttackTests: XCTestCase {
             permissions.blockedChats = ["@bank"]
             permissions.enabled = false
         }
-        try? FileManager.default.removeItem(at: root.appendingPathComponent("seals/sealed"))
+        FileManager.default.removeIfPresent(at: root.appendingPathComponent("seals/sealed"))
         try loosen(harness)
         harness.stopSealing()
         try JSONSerialization.data(withJSONObject: TelegramPermissions().json).write(to: harness.paths.telegramPermissions)

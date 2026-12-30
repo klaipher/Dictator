@@ -2,15 +2,15 @@ import XCTest
 @testable import HarnessCore
 
 final class PrivateFilesTests: XCTestCase {
-    private var root: URL!
-
+    private var _root: URL?
+    private var root: URL { get throws { try XCTUnwrap(_root) } }
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("private-files-\(UUID().uuidString)", isDirectory: true)
+        _root = FileManager.default.temporaryDirectory.appendingPathComponent("private-files-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try root)
     }
 
     private func mode(_ url: URL) -> Int? {
@@ -18,13 +18,13 @@ final class PrivateFilesTests: XCTestCase {
     }
 
     func testPrepareClosesTheDataFolderToOtherUsers() throws {
-        XCTAssertEqual(mode(root), 0o755)
+        XCTAssertEqual(mode(try root), 0o755)
         try HarnessPaths(root: root).prepare()
-        XCTAssertEqual(mode(root), 0o700)
+        XCTAssertEqual(mode(try root), 0o700)
     }
 
-    func testAnExistingJournalAndItsRotatedCopyBecomePrivate() {
-        let url = root.appendingPathComponent("journal.log")
+    func testAnExistingJournalAndItsRotatedCopyBecomePrivate() throws {
+        let url = try root.appendingPathComponent("journal.log")
         FileManager.default.createFile(atPath: url.path, contents: Data("old\n".utf8), attributes: [.posixPermissions: 0o644])
         FileManager.default.createFile(atPath: Journal.previous(url).path, contents: Data("older\n".utf8), attributes: [.posixPermissions: 0o644])
         let journal = Journal(url: url)
@@ -33,8 +33,8 @@ final class PrivateFilesTests: XCTestCase {
         withExtendedLifetime(journal) {}
     }
 
-    func testANewJournalAndTheOneItRotatesAwayArePrivate() {
-        let url = root.appendingPathComponent("journal.log")
+    func testANewJournalAndTheOneItRotatesAwayArePrivate() throws {
+        let url = try root.appendingPathComponent("journal.log")
         FileManager.default.createFile(atPath: url.path, contents: Data(repeating: 0x61, count: 64), attributes: [.posixPermissions: 0o644])
         let journal = Journal(url: url, maxBytes: 8)
         XCTAssertEqual(mode(url), 0o600)

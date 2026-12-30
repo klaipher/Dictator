@@ -2,19 +2,20 @@ import XCTest
 @testable import LocalAgent
 
 final class LocalAgentLockPolicyTests: LocalAgentTestCase {
-    private var suiteName: String!
-    private var defaults: UserDefaults!
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "LocalAgentLockPolicyTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+    private var _suiteName: String?
+    private var suiteName: String { get throws { try XCTUnwrap(_suiteName) } }
+    private var _defaults: UserDefaults?
+    private var defaults: UserDefaults { get throws { try XCTUnwrap(_defaults) } }
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        _suiteName = "LocalAgentLockPolicyTests-\(UUID().uuidString)"
+        _defaults = UserDefaults(suiteName: try suiteName)
     }
 
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        defaults = nil
-        super.tearDown()
+    override func tearDownWithError() throws {
+        try defaults.removePersistentDomain(forName: try suiteName)
+        _defaults = nil
+        try super.tearDownWithError()
     }
 
     private func access(passcode: Bool?, screen: Bool, passcodeLocked: Bool = false, strict: Bool = false) -> LocalAgentAccessLock {
@@ -94,28 +95,28 @@ final class LocalAgentLockPolicyTests: LocalAgentTestCase {
         XCTAssertEqual(access(passcode: false, screen: true, passcodeLocked: true), .locked)
     }
 
-    func testSettingIsOffByDefault() {
-        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: defaults))
+    func testSettingIsOffByDefault() throws {
+        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: try defaults))
     }
 
-    func testSettingPersistsAndAnnouncesOnlyChanges() {
+    func testSettingPersistsAndAnnouncesOnlyChanges() throws {
         var posted = 0
         let observer = NotificationCenter.default.addObserver(forName: LocalAgentLockPolicy.didChange, object: nil, queue: nil) { _ in
             posted += 1
         }
         defer { NotificationCenter.default.removeObserver(observer) }
-        LocalAgentLockPolicy.setLocksWithScreen(true, in: defaults)
-        XCTAssertTrue(LocalAgentLockPolicy.locksWithScreen(in: defaults))
-        XCTAssertTrue(LocalAgentLockPolicy.locksWithScreen(in: UserDefaults(suiteName: suiteName)!))
-        LocalAgentLockPolicy.setLocksWithScreen(true, in: defaults)
+        LocalAgentLockPolicy.setLocksWithScreen(true, in: try defaults)
+        XCTAssertTrue(LocalAgentLockPolicy.locksWithScreen(in: try defaults))
+        XCTAssertTrue(LocalAgentLockPolicy.locksWithScreen(in: try XCTUnwrap(UserDefaults(suiteName: suiteName))))
+        LocalAgentLockPolicy.setLocksWithScreen(true, in: try defaults)
         XCTAssertEqual(posted, 1)
-        LocalAgentLockPolicy.setLocksWithScreen(false, in: defaults)
-        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: defaults))
+        LocalAgentLockPolicy.setLocksWithScreen(false, in: try defaults)
+        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: try defaults))
         XCTAssertEqual(posted, 2)
     }
 
-    func testSettingIgnoresAMalformedValue() {
-        defaults.set("yes", forKey: LocalAgentLockPolicy.locksWithScreenKey)
-        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: defaults))
+    func testSettingIgnoresAMalformedValue() throws {
+        try defaults.set("yes", forKey: LocalAgentLockPolicy.locksWithScreenKey)
+        XCTAssertFalse(LocalAgentLockPolicy.locksWithScreen(in: try defaults))
     }
 }

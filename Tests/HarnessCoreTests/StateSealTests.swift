@@ -30,10 +30,10 @@ final class StateSealTests: XCTestCase {
         store = FakeSealStore()
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         harnesses.forEach { $0.stopSealing() }
         harnesses = []
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func launch(sealing: Bool = true) throws -> Harness {
@@ -354,7 +354,6 @@ extension MacPermissions {
 final class SetupProviderHardeningTests: XCTestCase {
     private var root: URL!
     private var harness: Harness!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-provider-\(UUID().uuidString)")
         harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.provider.\(getpid())"))
@@ -362,11 +361,11 @@ final class SetupProviderHardeningTests: XCTestCase {
         harness.keyValidator = LLMKeyValidator { _ in (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "llama3"]]])) }
     }
 
-    override func tearDown() {
+    override func tearDownWithError() throws {
         for provider in LLMProviders.all {
-            try? SecretStore(service: "org.telegram.agent-harness.tests.provider.\(getpid())").remove(account: Harness.keyAccount(provider.id))
+            attempt("remove the item") { try SecretStore(service: "org.telegram.agent-harness.tests.provider.\(getpid())").remove(account: Harness.keyAccount(provider.id)) }
         }
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func testAProviderSetUpOnceStaysTheUsersEvenWhenItsKeyIsGone() throws {

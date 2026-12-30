@@ -37,7 +37,7 @@ final class AppHooksTests: XCTestCase {
 
     func testHooksSurviveARestart() {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("hooks-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = store(url)
         _ = first.create(event: "before_send", instructions: "Fix grammar", title: nil, agent: 2, chats: ["5"])
         first.noteRun(id: 1)

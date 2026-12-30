@@ -71,8 +71,8 @@ final class AIAssistantSetupStageTests: LocalAgentTestCase {
         XCTAssertNotNil(stage(connected(.ready, ready: true, hasKey: false), after: 0))
     }
 
-    func testTheServiceTimesTheGraceFromWhenTheStateBegan() {
-        let defaults = UserDefaults(suiteName: "setup-stage-\(UUID().uuidString)")!
+    func testTheServiceTimesTheGraceFromWhenTheStateBegan() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "setup-stage-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         service.noteSetup(connected(.starting, detail: "Booting the VM"), now: start)
         XCTAssertNil(service.currentSetupStage)

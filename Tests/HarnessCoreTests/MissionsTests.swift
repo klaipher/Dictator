@@ -72,7 +72,7 @@ final class MissionsTests: XCTestCase {
         let clock = Clock()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = folder.appendingPathComponent("missions.json")
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let journal = Journal(url: nil)
         let missions = Missions(url: url, journal: journal, now: { clock.date })
         let mission = try missions.create(title: "Fixture", goal: "Collect quotes", kind: "purchase", chat: "1").get()
@@ -335,7 +335,7 @@ final class MissionsTests: XCTestCase {
 
     func testAFollowUpCutOffByAQuitIsStillDueAfterARestart() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("missions-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let clock = Clock()
         let missions = Missions(url: url, journal: Journal(url: nil), now: { clock.date })
         let gate = DispatchSemaphore(value: 0)
@@ -387,7 +387,7 @@ final class MissionsTests: XCTestCase {
 
     func testMissionsSurviveARestart() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("missions-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let clock = Clock()
         let first = Missions(url: url, journal: Journal(url: nil), now: { clock.date })
         let mission = try first.create(title: "Quotes", goal: "three quotes", kind: "outreach", chat: "42", rules: "max 100 EUR").get()

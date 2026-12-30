@@ -11,7 +11,6 @@ final class ChatLoopsTests: XCTestCase {
         var during: ((ChatLoops, ChatLoop) -> Void)?
         var jitter: (Int) -> Int = { $0 }
         var loops: ChatLoops!
-
         init(url: URL? = nil) {
             loops = ChatLoops(url: url, journal: Journal(url: nil), now: { [unowned self] in self.clock }, jitter: { [unowned self] in self.jitter($0) }, isBusy: { [unowned self] in self.busy.contains($0) }, dispatch: { $0() }, run: { [unowned self] loop, prompt in
                 self.prompts.append(prompt)
@@ -278,7 +277,7 @@ final class ChatLoopsTests: XCTestCase {
 
     func testLoopsSurviveARestartAndRespectLimits() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("loops-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let bench = Bench(url: url)
         let loop = try bench.loops.start(chat: "42", agent: 3, session: "agent-3-42", prompt: "watch", interval: nil).get()
         let reloaded = Bench(url: url)

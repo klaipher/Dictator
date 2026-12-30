@@ -12,15 +12,15 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(AIAssistantHistory.widgetAsk("ask:   "), .some(nil))
     }
 
-    private var directory: URL!
-
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-conversations-\(UUID().uuidString)")
-        AIAssistantTestStorage.configure(directory)
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
+    override func setUpWithError() throws {
+        _directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-conversations-\(UUID().uuidString)")
+        AIAssistantTestStorage.configure(try directory)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
     }
 
     private func prepareImage(_ file: AIAssistantRecord.IncomingFile) throws -> AIAssistantRecord.IncomingFile {
@@ -51,7 +51,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testRepeatedGuestFilenameKeepsEachDeliveryInItsOwnHistoryFile() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         for duration in [Optional(12), nil] {
             let clips = [Data("first clip".utf8), Data("second clip".utf8), Data("first clip".utf8)]
             let names = try clips.map { data in
@@ -65,14 +65,14 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testAgentFilesBecomeAttachments() throws {
-        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEklEQVR4nGP4z8DAwMDAAAQYAAkAAf8BBQ0DAAAAAElFTkSuQmCC")!
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEklEQVR4nGP4z8DAwMDAAAQYAAkAAf8BBQ0DAAAAAElFTkSuQmCC"))
         XCTAssertNil(AIAssistantRecord.IncomingFile(["name": "x.png", "data": ""]), "empty files are dropped")
         let incoming = try XCTUnwrap(AIAssistantRecord.IncomingFile(["name": "/home/hermes/mac-files/dog.png", "mime": "image/png", "data": png.base64EncodedString()]))
         XCTAssertTrue(incoming.needsImageMetadata)
         let image = try prepareImage(incoming)
         XCTAssertFalse(image.needsImageMetadata)
         XCTAssertEqual(image.name, "dog.png")
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let photo = try XCTUnwrap(history.appendIncoming(file: image, caption: "Your dog"))
         XCTAssertFalse(photo.outgoing)
         XCTAssertEqual(photo.text, "Your dog")
@@ -83,7 +83,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         let document = try XCTUnwrap(history.appendIncoming(file: model, caption: ""))
         XCTAssertNil(document.attachment?.width, "only images become photos")
         XCTAssertTrue(document.attachment?.fileName.hasSuffix(".usdz") == true, "the extension stays so the 3D preview recognizes it")
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records.count, 2)
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records.count, 2)
         let audio = Data("OggS".utf8)
         let waveform = Data([7, 7, 7])
         let speech = try XCTUnwrap(AIAssistantRecord.IncomingFile(["name": "hello.ogg", "mime": "audio/ogg", "data": audio.base64EncodedString(), "voice": ["duration": 4, "waveform": waveform.base64EncodedString()]]))
@@ -101,7 +101,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         let prepared = try prepareImage(incoming)
         XCTAssertFalse(prepared.needsImageMetadata)
         XCTAssertNil(prepared.pixelSize)
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let record = try XCTUnwrap(history.appendIncoming(file: prepared, caption: "broken"))
         let attachment = try XCTUnwrap(record.attachment)
         XCTAssertNil(attachment.width)
@@ -110,12 +110,12 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testUnavailableImageServiceDoesNotDecodeInTheCaller() throws {
-        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEklEQVR4nGP4z8DAwMDAAAQYAAkAAf8BBQ0DAAAAAElFTkSuQmCC")!
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEklEQVR4nGP4z8DAwMDAAAQYAAkAAf8BBQ0DAAAAAElFTkSuQmCC"))
         let incoming = AIAssistantRecord.IncomingFile(name: "dog.png", mimeType: "image/png", data: png)
         let prepared = try prepareImage(incoming, client: ImageDecodeClient { nil })
         XCTAssertFalse(prepared.needsImageMetadata)
         XCTAssertNil(prepared.pixelSize)
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let record = try XCTUnwrap(history.appendIncoming(file: prepared, caption: "service unavailable"))
         XCTAssertNil(record.attachment?.width)
         XCTAssertNil(record.attachment?.height)
@@ -126,39 +126,39 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let legacy = #"{"conversations":[{"id":0,"title":"AI Assistant","pinned":false,"created":1,"updated":1},{"id":3,"title":"Weather","pinned":false,"created":1,"updated":1,"agent":7}],"current":0}"#
         try Data(legacy.utf8).write(to: directory.appendingPathComponent("conversations.json"))
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(store.totalUnread, 0, "files written before unread counts load with none")
         XCTAssertEqual(store.conversation(AIAssistantConversation.mainId)?.title, AIAssistantConversations.mainTitle, "the old main chat title becomes General")
         store.addUnread(3)
         store.addUnread(3)
         store.addUnread(AIAssistantConversation.mainId)
         XCTAssertEqual(store.totalUnread, 3)
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.conversation(3)?.unread, 2)
         XCTAssertTrue(reloaded.markRead(3))
         XCTAssertFalse(reloaded.markRead(3), "already read")
-        XCTAssertEqual(AIAssistantConversations(directory: directory).totalUnread, 1)
+        XCTAssertEqual(AIAssistantConversations(directory: try directory).totalUnread, 1)
         reloaded.addUnread(99)
         XCTAssertEqual(reloaded.totalUnread, 1, "unknown conversations are ignored")
     }
 
-    func testMainConversationKeepsTheLegacyHistoryAndKey() {
-        let store = AIAssistantConversations(directory: directory)
+    func testMainConversationKeepsTheLegacyHistoryAndKey() throws {
+        let store = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(store.conversations.map(\.id), [0])
-        XCTAssertEqual(store.historyDirectory(0), directory)
+        XCTAssertEqual(store.historyDirectory(0), try directory)
         XCTAssertEqual(store.conversations[0].chatKey(account: 42), "42")
         XCTAssertFalse(store.delete(0))
     }
 
     func testCreateSelectPersistAndDelete() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let chat = store.create(project: " Trip ")
         XCTAssertEqual(chat.id, 1)
         XCTAssertEqual(chat.project, "Trip")
         XCTAssertEqual(store.projects, ["Trip"])
         XCTAssertEqual(store.current, 1)
         XCTAssertEqual(chat.chatKey(account: 42), "42-1")
-        XCTAssertEqual(store.historyDirectory(1), directory.appendingPathComponent("chat-1"))
+        XCTAssertEqual(store.historyDirectory(1), try directory.appendingPathComponent("chat-1"))
 
         store.touch(1, firstMessage: "Plan a three day trip to Lisbon in May with a small budget please")
         XCTAssertEqual(store.conversation(1)?.title, "Plan a three day trip to Lisbon in May…")
@@ -166,7 +166,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(store.conversation(1)?.title, "Plan a three day trip to Lisbon in May…")
         store.update(1) { $0.pinned = true }
 
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.current, 1)
         XCTAssertEqual(reloaded.pinned.map(\.id), [1])
         XCTAssertTrue(reloaded.inProject("Trip").isEmpty)
@@ -179,8 +179,8 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(reloaded.current, 0)
     }
 
-    func testAgentChatsStayOutOfRecentsAndPersist() {
-        let store = AIAssistantConversations(directory: directory)
+    func testAgentChatsStayOutOfRecentsAndPersist() throws {
+        let store = AIAssistantConversations(directory: try directory)
         let plain = store.create()
         let translator = store.create(title: "Translator", agent: 7)
         XCTAssertEqual(store.conversation(agent: 7)?.id, translator.id)
@@ -188,13 +188,13 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(Set(store.recents.map(\.id)), [plain.id, 0])
         XCTAssertFalse(store.recents.contains { $0.id == translator.id })
         XCTAssertTrue(store.search("transl").contains { $0.id == translator.id })
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.conversation(agent: 7)?.title, "Translator")
         XCTAssertNil(reloaded.conversation(plain.id)?.agent)
     }
 
-    func testEachTelegramChatGetsItsOwnConversation() {
-        let store = AIAssistantConversations(directory: directory)
+    func testEachTelegramChatGetsItsOwnConversation() throws {
+        let store = AIAssistantConversations(directory: try directory)
         let plain = store.create()
         let alice = store.chatConversation(peer: 777, title: "Alice")
         XCTAssertEqual(store.current, plain.id, "opening a chat's conversation keeps the selected one")
@@ -202,13 +202,13 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(store.chatConversation(peer: 777, title: "Alice").id, alice.id, "the same chat reuses its conversation")
         XCTAssertEqual(store.chatConversation(peer: 777, title: "Alice Smith").title, "Alice Smith", "a renamed chat updates the title")
         XCTAssertNotEqual(store.chatConversation(peer: 888, title: "Bob").id, alice.id)
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.conversation(peer: 777)?.id, alice.id)
         XCTAssertEqual(reloaded.conversation(peer: 777)?.title, "Alice Smith")
     }
 
-    func testProjectsGroupAndRemove() {
-        let store = AIAssistantConversations(directory: directory)
+    func testProjectsGroupAndRemove() throws {
+        let store = AIAssistantConversations(directory: try directory)
         XCTAssertNil(store.addProject("  "))
         XCTAssertEqual(store.addProject("Work"), "Work")
         let a = store.create(project: "Work")
@@ -230,7 +230,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let legacy = #"{"conversations":[{"id":0,"title":"General","pinned":false,"created":1,"updated":1},{"id":4,"title":"Trip","project":"Travel","pinned":true,"created":2,"updated":3,"agent":7,"unread":2,"peer":99}],"projects":["Travel"],"current":4}"#
         try Data(legacy.utf8).write(to: directory.appendingPathComponent("conversations.json"))
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let trip = try XCTUnwrap(store.conversation(4))
         XCTAssertEqual(trip, AIAssistantConversation(id: 4, title: "Trip", project: "Travel", pinned: true, created: 2, updated: 3, agent: 7, unread: 2, peer: 99))
         XCTAssertNil(trip.group)
@@ -242,13 +242,13 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testChatListPinSurvivesReload() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let agent = store.create(title: "mail-watch", agent: 7)
         store.update(agent.id) {
             $0.chatList = true
             $0.chatListPinned = 1_780_000_000
         }
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.conversation(agent.id)?.chatListPinned, 1_780_000_000)
         XCTAssertEqual(reloaded.conversation(agent.id)?.chatList, true)
     }
@@ -261,7 +261,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testGroupConversationFieldsRoundTrip() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let plain = store.create()
         let born = Date(timeIntervalSince1970: 1_730_000_000)
         let group = try XCTUnwrap(store.groupConversation(group: 3, created: born, title: "Lisbon crew"))
@@ -282,7 +282,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(saved["chatList"] as? Bool, true)
         XCTAssertEqual(saved["groupCreated"] as? Int, 1_730_000_000)
         XCTAssertNil((stored["conversations"] as? [[String: Any]])?.first { ($0["id"] as? NSNumber)?.int32Value == plain.id }?["group"], "plain chats write no group key")
-        let reloaded = AIAssistantConversations(directory: directory)
+        let reloaded = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(reloaded.conversation(group: 3), store.conversation(group.id))
         XCTAssertEqual(reloaded.conversation(group.id)?.chatList, true)
         XCTAssertEqual(reloaded.conversation(group.id)?.groupCreated, 1_730_000_000)
@@ -290,7 +290,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testGroupsStayOutOfRecentsAndProjects() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let plain = store.create(project: "Work")
         let group = try XCTUnwrap(store.groupConversation(group: 1, created: nil, title: "Team"))
         store.update(group.id) { $0.project = "Work" }
@@ -303,7 +303,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
 
     func testIdsReuseTheLowestFreeOnePastTheCeiling() throws {
         try seed([0, 5, AIAssistantConversation.maximumId])
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         XCTAssertEqual(store.nextFreeId, 1)
         XCTAssertEqual(store.create().id, 1)
         XCTAssertEqual(store.create(title: "Agent", agent: 3).id, 2)
@@ -313,13 +313,13 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertTrue(store.conversations.allSatisfy { $0.id <= AIAssistantConversation.maximumId })
 
         try seed([0, 9])
-        XCTAssertEqual(AIAssistantConversations(directory: directory).create().id, 10, "below the ceiling ids keep growing")
+        XCTAssertEqual(AIAssistantConversations(directory: try directory).create().id, 10, "below the ceiling ids keep growing")
     }
 
     func testCreateRefusesWhenEveryIdIsUsed() throws {
         try seed(Array(0 ... AIAssistantConversation.maximumId))
-        let file = directory.appendingPathComponent("conversations.json")
-        let store = AIAssistantConversations(directory: directory)
+        let file = try directory.appendingPathComponent("conversations.json")
+        let store = AIAssistantConversations(directory: try directory)
         store.select(9)
         let before = try Data(contentsOf: file)
         XCTAssertNil(store.nextFreeId)
@@ -337,7 +337,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testAGroupIdTheHarnessReusesGetsAFreshConversation() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let first = Date(timeIntervalSince1970: 1_730_000_000)
         let old = try XCTUnwrap(store.groupConversation(group: 2, created: first, title: "Lisbon crew"))
         let history = AIAssistantHistory(directory: store.historyDirectory(old.id))
@@ -354,7 +354,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testOnlyPlainChatsAreDisposable() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         XCTAssertFalse(try XCTUnwrap(store.conversation(AIAssistantConversation.mainId)).isDisposable)
         XCTAssertTrue(store.create().isDisposable)
         XCTAssertTrue(store.create(project: "Work").isDisposable)
@@ -370,7 +370,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
 
     func testAReusedIdStartsWithoutTheOldHistory() throws {
         try seed([0, AIAssistantConversation.maximumId])
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let stale = AIAssistantHistory(directory: store.historyDirectory(1))
         stale.append(outgoing: true, text: "a deleted chat's message")
         try Data("x".utf8).write(to: store.historyDirectory(1).appendingPathComponent("file-old.png"))
@@ -378,7 +378,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
         XCTAssertEqual(chat.id, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.historyDirectory(1).appendingPathComponent("file-old.png").path))
         XCTAssertTrue(AIAssistantHistory(directory: store.historyDirectory(1)).records.isEmpty)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("conversations.json").path), "General's history folder is never removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try directory.appendingPathComponent("conversations.json").path), "General's history folder is never removed")
 
         let next = AIAssistantHistory(directory: store.historyDirectory(2))
         next.append(outgoing: true, text: "left behind")
@@ -387,7 +387,7 @@ final class AIAssistantConversationsTests: LocalAgentTestCase {
     }
 
     func testEveryGroupChatIsPublishedWithItsKnownMembers() throws {
-        let store = AIAssistantConversations(directory: directory)
+        let store = AIAssistantConversations(directory: try directory)
         let born = Date(timeIntervalSince1970: 1_730_000_000)
         let crew = try XCTUnwrap(store.groupConversation(group: 2, created: born, title: "Crew"))
         let stale = try XCTUnwrap(store.groupConversation(group: 3, created: born, title: "Old"))
@@ -416,7 +416,7 @@ final class AIAssistantHistoryTurnsTests: LocalAgentTestCase {
     func testTurnsDescribeWhatTheUserSees() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("turns-\(UUID().uuidString)")
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: true, text: "weather in London")
         history.append(outgoing: false, text: "", widget: AIAssistantRecord.Widget(html: "progress", width: 0, height: 0, data: nil))
@@ -446,7 +446,7 @@ final class AIAssistantHistoryTurnsTests: LocalAgentTestCase {
     func testAgentRepliesStayInTheHistoryAndTheGroupExportNamesThem() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("turns-\(UUID().uuidString)")
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: false, text: "", kind: .summary)
         history.append(outgoing: false, text: "Earlier: the user asked about Porto.", kind: .summary)
@@ -484,7 +484,7 @@ final class AIAssistantHistoryTurnsTests: LocalAgentTestCase {
     func testSummaryReplacesEverythingBeforeIt() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("turns-\(UUID().uuidString)")
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: true, text: "old question")
         history.append(outgoing: false, text: "old answer")

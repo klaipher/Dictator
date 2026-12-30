@@ -67,7 +67,7 @@ final class AutomationsTests: XCTestCase {
 
     func testDueAutomationsWaitingForTheAgentAreJournaledOnce() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("automations-journal-\(UUID().uuidString).log")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let journal = Journal(url: url)
         var ready = false
         let automations = Automations(url: nil, journal: journal, now: { [unowned self] in self.clock }, isReady: { ready }, readMessages: { _, _ in .success(("Chat", [])) }, run: { _, _ in .success("") }, deliver: { _ in true })
@@ -288,7 +288,7 @@ final class AutomationsTests: XCTestCase {
 
     func testValidationPauseRemoveAndPersistence() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("automations-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let automations = make(url: url)
         XCTAssertNotNil(failure(automations.watch(chat: " ", instructions: "", everyMinutes: nil, reportTo: "42")))
         XCTAssertNotNil(failure(automations.watch(chat: "@a", instructions: "", everyMinutes: nil, reportTo: nil)))

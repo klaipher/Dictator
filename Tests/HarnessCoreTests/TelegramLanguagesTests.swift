@@ -195,7 +195,7 @@ final class TelegramPhrasebookTests: XCTestCase {
 
     func testPhrasesSurviveARestartAndLanguagesAreAskedForOnce() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("phrases-\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let first = TelegramPhrasebook(url: url)
         first.selected = "ru-RU"
         XCTAssertEqual(first.wanted(), ["ru"], "Telegram's own language is prepared before the first message")

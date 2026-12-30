@@ -4,21 +4,20 @@ import XCTest
 
 final class MemoryModelTests: XCTestCase {
     private var root: URL!
-
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-models-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     private func hash(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func store(_ files: [MemoryModelFile], sources: [String]) -> MemoryModelStore {
+    private func store(_ files: [MemoryModelFile], sources: [String]) throws -> MemoryModelStore {
         let store = MemoryModelStore(directory: root.appendingPathComponent("cache"), journal: Journal(url: nil))
         store.files = files
         store.sources = { file in MemoryModels.sources(file, override: sources) }
@@ -67,14 +66,14 @@ final class MemoryModelTests: XCTestCase {
         try FileManager.default.createDirectory(at: good, withIntermediateDirectories: true)
         try content.write(to: good.appendingPathComponent("model.onnx"))
         let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: Int64(content.count), sha256: hash(content), upstream: "")
-        let models = store([file], sources: [root.appendingPathComponent("missing").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), root.appendingPathComponent("good").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))])
+        let models = try store([file], sources: [root.appendingPathComponent("missing").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), root.appendingPathComponent("good").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))])
         XCTAssertNil(models.url(for: "emb/model.onnx"), "nothing is served before it is verified")
         models.start()
         XCTAssertEqual(wait(models), .ready)
         let served = try XCTUnwrap(models.url(for: "emb/model.onnx"))
         XCTAssertEqual(try Data(contentsOf: served), content)
         XCTAssertNil(models.url(for: "emb/other.bin"), "only listed files are served")
-        let again = store([file], sources: [])
+        let again = try store([file], sources: [])
         again.start()
         XCTAssertEqual(wait(again), .ready, "a verified copy on this Mac needs no download")
     }
@@ -140,7 +139,7 @@ final class MemoryModelTests: XCTestCase {
         return shared
     }
 
-    private func store(_ files: [MemoryModelFile], sources: [String], shared: URL?) -> MemoryModelStore {
+    private func store(_ files: [MemoryModelFile], sources: [String], shared: URL?) throws -> MemoryModelStore {
         let store = MemoryModelStore(directory: root.appendingPathComponent("cache-\(UUID().uuidString)"), shared: shared, journal: Journal(url: nil))
         store.files = files
         store.sources = { file in MemoryModels.sources(file, override: sources) }
@@ -152,7 +151,7 @@ final class MemoryModelTests: XCTestCase {
         let content = Data("weights Telegram fetched".utf8)
         let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: Int64(content.count), sha256: hash(content), upstream: "")
         let shared = root.appendingPathComponent("telegram-assets/memory-models/0123456789abcdef", isDirectory: true)
-        let models = store([file], sources: [], shared: shared)
+        let models = try store([file], sources: [], shared: shared)
         var asked = 0
         var progress: [Int64] = []
         let lock = NSLock()
@@ -177,7 +176,7 @@ final class MemoryModelTests: XCTestCase {
         lock.lock()
         XCTAssertTrue(progress.contains(Int64(content.count) / 2), "Telegram's progress is the row's progress: \(progress)")
         lock.unlock()
-        let again = store([file], sources: [], shared: shared)
+        let again = try store([file], sources: [], shared: shared)
         again.fetchFromTelegram = { _ in
             XCTFail("an archive already in the shared folder is used without asking")
             return .failed("asked")
@@ -226,19 +225,19 @@ final class MemoryModelTests: XCTestCase {
         let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: Int64(content.count), sha256: hash(content), upstream: "")
         let source = root.appendingPathComponent("hf").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let tampered = try sharedPair(["emb/model.onnx": Data(repeating: 7, count: content.count)])
-        let models = store([file], sources: [], shared: tampered)
+        let models = try store([file], sources: [], shared: tampered)
         models.start()
         guard case .failed = wait(models) else {
             return XCTFail("a tampered archive is never adopted")
         }
         try FileManager.default.removeItem(at: root.appendingPathComponent("telegram-assets"))
         let linked = try sharedPair([:], links: ["emb/model.onnx": good.appendingPathComponent("model.onnx").path])
-        let viaLink = store([file], sources: [], shared: linked)
+        let viaLink = try store([file], sources: [], shared: linked)
         viaLink.start()
         guard case .failed = wait(viaLink) else {
             return XCTFail("a link in the archive is never followed")
         }
-        let fallback = store([file], sources: [source], shared: linked)
+        let fallback = try store([file], sources: [source], shared: linked)
         fallback.start()
         XCTAssertEqual(wait(fallback), .ready)
         XCTAssertFalse(TelegramAssets.isMember("memory-models/../x"))
@@ -253,15 +252,15 @@ final class MemoryModelTests: XCTestCase {
         try content.write(to: good.appendingPathComponent("model.onnx"))
         let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: Int64(content.count), sha256: hash(content), upstream: "")
         let source = root.appendingPathComponent("hf").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let failing = store([file], sources: [source], shared: root.appendingPathComponent("telegram-assets/memory-models/0123456789abcdef"))
+        let failing = try store([file], sources: [source], shared: root.appendingPathComponent("telegram-assets/memory-models/0123456789abcdef"))
         failing.fetchFromTelegram = { _ in .failed("no post with the models") }
         failing.start()
         XCTAssertEqual(wait(failing), .ready)
-        let readyButEmpty = store([file], sources: [source], shared: root.appendingPathComponent("telegram-assets/memory-models/0123456789abcdef"))
+        let readyButEmpty = try store([file], sources: [source], shared: root.appendingPathComponent("telegram-assets/memory-models/0123456789abcdef"))
         readyButEmpty.fetchFromTelegram = { _ in .ready }
         readyButEmpty.start()
         XCTAssertEqual(wait(readyButEmpty), .ready, "a ready report without the archive falls back")
-        let away = store([file], sources: [source], shared: nil)
+        let away = try store([file], sources: [source], shared: nil)
         away.start()
         XCTAssertEqual(wait(away), .ready)
     }
@@ -341,7 +340,7 @@ final class MemoryModelTests: XCTestCase {
         try FileManager.default.createDirectory(at: good, withIntermediateDirectories: true)
         try Data("tampered".utf8).write(to: good.appendingPathComponent("model.onnx"))
         let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: 8, sha256: String(repeating: "0", count: 64), upstream: "")
-        let models = store([file], sources: [root.appendingPathComponent("bad").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))])
+        let models = try store([file], sources: [root.appendingPathComponent("bad").absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))])
         var changes: [MemoryModelStore.State] = []
         let lock = NSLock()
         models.onChange = { state in
@@ -400,7 +399,7 @@ final class MemoryModelTests: XCTestCase {
 
     func testBackgroundProgressCountsPackagesAndModels() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-models-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())"))
         harness.handlesSignals = false
         let memory = try XCTUnwrap(harness.resolvedPlugin(id: HarnessPlugins.memoryId))

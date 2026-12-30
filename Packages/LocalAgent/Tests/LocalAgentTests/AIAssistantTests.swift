@@ -6,7 +6,7 @@ import SwiftSignalKit
 
 final class AIAssistantMarkdownTests: LocalAgentTestCase {
     func testLongChatsOpenWithTheLatestPageAndLoadOlderPages() {
-        let records = (1 ... 130).map { AIAssistantRecord(id: Int32($0), outgoing: $0 % 2 == 0, text: "m\($0)", date: Int32($0)) }
+        let records = (1 ... 130).map { AIAssistantRecord(id: Int32(clamping: $0), outgoing: $0 % 2 == 0, text: "m\($0)", date: Int32(clamping: $0)) }
         XCTAssertEqual(AIAssistantHistory.firstShown(records, page: 50, unread: 0), 81, "opens with the newest 50")
         XCTAssertEqual(AIAssistantHistory.firstShown(records, page: 50, unread: 70), 51, "keeps every unread message plus some context")
         XCTAssertEqual(AIAssistantHistory.firstShown(Array(records.prefix(20)), page: 50, unread: 0), 1)
@@ -18,7 +18,7 @@ final class AIAssistantMarkdownTests: LocalAgentTestCase {
     }
 
     func testCompactionConcealsEarlierMessagesOnlyAfterItsAnimation() {
-        var records = (1 ... 24).map { AIAssistantRecord(id: Int32($0), outgoing: $0 % 2 == 0, text: "m\($0)", date: Int32($0)) }
+        var records = (1 ... 24).map { AIAssistantRecord(id: Int32(clamping: $0), outgoing: $0 % 2 == 0, text: "m\($0)", date: Int32(clamping: $0)) }
         records.append(AIAssistantRecord(id: 25, outgoing: false, text: "", date: 25, widget: AIAssistantRecord.Widget(html: "compact", width: 0, height: 0, data: "running")))
         records.append(AIAssistantRecord(id: 26, outgoing: true, text: "after", date: 26))
         let isCompact: (AIAssistantRecord) -> Bool = { $0.widget?.html == "compact" }
@@ -139,19 +139,19 @@ final class AIAssistantMarkdownTests: LocalAgentTestCase {
 }
 
 final class AIAssistantHistoryTests: LocalAgentTestCase {
-    private var directory: URL!
-
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-assistant-tests-\(UUID().uuidString)")
-        AIAssistantTestStorage.configure(directory)
+    private var _directory: URL?
+    private var directory: URL { get throws { try XCTUnwrap(_directory) } }
+    override func setUpWithError() throws {
+        _directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-assistant-tests-\(UUID().uuidString)")
+        AIAssistantTestStorage.configure(try directory)
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: try directory)
     }
 
-    func testARecordNumberIsNotGivenAgainWhileTheChatIsOpen() {
-        let history = AIAssistantHistory(directory: directory)
+    func testARecordNumberIsNotGivenAgainWhileTheChatIsOpen() throws {
+        let history = AIAssistantHistory(directory: try directory)
         let first = history.append(outgoing: true, text: "question")
         let second = history.append(outgoing: false, text: "answer")
         history.remove(ids: [second.id])
@@ -161,25 +161,25 @@ final class AIAssistantHistoryTests: LocalAgentTestCase {
         let fourth = history.append(outgoing: true, text: "after clearing")
         XCTAssertGreaterThan(fourth.id, third.id)
         XCTAssertGreaterThan(first.id, 0)
-        let reopened = AIAssistantHistory(directory: directory)
+        let reopened = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(reopened.append(outgoing: false, text: "next").id, fourth.id + 1)
     }
 
-    func testARecordWithTheLargestNumberDoesNotStopTheChat() {
-        let history = AIAssistantHistory(directory: directory)
+    func testARecordWithTheLargestNumberDoesNotStopTheChat() throws {
+        let history = AIAssistantHistory(directory: try directory)
         history.append(outgoing: true, text: "one")
         history.update(id: 1) { $0 = AIAssistantRecord(id: Int32.max, outgoing: $0.outgoing, text: $0.text, date: $0.date, kind: $0.kind) }
         XCTAssertEqual(history.append(outgoing: false, text: "two").id, Int32.max, "a damaged file must not be able to crash the app at the next message")
     }
 
-    func testARecordNumberIsNotGivenAgainInAChatOpenedFromItsFile() {
-        let written = AIAssistantHistory(directory: directory)
+    func testARecordNumberIsNotGivenAgainInAChatOpenedFromItsFile() throws {
+        let written = AIAssistantHistory(directory: try directory)
         written.append(outgoing: true, text: "question")
         written.append(outgoing: false, text: "answer")
         let last = written.append(outgoing: false, text: "a card")
         AIAssistantHistory.flushAll()
 
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(history.records.map(\.id), written.records.map(\.id))
         history.remove(ids: [last.id])
         let next = history.append(outgoing: false, text: "another")
@@ -188,8 +188,8 @@ final class AIAssistantHistoryTests: LocalAgentTestCase {
         XCTAssertGreaterThan(history.append(outgoing: true, text: "after clearing").id, next.id)
     }
 
-    func testNumbersAHealthyFileCannotHaveAreGivenAgainInOrder() {
-        let written = AIAssistantHistory(directory: directory)
+    func testNumbersAHealthyFileCannotHaveAreGivenAgainInOrder() throws {
+        let written = AIAssistantHistory(directory: try directory)
         for text in ["one", "two", "three", "four"] {
             written.append(outgoing: text == "one", text: text)
         }
@@ -198,7 +198,7 @@ final class AIAssistantHistoryTests: LocalAgentTestCase {
         written.update(id: 1) { $0.replyTo = 77 }
         AIAssistantHistory.flushAll()
 
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(history.records.map(\.text), ["one", "two", "three", "four"])
         XCTAssertEqual(history.records.map(\.id), [1, 2, 3, 4], "two records with one number, or a number no chat can reach, would be mixed up by everything that goes by the number")
         XCTAssertEqual(history.records[3].replyTo, 2, "a reply keeps pointing at the record it pointed at: the first one with that number")
@@ -206,37 +206,37 @@ final class AIAssistantHistoryTests: LocalAgentTestCase {
         XCTAssertEqual(history.append(outgoing: false, text: "five").id, 5)
         XCTAssertLessThan(history.nextId, AIAssistantHistory.idCeiling)
 
-        let far = AIAssistantHistory(directory: directory.appendingPathComponent("far"))
+        let far = AIAssistantHistory(directory: try directory.appendingPathComponent("far"))
         far.append(outgoing: true, text: "a")
         far.append(outgoing: false, text: "b")
         far.update(id: 2) { $0.id = AIAssistantHistory.idCeiling + 5 }
         AIAssistantHistory.flushAll()
-        XCTAssertEqual(AIAssistantHistory(directory: directory.appendingPathComponent("far")).records.map(\.id), [1, 2], "a number past the ceiling runs into the numbers of the next chat")
+        XCTAssertEqual(AIAssistantHistory(directory: try directory.appendingPathComponent("far")).records.map(\.id), [1, 2], "a number past the ceiling runs into the numbers of the next chat")
 
-        let healthy = AIAssistantHistory(directory: directory.appendingPathComponent("healthy"))
+        let healthy = AIAssistantHistory(directory: try directory.appendingPathComponent("healthy"))
         healthy.append(outgoing: true, text: "a")
         let kept = healthy.append(outgoing: false, text: "b")
         healthy.append(outgoing: false, text: "c")
         healthy.remove(ids: [1])
         AIAssistantHistory.flushAll()
-        XCTAssertEqual(AIAssistantHistory(directory: directory.appendingPathComponent("healthy")).records.map(\.id), [kept.id, kept.id + 1], "numbers that only have gaps are left alone")
+        XCTAssertEqual(AIAssistantHistory(directory: try directory.appendingPathComponent("healthy")).records.map(\.id), [kept.id, kept.id + 1], "numbers that only have gaps are left alone")
     }
 
-    func testRecordsPersistAndIdsGrow() {
-        let history = AIAssistantHistory(directory: directory)
+    func testRecordsPersistAndIdsGrow() throws {
+        let history = AIAssistantHistory(directory: try directory)
         let first = history.append(outgoing: true, text: "hello")
         let second = history.append(outgoing: false, text: "hi")
         XCTAssertEqual(second.id, first.id + 1)
         XCTAssertGreaterThan(second.date, first.date)
 
-        let reloaded = AIAssistantHistory(directory: directory)
+        let reloaded = AIAssistantHistory(directory: try directory)
         XCTAssertEqual(reloaded.records, history.records)
         reloaded.remove(ids: [first.id])
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records.map(\.text), ["hi"])
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records.map(\.text), ["hi"])
     }
 
     func testVoiceFilesAreRemovedWithTheirRecords() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let name = try XCTUnwrap(history.storeVoice(Data([1, 2, 3])))
         let voice = AIAssistantRecord.Voice(fileName: name, duration: 2, waveform: nil, size: 3)
         let record = history.append(outgoing: true, text: "", voice: voice)
@@ -246,19 +246,19 @@ final class AIAssistantHistoryTests: LocalAgentTestCase {
     }
 
     func testAttachmentFilesPersistAndAreRemovedWithTheirRecords() throws {
-        let history = AIAssistantHistory(directory: directory)
+        let history = AIAssistantHistory(directory: try directory)
         let name = try XCTUnwrap(history.storeAttachment(Data([4, 5]), name: "../Report.final.PDF"))
         XCTAssertTrue(name.hasSuffix(".PDF"))
         let attachment = AIAssistantRecord.Attachment(fileName: name, name: "Report.final.PDF", mimeType: "application/pdf", size: 2)
         let record = history.append(outgoing: true, text: "summarise", attachment: attachment)
-        XCTAssertEqual(AIAssistantHistory(directory: directory).records.last?.attachment, attachment)
+        XCTAssertEqual(AIAssistantHistory(directory: try directory).records.last?.attachment, attachment)
         XCTAssertEqual(try Data(contentsOf: history.attachmentURL(attachment)), Data([4, 5]))
         history.remove(ids: [record.id])
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.attachmentURL(attachment).path))
     }
 
-    func testHistoryIsCapped() {
-        let history = AIAssistantHistory(directory: directory)
+    func testHistoryIsCapped() throws {
+        let history = AIAssistantHistory(directory: try directory)
         for index in 0 ..< AIAssistantHistory.limit + 5 {
             history.append(outgoing: index % 2 == 0, text: "\(index)")
         }
@@ -318,8 +318,8 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertEqual(LocalAgentStatus(["phase": "bogus"]).phase, .stopped)
     }
 
-    func testACrashedHarnessIsRelaunchedAtMostOnceAMinuteAndOnlyWhenTheAssistantIsOn() {
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+    func testACrashedHarnessIsRelaunchedAtMostOnceAMinuteAndOnlyWhenTheAssistantIsOn() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         var launches = 0
         service.relaunchHarness = { launches += 1 }
@@ -337,8 +337,8 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertEqual(launches, 2)
     }
 
-    func testUnlinkingInTheHarnessTurnsTheAssistantOffSoItIsNotRelaunched() {
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+    func testUnlinkingInTheHarnessTurnsTheAssistantOffSoItIsNotRelaunched() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         service.isEnabled = true
         var launches = 0
@@ -360,8 +360,8 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertFalse(service.isEnabled)
     }
 
-    func testAHarnessThatStayedHealthyAfterARelaunchIsRelaunchedAgainAtOnceButACrashLoopWaits() {
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+    func testAHarnessThatStayedHealthyAfterARelaunchIsRelaunchedAgainAtOnceButACrashLoopWaits() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         service.isEnabled = true
         var launches = 0
@@ -381,7 +381,7 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertEqual(launches, 2, "dying again right after that relaunch waits again")
     }
 
-    func testTheSwitchSurvivesAnUnverifiedPairing() {
+    func testTheSwitchSurvivesAnUnverifiedPairing() throws {
         let unverified = LocalAgentStatus(["phase": "ready", "paired": false, "pairing": "unverified"])
         XCTAssertTrue(unverified.assistantEnabled(current: true))
         XCTAssertFalse(unverified.assistantEnabled(current: false))
@@ -391,7 +391,7 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertFalse(LocalAgentStatus(["paired": false]).assistantEnabled(current: true), "an older Dictator without the field")
         XCTAssertTrue(LocalAgentStatus(["paired": false, "pairingRequested": true]).assistantEnabled(current: true))
         XCTAssertTrue(LocalAgentStatus(["paired": true, "pairing": "paired"]).assistantEnabled(current: false))
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         service.apply(.connected(LocalAgentStatus(["phase": "ready", "ready": true, "paired": true, "pairing": "paired"])))
         drainMain()
@@ -407,8 +407,8 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertFalse(service.isEnabled)
     }
 
-    func testPairingRequestFiresOncePerRequest() {
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+    func testPairingRequestFiresOncePerRequest() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         var requests = 0
         service.onPairingRequested = { requests += 1 }
@@ -427,8 +427,8 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertTrue(service.isEnabled)
     }
 
-    func testPairingRequestRecoversAfterLateHandlerBlockedPresentationDisconnectAndActivation() {
-        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+    func testPairingRequestRecoversAfterLateHandlerBlockedPresentationDisconnectAndActivation() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)"))
         let service = AIAssistantService(defaults: defaults)
         let waiting = AIAssistantConnection.connected(LocalAgentStatus(paired: false, pairingRequested: true))
         service.apply(waiting)
@@ -468,7 +468,7 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertEqual(presented, 3, "app activation or deep link forces re-presentation while pairing is pending")
     }
 
-    func testEndToEndUnixSocketPairingFlowRecoversAndCompletes() {
+    func testEndToEndUnixSocketPairingFlowRecoversAndCompletes() throws {
         let server = ScriptedAgentServer("pairing-e2e")
         defer { server.stop() }
         let waitingBody = #"{"phase":"stopped","ready":false,"paired":false,"pairingRequested":true,"lockdown":false}"#
@@ -481,7 +481,7 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
             .answer(200, pairedBody),
         ])
 
-        let defaults = UserDefaults(suiteName: "ai-assistant-socket-tests-\(UUID().uuidString)")!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ai-assistant-socket-tests-\(UUID().uuidString)"))
         let gate = LocalAgentPasscodeGate(locked: false)
         let service = AIAssistantService(defaults: defaults, passcodeGate: gate, makeClient: {
             LocalAgentClient(socketPath: server.path, requirement: nil)
@@ -552,7 +552,7 @@ final class AIAssistantWidgetTests: LocalAgentTestCase {
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ai-widgets-\(UUID().uuidString)")
         AIAssistantTestStorage.configure(directory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: false, text: "", widget: widget)
         XCTAssertEqual(AIAssistantHistory(directory: directory).records.last?.widget, widget)
@@ -560,7 +560,7 @@ final class AIAssistantWidgetTests: LocalAgentTestCase {
     }
 
     func testSelectedMessagesBecomeOneOrderedContextForTheAgent() throws {
-        let utc = TimeZone(identifier: "UTC")!
+        let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let selected = [
             AIAssistantRecord.Quote.Selected(id: 12, date: 1_793_436_300, author: "Fela", text: "So there's no flashing in the screen"),
             AIAssistantRecord.Quote.Selected(id: 10, date: 1_793_436_120, author: "Fela", text: "By the way, you're supposed to run the highlight on a worker thread"),
@@ -586,7 +586,7 @@ final class AIAssistantWidgetTests: LocalAgentTestCase {
 
     func testAHugeSelectionIsClippedAndSaysHowManyMessagesDidNotFit() {
         let long = String(repeating: "a", count: 5_000)
-        let selected = (1 ... 40).map { AIAssistantRecord.Quote.Selected(id: Int32($0), date: 0, author: "A", text: long) }
+        let selected = (1 ... 40).map { AIAssistantRecord.Quote.Selected(id: Int32(clamping: $0), date: 0, author: "A", text: long) }
         let transcript = AIAssistantRecord.Quote.selectionTranscript(selected)
         XCTAssertLessThanOrEqual(transcript.count, AIAssistantRecord.Quote.selectionLimit + 200)
         XCTAssertTrue(transcript.components(separatedBy: "\n").first?.hasSuffix("…") == true, "each message is clipped")
@@ -620,7 +620,7 @@ final class AIAssistantWidgetPagesTests: LocalAgentTestCase {
 
     func testRepeatedWidgetPagesAreStoredOnceOutsideTheHistory() throws {
         let directory = directory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let big = "<!doctype html><div id=\"card\">" + String(repeating: "x", count: 4000) + "</div>"
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: false, text: "", widget: AIAssistantRecord.Widget(html: big, width: 0, height: 0, data: "{}"))
@@ -639,7 +639,7 @@ final class AIAssistantWidgetPagesTests: LocalAgentTestCase {
 
     func testAPageNoRecordUsesIsRemoved() throws {
         let directory = directory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         let record = history.append(outgoing: false, text: "", widget: AIAssistantRecord.Widget(html: String(repeating: "y", count: 3000), width: 0, height: 0, data: nil))
         AIAssistantHistory.flushAll()
@@ -652,7 +652,7 @@ final class AIAssistantWidgetPagesTests: LocalAgentTestCase {
 
     func testSavesAreWrittenInTheBackgroundAndReadBackAtOnce() {
         let directory = directory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        defer { FileManager.default.removeIfPresent(at: directory) }
         let history = AIAssistantHistory(directory: directory)
         history.append(outgoing: true, text: "hello")
         XCTAssertEqual(AIAssistantHistory(directory: directory).records.map(\.text), ["hello"], "a new reader waits for the pending write")

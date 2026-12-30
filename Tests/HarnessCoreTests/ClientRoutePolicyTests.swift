@@ -89,7 +89,7 @@ final class ClientRoutePolicyTests: XCTestCase {
         let bundle = root.appendingPathComponent("Peer.app")
         let contents = bundle.appendingPathComponent("Contents")
         try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: contents.appendingPathComponent("MacOS/peer"))
         let info: [String: Any] = ["CFBundleExecutable": "peer", "CFBundleIdentifier": "org.telegram.agent-harness.tests.peer", "CFBundleVersion": build]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))

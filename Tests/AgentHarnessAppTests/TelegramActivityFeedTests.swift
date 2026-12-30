@@ -7,7 +7,7 @@ import XCTest
 final class TelegramActivityFeedTests: XCTestCase {
     func testClearingDiscardsAnInFlightSnapshotAndLoadsNewActivity() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("activity-\(UUID().uuidString).jsonl")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let oldRecord = #"{"action":"old","date":"2026-01-01T00:00:00Z","outcome":"done"}"#
         let newRecord = #"{"action":"new","date":"2026-01-01T00:00:01Z","outcome":"done"}"#
         try Data(oldRecord.utf8).write(to: url)

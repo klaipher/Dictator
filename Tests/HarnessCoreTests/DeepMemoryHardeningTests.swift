@@ -69,7 +69,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testOnlyRootAndNamedNetworkUsersMayReachTheInternetEveryoneElseIsDenied() throws {
         let loaded = try loadedNft(users: everyone)
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         XCTAssertEqual(loaded.status, 0)
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,42,997,998,1001 } ip daddr != 127.0.0.0/8 reject"), loaded.rules)
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,42,997,998,1001 } meta nfproto ipv6 ip6 daddr != ::1 reject"), loaded.rules)
@@ -79,7 +79,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testUsersCreatedLaterAreFilteredBecauseNothingIsReadFromPasswd() throws {
         let loaded = try loadedNft(users: everyone)
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         XCTAssertFalse(EgressGuest.serviceGuardScript.contains("getent"))
         XCTAssertFalse(EgressGuest.serviceGuardScript.contains("/etc/passwd"))
         XCTAssertFalse(loaded.rules.contains("61184"))
@@ -87,14 +87,14 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testAMissingSystemUserIsSkippedInsteadOfBreakingTheLoad() throws {
         let loaded = try loadedNft(users: ["hermes": 1001])
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         XCTAssertEqual(loaded.status, 0)
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,1001 } ip daddr != 127.0.0.0/8 reject"), loaded.rules)
     }
 
     func testTheRulesAreReplacedInOneTransaction() throws {
         let loaded = try loadedNft(users: everyone)
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         let log = loaded.sandbox.read("nft.log").components(separatedBy: "\n").filter { !$0.isEmpty }
         XCTAssertEqual(log.count, 1, "a single nft -f and no separate delete or add")
         XCTAssertTrue(log[0].hasPrefix("-f "))
@@ -105,7 +105,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testTheAgentCannotReachDeepMemoryOrItsDatabaseOverLoopbackAndTheServicesStayReachable() throws {
         let loaded = try loadedNft(users: everyone)
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,105,996 } ip daddr 127.0.0.0/8 tcp dport { 8888, 5432 } reject"), loaded.rules)
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,105,996 } ip6 daddr ::1 tcp dport { 8888, 5432 } reject"), loaded.rules)
         XCTAssertTrue(loaded.rules.contains("meta skuid != { 0,105,996 } tcp sport { 8888, 5432 } reject"), "the agent can't answer in place of deep memory or its database: \(loaded.rules)")
@@ -117,7 +117,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testTheAgentKeepsPorts8888And5432WhenDeepMemoryIsNotInstalled() throws {
         let loaded = try loadedNft(users: ["hermes": 1001, "_apt": 42])
-        defer { try? FileManager.default.removeItem(at: loaded.sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: loaded.sandbox.folder) }
         XCTAssertEqual(loaded.status, 0)
         XCTAssertFalse(loaded.rules.contains("tcp dport"), loaded.rules)
         XCTAssertTrue(loaded.rules.contains("chain deny_direct"))
@@ -137,7 +137,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testWhenNoFirewallLoadsDeepMemoryAndItsDatabaseAreStoppedAndTheScriptFails() throws {
         let sandbox = try GuardSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: sandbox.folder) }
         try sandbox.users(everyone)
         try sandbox.tool("nft", "echo \"$@\" >> \(sandbox.folder.path)/nft.log\nexit 1")
         try sandbox.recorder("systemctl")
@@ -153,7 +153,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testWithoutAnyFirewallToolDeepMemoryIsStopped() throws {
         let sandbox = try GuardSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: sandbox.folder) }
         try sandbox.users(everyone)
         try sandbox.recorder("systemctl")
         let result = try sandbox.run(EgressGuest.serviceGuardScript)
@@ -163,7 +163,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testTheIptablesFallbackCoversIPv6AndEveryOtherUser() throws {
         let sandbox = try GuardSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: sandbox.folder) }
         try sandbox.users(everyone)
         try sandbox.tool("nft", "exit 1")
         try sandbox.recorder("systemctl")
@@ -204,7 +204,7 @@ final class ServiceGuardRulesTests: XCTestCase {
 
     func testAnIPv6FailureInTheFallbackStopsDeepMemory() throws {
         let sandbox = try GuardSandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox.folder) }
+        defer { FileManager.default.removeIfPresent(at: sandbox.folder) }
         try sandbox.users(everyone)
         try sandbox.tool("nft", "exit 1")
         try sandbox.recorder("systemctl")
@@ -537,7 +537,7 @@ final class LoopbackDeputyTests: XCTestCase {
     func testTheRelayNeverDialsANameThatLeadsBackIntoTheVM() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("relay-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let relay = folder.appendingPathComponent("egress.py")
         try EgressGuest.relay.write(to: relay, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")
@@ -591,7 +591,7 @@ final class MemoryCardAndFileTests: XCTestCase {
 
     func testMemoryFilesAreReadableOnlyByTheOwner() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { FileManager.default.removeIfPresent(at: folder) }
         let local = folder.appendingPathComponent("memory.json")
         let memory = UserMemory(url: local, journal: Journal(url: nil))
         _ = memory.remember("prefers green tea", source: "test")

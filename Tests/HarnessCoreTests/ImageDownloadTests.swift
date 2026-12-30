@@ -30,7 +30,6 @@ final class FlakyDownloadProtocol: URLProtocol {
 
 final class ImageDownloadTests: XCTestCase {
     private var root: URL!
-
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -38,11 +37,11 @@ final class ImageDownloadTests: XCTestCase {
         FlakyDownloadProtocol.status = 200
     }
 
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+    override func tearDownWithError() throws {
+        FileManager.default.removeIfPresent(at: root)
     }
 
-    private func store() -> ImageStore {
+    private func store() throws -> ImageStore {
         var store = ImageStore(paths: HarnessPaths(root: root), journal: Journal(url: nil))
         store.makeSession = { delegate in
             let configuration = URLSessionConfiguration.ephemeral
@@ -54,7 +53,7 @@ final class ImageDownloadTests: XCTestCase {
 
     func testADroppedConnectionIsRetriedInsteadOfFailingSetup() throws {
         FlakyDownloadProtocol.failuresLeft = 2
-        var store = store()
+        var store = try store()
         var waited: [Int] = []
         store.retryDelay = { attempt in
             waited.append(attempt)
@@ -67,9 +66,9 @@ final class ImageDownloadTests: XCTestCase {
         XCTAssertEqual(waited, [1, 2])
     }
 
-    func testItGivesUpAfterItsAttemptsAndAtOnceOnAMissingFile() {
+    func testItGivesUpAfterItsAttemptsAndAtOnceOnAMissingFile() throws {
         FlakyDownloadProtocol.failuresLeft = 10
-        var store = store()
+        var store = try store()
         store.retryDelay = { _ in 0 }
         XCTAssertThrowsError(try store.download(URL(string: "https://cloud.example/image.tar.xz")!, to: root.appendingPathComponent("a")))
         XCTAssertEqual(FlakyDownloadProtocol.requests, ImageStore.downloadAttempts)
@@ -93,7 +92,7 @@ final class ResumedImageDownloadTests: XCTestCase {
 final class RebuildBackupTests: XCTestCase {
     func testRebuildingASetUpVMKeepsTheAgentsDiskAside() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rebuild-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         try FileManager.default.createDirectory(at: paths.vm, withIntermediateDirectories: true)
         let store = ImageStore(paths: paths, journal: Journal(url: nil))
@@ -112,7 +111,7 @@ final class RebuildBackupTests: XCTestCase {
     func testRebuildKeepsBothDisksWhenTheWorkingDiskCannotBeRenamed() throws {
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent("rebuild-\(UUID().uuidString)")
-        defer { try? manager.removeItem(at: root) }
+        defer { manager.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         try manager.createDirectory(at: paths.vm, withIntermediateDirectories: true)
         let store = ImageStore(paths: paths, journal: Journal(url: nil))
@@ -135,7 +134,7 @@ final class RebuildBackupTests: XCTestCase {
 final class SeedDiskTests: XCTestCase {
     func testFailedSeedBuildRemovesItsStagingFolder() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seed-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         try FileManager.default.createDirectory(at: paths.cache, withIntermediateDirectories: true)
         let cachedImage = Data("cached image".utf8)
@@ -156,7 +155,7 @@ final class SeedDiskTests: XCTestCase {
 
     func testTheFirstBootSeedIsACloudInitDiskAndLeavesNothingBehind() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seed-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         try FileManager.default.createDirectory(at: paths.cache, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: paths.seed.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -175,7 +174,7 @@ final class SeedDiskTests: XCTestCase {
 final class ImageToolErrorTests: XCTestCase {
     func testAFailedToolSaysWhyInTheSetupError() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tool-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let store = ImageStore(paths: HarnessPaths(root: root), journal: Journal(url: nil))
         let missing = root.appendingPathComponent("missing.tar.xz").path

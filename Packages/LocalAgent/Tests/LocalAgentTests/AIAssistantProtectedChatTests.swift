@@ -4,31 +4,31 @@ import XCTest
 final class AIAssistantProtectedChatTests: LocalAgentTestCase {
     private let telegram = AIAssistantProtectedChat(title: "Telegram")
 
-    private func starterStore() -> AIShortcutStore {
+    private func starterStore() throws -> AIShortcutStore {
         let store = AIShortcutStore(file: nil)
         for id in AIShortcutStore.defaultStarters {
-            let template = AIShortcutSuggester.template(id)!
+            let template = try XCTUnwrap(AIShortcutSuggester.template(id))
             store.pin(store.save(template.shortcut).id)
         }
         store.pin(store.save(AIShortcut(title: "Weather", script: "ask: What's the weather in Dubai today?")).id)
         return store
     }
 
-    func testProtectedChatHidesChipsThatReadTheChat() {
-        let store = starterStore()
+    func testProtectedChatHidesChipsThatReadTheChat() throws {
+        let store = try starterStore()
         let normal = store.chips(in: "peer:1", hasChat: AIAssistantProtectedChat.chipsHaveChat(true, protected: nil)).map(\.shortcut.title)
         XCTAssertEqual(normal.count, 5)
         for id in ["factcheck", "summary", "missed"] {
-            XCTAssertTrue(normal.contains(AIShortcutSuggester.template(id)!.title), id)
+            XCTAssertTrue(normal.contains(try XCTUnwrap(AIShortcutSuggester.template(id)).title), id)
         }
         let protected = store.chips(in: "peer:777000", hasChat: AIAssistantProtectedChat.chipsHaveChat(true, protected: telegram)).map(\.shortcut.title)
         XCTAssertEqual(protected, ["Weather"])
         XCTAssertFalse(AIAssistantProtectedChat.chipsHaveChat(false, protected: nil))
     }
 
-    func testChatShortcutsAreBlockedUnlessAMessageWasPicked() {
+    func testChatShortcutsAreBlockedUnlessAMessageWasPicked() throws {
         for id in AIShortcutStore.defaultStarters {
-            let shortcut = AIShortcutSuggester.template(id)!.shortcut
+            let shortcut = try XCTUnwrap(AIShortcutSuggester.template(id)).shortcut
             XCTAssertTrue(telegram.blocks(shortcut, focused: false), id)
             XCTAssertFalse(telegram.blocks(shortcut, focused: true), id)
         }

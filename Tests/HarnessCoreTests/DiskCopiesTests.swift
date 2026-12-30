@@ -5,7 +5,7 @@ final class DiskCopiesTests: XCTestCase {
     private func harness() throws -> (Harness, HarnessPaths) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("disk-copies-\(UUID().uuidString)/AgentHarness", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        addTeardownBlock { FileManager.default.removeIfPresent(at: root.deletingLastPathComponent()) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.disk-copies.\(getpid())"))
         harness.handlesSignals = false

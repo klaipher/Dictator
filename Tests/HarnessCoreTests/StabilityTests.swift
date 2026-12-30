@@ -4,7 +4,7 @@ import XCTest
 final class StabilityTests: XCTestCase {
     private func temporaryDirectory() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("stability-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         return url
     }
 
@@ -346,7 +346,7 @@ final class GuestResolverTests: XCTestCase {
 
     func testResolverUsesDNSFromTheRoutedInterfaceLeaseBeforeTheGateway() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         for directory in ["net/enp0s1", "leases"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(directory), withIntermediateDirectories: true)
         }
@@ -388,7 +388,7 @@ final class GuestResolverTests: XCTestCase {
         XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("install -d -m 700 -o hermes -g hermes /run/harness-hermes"))
         XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("Environment=XDG_RUNTIME_DIR=/run/harness-hermes"), "a folder logind never removes when a login session of the agent's user ends")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("boot-\(UUID().uuidString).sh")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         try boot.write(to: file, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -422,7 +422,7 @@ final class GuestBootstrapTests: XCTestCase {
         let script = GuestScripts.bootstrap(config: .default, agentAPIKey: "k")
         XCTAssertTrue(script.contains("cmp -s \"$HOME/.harness/harness_widgets.py.new\" \"$HOME/.harness/harness_widgets.py\" && pgrep -u \"$(id -u)\" -f harness_widgets.py >/dev/null; then rm -f"), "a running, unchanged worker isn't killed, so Dictator's own VM commands survive a blocked gateway retrying every few seconds")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("bootstrap-\(UUID().uuidString).sh")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer { FileManager.default.removeIfPresent(at: file) }
         try script.write(to: file, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -524,7 +524,7 @@ final class GuestMemoryTests: XCTestCase {
 
     func testSettingsAreReadFromDiskOnlyWhenTheyChange() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("config-cache-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
+        defer { FileManager.default.removeIfPresent(at: root) }
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.config.\(getpid())"))
         harness.handlesSignals = false

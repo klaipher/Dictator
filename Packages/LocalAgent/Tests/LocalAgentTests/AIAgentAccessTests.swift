@@ -2,8 +2,8 @@ import XCTest
 @testable import LocalAgent
 
 final class AIAgentAccessTests: LocalAgentTestCase {
-    func testReadOnlyDeniesWritesAndKeepsReads() {
-        let write = LocalAgentPermissions.defaultActions.first { $0.value == .confirm }!.key
+    func testReadOnlyDeniesWritesAndKeepsReads() throws {
+        let write = try XCTUnwrap(LocalAgentPermissions.defaultActions.first { $0.value == .confirm }).key
         let read = "mini_app_read"
         XCTAssertEqual(LocalAgentPermissions.defaultActions[read], .allow)
         let permissions = LocalAgentPermissions().limited(by: AIAgentAccess(level: .readOnly), allowedChats: nil)
@@ -11,8 +11,8 @@ final class AIAgentAccessTests: LocalAgentTestCase {
         XCTAssertEqual(permissions.rule(for: read), .allow)
     }
 
-    func testAskConfirmsWritesEvenWithFullAccess() {
-        let write = LocalAgentPermissions.defaultActions.first { $0.value == .confirm }!.key
+    func testAskConfirmsWritesEvenWithFullAccess() throws {
+        let write = try XCTUnwrap(LocalAgentPermissions.defaultActions.first { $0.value == .confirm }).key
         let permissions = LocalAgentPermissions(fullAccess: true).limited(by: AIAgentAccess(level: .ask), allowedChats: nil)
         XCTAssertEqual(permissions.rule(for: write), .confirm)
     }
@@ -25,7 +25,7 @@ final class AIAgentAccessTests: LocalAgentTestCase {
 
     func testStoreDropsDefaultEntries() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { FileManager.default.removeIfPresent(at: url) }
         let store = AIAgentAccessStore(url: url)
         store.set(AIAgentAccess(level: .readOnly, folders: [3]), for: "agent-7")
         XCTAssertEqual(AIAgentAccessStore(url: url).access(for: "agent-7"), AIAgentAccess(level: .readOnly, folders: [3]))
