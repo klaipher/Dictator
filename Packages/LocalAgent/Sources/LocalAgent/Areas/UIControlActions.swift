@@ -60,6 +60,7 @@ public enum LocalAgentUIControl {
 
     @preconcurrency @MainActor
     public static func coverageGap(_ root: NSView, screen: [String]) -> String? {
+        assert(Thread.isMainThread)
         guard unsafe root.window != nil, !root.isHiddenOrHasHiddenAncestor else {
             return "not on screen"
         }
