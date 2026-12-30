@@ -257,7 +257,7 @@ public struct DotScopeUniforms: Equatable {
     }
 
     public static func packedDots(_ dots: [SIMD2<UInt16>]) -> [UInt32] {
-        dots.prefix(DotScopeTuning.maxDots).map { UInt32($0.x) | (UInt32($0.y) << 16) }
+        dots.prefix(DotScopeTuning.maxDots).map { UInt32(truncatingIfNeeded: $0.x) | (UInt32(truncatingIfNeeded: $0.y) << 16) }
     }
 }
 
@@ -315,7 +315,9 @@ public final class DotScopeRenderer {
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         encoder.setRenderPipelineState(pipeline)
         uniforms.floats.withUnsafeBytes { bytes in
-            encoder.setFragmentBytes(bytes.baseAddress!, length: DotScopeUniforms.byteCount, index: 0)
+            if let base = bytes.baseAddress {
+                encoder.setFragmentBytes(base, length: DotScopeUniforms.byteCount, index: 0)
+            }
         }
         encoder.setFragmentBuffer(buffer, offset: 0, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -349,7 +351,10 @@ public final class DotScopeRenderer {
         commandBuffer.waitUntilCompleted()
         var bytes = [UInt8](repeating: 0, count: texture.width * texture.height * 4)
         bytes.withUnsafeMutableBytes { raw in
-            texture.getBytes(raw.baseAddress!, bytesPerRow: texture.width * 4, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+            guard let base = raw.baseAddress else {
+                return
+            }
+            texture.getBytes(base, bytesPerRow: texture.width * 4, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
         }
         return bytes
     }

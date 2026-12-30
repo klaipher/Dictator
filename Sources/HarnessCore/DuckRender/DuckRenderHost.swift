@@ -399,7 +399,8 @@ public final class DuckRenderHost {
             reply.status = .noModel
             return reply
         }
-        let target = converts ? region.scratch! : slot
+        let scratch = converts ? region.scratch : nil
+        let target = scratch ?? slot
         let drawn = engine.draw(request, into: target, bytesPerRow: request.width * 4)
         armRelease()
         renderLock.unlock()
@@ -408,7 +409,7 @@ public final class DuckRenderHost {
         if drawn.status == .ok {
             reply.width = request.width
             reply.height = request.height
-            if converts, let converter = region.converter {
+            if scratch != nil, let converter = region.converter {
                 var source = vImage_Buffer(data: target, height: vImagePixelCount(request.height), width: vImagePixelCount(request.width), rowBytes: request.width * 4)
                 var destination = vImage_Buffer(data: slot, height: vImagePixelCount(request.height), width: vImagePixelCount(request.width), rowBytes: request.width * 4)
                 if vImageConvert_AnyToAny(converter, &source, &destination, nil, vImage_Flags(kvImageNoFlags)) == kvImageNoError {

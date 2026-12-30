@@ -462,8 +462,9 @@ public final class ClaudeCodeRunner {
             }
         case "rate_limit_event":
             if let info = event["rate_limit_info"] as? [String: Any], let status = info["status"] as? String, status != "allowed" {
-                step = "Claude plan limit: \(status)"
-                job.steps.append(step!)
+                let line = "Claude plan limit: \(status)"
+                job.steps.append(line)
+                step = line
             }
         default:
             break
@@ -494,11 +495,11 @@ public final class ClaudeCodeRunner {
             }
         }
         job.process = nil
-        let seconds = Int(job.finished!.timeIntervalSince(job.started))
+        let seconds = Int((job.finished ?? Date()).timeIntervalSince(job.started))
         let failed = job.error
         condition.broadcast()
         condition.unlock()
-        journal.log("claude", "job \(job.id) \(failed == nil ? "finished" : "failed: \(failed!.prefix(200))") after \(seconds)s")
+        journal.log("claude", "job \(job.id) \(failed.map { "failed: \($0.prefix(200))" } ?? "finished") after \(seconds)s")
         onChange?()
     }
 

@@ -4,6 +4,7 @@ public import CoreGraphics
 import Darwin
 import Foundation
 public import os
+import Synchronization
 
 public enum DictationTapKind: String, CaseIterable, Sendable {
     case key
@@ -40,17 +41,16 @@ public struct DictationTapSnapshot: Equatable, Sendable {
     }
 }
 
-public final class DictationTrustFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: Bool
+public final class DictationTrustFlag: Sendable {
+    private let value: Mutex<Bool>
 
     public init(_ value: Bool = false) {
-        self.value = value
+        self.value = Mutex(value)
     }
 
     public var isTrusted: Bool {
-        get { lock.withLock { value } }
-        set { lock.withLock { value = newValue } }
+        get { value.withLock { $0 } }
+        set { value.withLock { $0 = newValue } }
     }
 }
 
@@ -207,7 +207,7 @@ public final class DictationEventTap {
 
     public static func processPath(_ pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else {
+        guard proc_pidpath(pid, &buffer, UInt32(clamping: buffer.count)) > 0 else {
             return nil
         }
         return String(cString: buffer)
@@ -593,7 +593,11 @@ public final class DictationShortcutListener {
 
     public let queue = DispatchQueue(label: "org.telegram.agent-harness.dictation.gesture", qos: .userInteractive)
     public let environment: DictationTapEnvironment
-    public private(set) var tap: DictationEventTap!
+    public private(set) lazy var tap = DictationEventTap(environment: environment) { [weak self, queue] input, at in
+        queue.async {
+            self?.receive(input, at: at)
+        }
+    }
     private var gesture: DictationGesture
     private let onAction: (DictationGestureAction, UInt64) -> Void
     private var scheduledChordBreak: UInt64?
@@ -603,12 +607,7 @@ public final class DictationShortcutListener {
         self.environment = environment
         self.onAction = onAction
         self.gesture = DictationGesture(configuration: configuration, triggerHeld: triggerHeld, physical: environment.physicalKeyboard)
-        let queue = queue
-        tap = DictationEventTap(environment: environment) { [weak self] input, at in
-            queue.async {
-                self?.receive(input, at: at)
-            }
-        }
+        // `publish` makes the tap, so that it is there before another thread can ask for it.
         publish()
     }
 
@@ -694,7 +693,7 @@ public final class DictationShortcutListener {
     private func publish() {
         let configuration = gesture.configuration
         let takesCancel = configuration.mode.toggle && gesture.isRecording
-        tap?.update { snapshot in
+        tap.update { snapshot in
             snapshot.bindings = [configuration.binding]
             snapshot.cancel = configuration.cancel
             snapshot.takesCancel = takesCancel

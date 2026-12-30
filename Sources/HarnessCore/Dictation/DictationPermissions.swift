@@ -229,7 +229,7 @@ extension ShortcutValidation {
             shift: carbonModifiers & carbonShift != 0 ? .either : nil,
             command: carbonModifiers & carbonCommand != 0 ? .either : nil
         )
-        let code = UInt16(keyCode)
+        let code = UInt16(clamping: keyCode)
         return ShortcutBinding(modifiers: modifiers, keyCode: code, keyLabel: ShortcutKeys.label(code: code, characters: nil) ?? "")
     }
 }

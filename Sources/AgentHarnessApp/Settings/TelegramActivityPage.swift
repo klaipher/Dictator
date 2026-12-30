@@ -143,6 +143,6 @@ enum TelegramActivityPage {
 
     @MainActor
     static func agents(_ controller: HarnessController) -> [Int: String] {
-        return Dictionary((controller.harness?.agents?.visible ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        return Dictionary((controller.harness?.agents.visible ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 }

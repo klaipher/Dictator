@@ -1,5 +1,6 @@
 public import Foundation
 
+// Sendable: `lock` guards the answers; `onChange` is set once, at start.
 public final class RememberedAnswers: @unchecked Sendable {
     public struct Entry: Codable, Equatable, Sendable {
         public let key: String

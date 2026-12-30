@@ -359,7 +359,7 @@ public enum MediaAnalyzer {
     }
 
     static func fourCC(_ code: FourCharCode) -> String {
-        let bytes = [24, 16, 8, 0].map { UInt8((code >> $0) & 0xff) }
+        let bytes = [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> $0) }
         let text = String(bytes: bytes, encoding: .ascii)?.trimmingCharacters(in: .whitespaces) ?? ""
         return text.allSatisfy({ $0.isASCII && !$0.isNewline }) && !text.isEmpty ? text : String(code)
     }
@@ -460,8 +460,15 @@ public enum MediaAnalyzer {
     }
 }
 
+// Sendable: `lock` guards the value; the one who puts it in keeps nothing of it.
 final class ResultBox<T>: @unchecked Sendable {
-    var value: T?
+    private let lock = NSLock()
+    private var stored: T?
+
+    var value: T? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
+    }
 }
 
 final class MediaBriefCache {
@@ -619,7 +626,7 @@ final class MediaToolHandler: ToolHandler {
             return .fail("upload \(token) was not started")
         }
         defer { attempt("close a file") { try handle.close() } }
-        guard (try? handle.seekToEnd()) == UInt64(offset) else {
+        guard let start = UInt64(exactly: offset), (try? handle.seekToEnd()) == start else {
             return .fail("video chunk out of order")
         }
         handle.write(data)

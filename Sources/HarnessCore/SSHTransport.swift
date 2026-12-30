@@ -11,7 +11,7 @@ enum SSHProfileDiscovery {
         var visited: Set<String> = []
         var seen: Set<String> = []
         var aliases: [String] = []
-        let path = configFile?.isEmpty == false ? configFile! : "\(home)/.ssh/config"
+        let path = configFile.flatMap { $0.isEmpty ? nil : $0 } ?? "\(home)/.ssh/config"
         parse(path: path, home: home, depth: 0, visited: &visited, seen: &seen, aliases: &aliases)
         return aliases
     }
@@ -531,7 +531,7 @@ final class SSHTunnelSupervisor {
 
     static func startTime(of pid: pid_t) -> UInt64? {
         var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        let size = Int32(clamping: MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else {
             return nil
         }
@@ -548,11 +548,11 @@ final class SSHTunnelSupervisor {
             return nil
         }
         let fields = text.split(whereSeparator: \.isWhitespace)
-        guard fields.count == 2, let pid = pid_t(fields[0]), pid > 1, let started = UInt64(fields[1]), started > 0, startTime(of: pid) == started else {
+        guard fields.count == 2, let pid = pid_t(fields[0]), pid > 1, let started = UInt64(fields[1], radix: 10), started > 0, startTime(of: pid) == started else {
             return nil
         }
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0, String(cString: buffer) == SSHPath.openSSH else {
+        guard proc_pidpath(pid, &buffer, UInt32(clamping: buffer.count)) > 0, String(cString: buffer) == SSHPath.openSSH else {
             return nil
         }
         kill(pid, SIGTERM)

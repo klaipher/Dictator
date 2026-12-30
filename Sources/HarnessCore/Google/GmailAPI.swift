@@ -103,9 +103,12 @@ public final class GmailAPI {
     }
 
     func call(_ method: String, _ path: String, query: [URLQueryItem] = [], json: [String: Any]? = nil) -> Result<[String: Any], HarnessFailure> {
-        var components = URLComponents(string: GmailAPI.base + path)!
+        var components = URLComponents(string: GmailAPI.base + path)
         if !query.isEmpty {
-            components.queryItems = query
+            components?.queryItems = query
+        }
+        guard let url = components?.url else {
+            return .failure(HarnessFailure("Gmail has no address for this request"))
         }
         for attempt in 0 ..< 2 {
             let access: String
@@ -115,7 +118,7 @@ public final class GmailAPI {
             case let .success(value):
                 access = value
             }
-            var request = URLRequest(url: components.url!, timeoutInterval: 30)
+            var request = URLRequest(url: url, timeoutInterval: 30)
             request.httpMethod = method
             request.setValue("Bearer " + access, forHTTPHeaderField: "Authorization")
             if let json {

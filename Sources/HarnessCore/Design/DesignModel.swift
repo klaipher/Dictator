@@ -34,7 +34,7 @@ public enum DesignModel {
             if listed.contains(candidate), !refused.contains(candidate) {
                 return candidate
             }
-            if let dated = listed.filter({ $0.hasPrefix(candidate + "-") && !refused.contains($0) }).sorted().last {
+            if let dated = listed.filter({ $0.hasPrefix(candidate + "-") && !refused.contains($0) }).max() {
                 return dated
             }
         }

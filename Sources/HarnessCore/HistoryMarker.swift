@@ -1,16 +1,23 @@
 import Foundation
 
 enum HistoryMarker {
-    private static let expression: NSRegularExpression = {
-        let url = CoreL10n.bundle.url(forResource: "history-marker", withExtension: "regex")!
-        let pattern = try! String(contentsOf: url, encoding: .utf8)
-        return try! NSRegularExpression(pattern: pattern.trimmingCharacters(in: .whitespacesAndNewlines))
+    private static let expression: NSRegularExpression? = {
+        do {
+            guard let url = CoreL10n.bundle.url(forResource: "history-marker", withExtension: "regex") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let pattern = try String(contentsOf: url, encoding: .utf8)
+            return try NSRegularExpression(pattern: pattern.trimmingCharacters(in: .whitespacesAndNewlines))
+        } catch {
+            logFailure("read the pattern of the history markers", error)
+            return nil
+        }
     }()
     static let prefixes = ["[Completed ", "[Earlier assistant message.", "[Earlier attachment.", "[Earlier Telegram turns.", "<folded-history "]
 
     static func isMarker(_ candidate: String) -> Bool {
         let range = NSRange(candidate.startIndex..., in: candidate)
-        return expression.firstMatch(in: candidate, options: .anchored, range: range)?.range == range
+        return expression?.firstMatch(in: candidate, options: .anchored, range: range)?.range == range
     }
 
     static func cleaned(_ text: String) -> String? {

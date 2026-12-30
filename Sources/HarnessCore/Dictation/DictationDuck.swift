@@ -39,6 +39,7 @@ public struct DictationDuckReport: Equatable, Sendable {
     }
 }
 
+// Sendable: `lock` guards the reports, `cueCondition` the cues.
 public final class DictationDuckBoard: @unchecked Sendable {
     public static let shared = DictationDuckBoard()
     public static let lifetime: TimeInterval = 15

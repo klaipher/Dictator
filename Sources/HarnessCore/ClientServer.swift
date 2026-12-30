@@ -760,8 +760,8 @@ public final class ClientServer {
         switch goalCommand {
         case let .set(condition, turns, seconds)? where !temporary && goals != nil:
             settingGoal = (condition, turns, seconds)
-        case .some:
-            let reply = temporary ? ChatGoals.temporaryRefusal : goalReply(goalCommand!, chat: chat)
+        case let command?:
+            let reply = temporary ? ChatGoals.temporaryRefusal : goalReply(command, chat: chat)
             if object["stream"] as? Bool == true {
                 writer.writeHead(status: 200, headers: [("Content-Type", "application/x-ndjson")], contentLength: nil)
                 writer.writeLine(["reply": reply])

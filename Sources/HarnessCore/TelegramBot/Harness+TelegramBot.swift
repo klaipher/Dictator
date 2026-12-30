@@ -167,8 +167,8 @@ public enum TelegramBotTurn {
 }
 
 extension Harness {
-    func makeTelegramBot() -> TelegramBotRunner {
-        let bot = TelegramBotRunner(secrets: KeychainTelegramBotSecrets(store: secrets), transport: URLSessionTelegramBotTransport(), url: paths.root.appendingPathComponent("telegram-bot.json"), journal: journal)
+    func connectTelegramBot() {
+        let bot = telegramBot
         bot.serverlessConsent = TelegramBotServerlessConsent(url: paths.root.appendingPathComponent(TelegramBotServerlessConsent.fileName), journal: journal)
         TelegramBotLanguages.refreshKeyboards()
         bot.ask = { [weak self] request, onEvent in
@@ -237,13 +237,13 @@ extension Harness {
             return gatherer.gather(session: session, links: links, open: open, search: search, fallback: fallback)
         }
         bot.trackCommand = { [weak self] title, request, source, chat, session, stop in
-            self?.tasks?.track(title: title, prompt: request, chat: chat, source: source, session: session, stop: stop).id
+            self?.tasks.track(title: title, prompt: request, chat: chat, source: source, session: session, stop: stop).id
         }
         bot.commandProgress = { [weak self] task, step in
-            self?.tasks?.noteTracked(task, step: step)
+            self?.tasks.noteTracked(task, step: step)
         }
         bot.finishCommand = { [weak self] task, result, failed in
-            self?.tasks?.finishTracked(task, result: result, failed: failed)
+            self?.tasks.finishTracked(task, result: result, failed: failed)
         }
         bot.stopChat = { [weak self] key in
             guard let self else { return }
@@ -271,7 +271,6 @@ extension Harness {
             bot?.deliver(params: params)
             return true
         }
-        return bot
     }
 
     func sendFromTelegramBot(chat: String, text: String) -> Result<Void, HarnessFailure> {
@@ -291,12 +290,12 @@ extension Harness {
         }
     }
 
-    func botDelivery(_ telegram: @escaping ([String: Any]) -> Bool) -> ([String: Any]) -> Bool {
-        return { [weak self] params in
+    static func botDelivery(_ bot: TelegramBotRunner, _ telegram: @escaping ([String: Any]) -> Bool) -> ([String: Any]) -> Bool {
+        return { [weak bot] params in
             guard let chat = params["chat"] as? String, TelegramBotRunner.isBotChat(chat) else {
                 return telegram(params)
             }
-            self?.telegramBot?.deliver(params: params)
+            bot?.deliver(params: params)
             return true
         }
     }

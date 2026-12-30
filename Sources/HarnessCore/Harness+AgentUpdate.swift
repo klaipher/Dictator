@@ -177,7 +177,7 @@ extension Harness {
         return .success(())
     }
 
-    func publishUpdateMarker(_ marker: URL, exclusiveRename: (String, String) -> Int32 = { renamex_np($0, $1, UInt32(RENAME_EXCL)) }) -> Int32 {
+    func publishUpdateMarker(_ marker: URL, exclusiveRename: (String, String) -> Int32 = { renamex_np($0, $1, UInt32(clamping: RENAME_EXCL)) }) -> Int32 {
         let target = paths.updateInProgress.path
         if exclusiveRename(marker.path, target) == 0 {
             return 0

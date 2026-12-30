@@ -23,8 +23,11 @@ extension Harness {
     }
 
     public func chatGPTModels() -> Result<[String], HarnessFailure> {
+        guard let provider = LLMProviders.provider(id: "chatgpt") else {
+            return .failure(HarnessFailure("ChatGPT isn't in the list of providers"))
+        }
         return chatGPT.accessToken().flatMap { token in
-            keyValidator.modelsAndEfforts(baseURL: ChatGPTAccount.resource, provider: LLMProviders.provider(id: "chatgpt")!, key: token)
+            keyValidator.modelsAndEfforts(baseURL: ChatGPTAccount.resource, provider: provider, key: token)
         }.map { listed in
             modelEffortStore.store(listed.efforts, provider: "chatgpt")
             return listed.ids
@@ -42,7 +45,9 @@ extension Harness {
                 return (400, ["error": "ChatGPT signed you in, but plan usage wasn't allowed. Sign in again and allow it, or use an API key."]) //TODOLANG
             }
         }
-        let provider = LLMProviders.provider(id: "chatgpt")!
+        guard let provider = LLMProviders.provider(id: "chatgpt") else {
+            return (500, ["error": "ChatGPT isn't in the list of providers"])
+        }
         let model: String
         switch chatGPTModels() {
         case let .failure(error):

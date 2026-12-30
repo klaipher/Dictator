@@ -58,7 +58,7 @@ public final class Journal {
                 return
             }
             if (try? handle.write(contentsOf: data)) != nil {
-                self.size += UInt64(data.count)
+                self.size += UInt64(clamping: data.count)
             }
             if self.size > self.limit {
                 self.rotate()

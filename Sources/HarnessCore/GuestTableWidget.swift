@@ -52,10 +52,10 @@ public struct TableCard {
         return raw.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static let linkPattern = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\(([^)\s]+)\)"#)
+    private static let linkPattern = try? NSRegularExpression(pattern: #"\[([^\]]+)\]\(([^)\s]+)\)"#)
 
     static func cell(_ text: String) -> String {
-        let plain = linkPattern.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1")
+        let plain = linkPattern?.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1") ?? text
         return plain.count > maxCell ? String(plain.prefix(maxCell - 1)) + "…" : plain
     }
 

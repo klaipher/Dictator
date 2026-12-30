@@ -408,11 +408,14 @@ public final class ActionBroker {
                 }
             }
         }
-        let result = results.removeValue(forKey: request.id)!
+        let received = results.removeValue(forKey: request.id)
         pending.remove(request.id)
         pendingNames.removeValue(forKey: request.id)
         takenAt.removeValue(forKey: request.id)
         condition.unlock()
+        guard let result = received else {
+            return .failure(ActionBrokerError.appStopped.description)
+        }
         switch result {
         case .success:
             if !ActionBroker.quietActions.contains(action) {

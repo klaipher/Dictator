@@ -368,7 +368,8 @@ extension Harness {
         }
         defer { attempt("close a file") { try handle.close() } }
         let size = (try? handle.seekToEnd()) ?? 0
-        attempt("seek in a file") { try handle.seek(toOffset: size > UInt64(consoleTailBytes) ? size - UInt64(consoleTailBytes) : 0) }
+        let tail = UInt64(clamping: consoleTailBytes)
+        attempt("seek in a file") { try handle.seek(toOffset: size > tail ? size - tail : 0) }
         return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
     }
 

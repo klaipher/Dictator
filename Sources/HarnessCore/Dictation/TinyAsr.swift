@@ -186,6 +186,7 @@ extension Harness {
     }
 }
 
+// Sendable: `lock` guards the state; `writer` is used on `sending` only.
 public final class TinyAsrStream: @unchecked Sendable {
     public static let backlogLimit = 16_000 * 4 * 20
     public static let cancelled = "cancelled"
@@ -347,6 +348,7 @@ public final class TinyAsrStream: @unchecked Sendable {
     }
 }
 
+// Sendable: `lock` guards the state.
 public final class TinyAsrRecognizer: DictationRecognizer, @unchecked Sendable {
     public typealias Connect = @Sendable () throws -> Int32
 

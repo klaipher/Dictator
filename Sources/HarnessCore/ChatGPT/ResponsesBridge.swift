@@ -547,30 +547,32 @@ public final class ResponsesStreamTranslator {
             guard let item = event["item"] as? [String: Any], item["type"] as? String == "function_call" else {
                 return []
             }
-            var index = calls.firstIndex(where: { $0.itemId == item["id"] as? String })
+            let index: Int
             var emissions: [Emission] = []
-            if index == nil {
+            if let known = calls.firstIndex(where: { $0.itemId == item["id"] as? String }) {
+                index = known
+            } else {
                 calls.append((itemId: item["id"] as? String ?? "", callId: item["call_id"] as? String ?? "call_\(calls.count)", name: item["name"] as? String ?? "", arguments: ""))
                 index = calls.count - 1
                 if streaming {
-                    emissions += startIfNeeded() + [.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index!, "id": calls[index!].callId, "type": "function", "function": ["name": calls[index!].name, "arguments": ""]]]], finish: nil)))]
+                    emissions += startIfNeeded() + [.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index, "id": calls[index].callId, "type": "function", "function": ["name": calls[index].name, "arguments": ""]]]], finish: nil)))]
                 }
             }
             let full = item["arguments"] as? String ?? ""
-            if ResponsesStreamTranslator.repairedNames.keys.contains(calls[index!].name) {
-                let repaired = ResponsesStreamTranslator.repair(name: calls[index!].name, arguments: full.isEmpty ? calls[index!].arguments : full)
-                calls[index!].arguments = repaired
+            if ResponsesStreamTranslator.repairedNames.keys.contains(calls[index].name) {
+                let repaired = ResponsesStreamTranslator.repair(name: calls[index].name, arguments: full.isEmpty ? calls[index].arguments : full)
+                calls[index].arguments = repaired
                 if streaming {
-                    emissions.append(.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index!, "function": ["arguments": repaired]]]], finish: nil))))
+                    emissions.append(.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index, "function": ["arguments": repaired]]]], finish: nil))))
                 }
                 return emissions
             }
-            let sent = calls[index!].arguments
+            let sent = calls[index].arguments
             if full.count > sent.count, full.hasPrefix(sent) {
                 let rest = String(full.dropFirst(sent.count))
-                calls[index!].arguments = full
+                calls[index].arguments = full
                 if streaming {
-                    emissions.append(.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index!, "function": ["arguments": rest]]]], finish: nil))))
+                    emissions.append(.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["tool_calls": [["index": index, "function": ["arguments": rest]]]], finish: nil))))
                 }
             }
             return emissions

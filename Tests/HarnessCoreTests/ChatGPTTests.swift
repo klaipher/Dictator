@@ -912,7 +912,7 @@ final class ChatGPTAccountTests: XCTestCase {
         wait(for: [asked], timeout: 5)
     }
 
-    func testRevokedRefreshSignsOutButKeepsRegistration() {
+    func testRevokedRefreshSignsOutButKeepsRegistration() throws {
         let store = MemoryChatGPTStore(signedIn(expiresIn: -10))
         let account = ChatGPTAccount(store: store) { _ in (400, Data("{\"error\":\"refresh_token_reused\"}".utf8)) }
         XCTAssertThrowsError(try account.accessToken().get())
@@ -920,7 +920,7 @@ final class ChatGPTAccountTests: XCTestCase {
         XCTAssertEqual(store.value?.clientId, "oaiapp_1")
         XCTAssertEqual(store.value?.hostId, "urn:uuid:host")
         XCTAssertEqual(store.value?.signInEnded, true)
-        let again = ChatGPTLoopback.parse(query: account.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").url.query ?? "")
+        let again = try ChatGPTLoopback.parse(query: account.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").get().url.query ?? "")
         XCTAssertEqual(again["client_id"], "oaiapp_1", "signing in again after it ended re-authenticates the same account")
         XCTAssertEqual(again["login_hint"], "a@b.c")
     }
@@ -934,7 +934,7 @@ final class ChatGPTAccountTests: XCTestCase {
 
     func testFirstSignInRegistersAndReauthorizationReusesClient() throws {
         let fresh = ChatGPTAccount(store: MemoryChatGPTStore()) { _ in nil }
-        let first = fresh.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback")
+        let first = try fresh.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback").get()
         let query = ChatGPTLoopback.parse(query: first.url.query ?? "")
         XCTAssertEqual(first.url.absoluteString.components(separatedBy: "?").first, ChatGPTAccount.authorizeURL)
         XCTAssertEqual(query["client_id"], ChatGPTAccount.registrationClient)
@@ -945,7 +945,7 @@ final class ChatGPTAccountTests: XCTestCase {
         XCTAssertEqual(query["redirect_uri"], "http://127.0.0.1:1455/auth/callback")
         XCTAssertTrue(query["ext_agent_host_id"]?.hasPrefix("urn:uuid:") ?? false)
         XCTAssertNotEqual(query["code_challenge"], first.verifier)
-        let again = ChatGPTAccount(store: MemoryChatGPTStore(signedIn(expiresIn: 0).ended)) { _ in nil }.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback")
+        let again = try ChatGPTAccount(store: MemoryChatGPTStore(signedIn(expiresIn: 0).ended)) { _ in nil }.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").get()
         let second = ChatGPTLoopback.parse(query: again.url.query ?? "")
         XCTAssertEqual(second["client_id"], "oaiapp_1")
         XCTAssertNil(second["agent_name_hint"])
@@ -970,12 +970,12 @@ final class ChatGPTAccountTests: XCTestCase {
         XCTAssertNil(store.value?.subject)
         XCTAssertNil(store.value?.idToken)
         XCTAssertNotEqual(store.value?.hostId, "urn:uuid:host")
-        fresh(ChatGPTLoopback.parse(query: account.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").url.query ?? ""), "after signing out")
+        fresh(try ChatGPTLoopback.parse(query: account.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").get().url.query ?? ""), "after signing out")
         let olderSignOut = ChatGPTAccount(store: MemoryChatGPTStore(signedIn(expiresIn: 0).signedOut)) { _ in nil }
-        fresh(ChatGPTLoopback.parse(query: olderSignOut.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").url.query ?? ""), "after a sign-out an older Dictator saved with the first account's registration")
+        fresh(try ChatGPTLoopback.parse(query: olderSignOut.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").get().url.query ?? ""), "after a sign-out an older Dictator saved with the first account's registration")
         var withoutPlan = signedIn(expiresIn: 3600)
         withoutPlan.scopes = ["openid"]
-        let allowPlan = ChatGPTLoopback.parse(query: ChatGPTAccount(store: MemoryChatGPTStore(withoutPlan)) { _ in nil }.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").url.query ?? "")
+        let allowPlan = try ChatGPTLoopback.parse(query: ChatGPTAccount(store: MemoryChatGPTStore(withoutPlan)) { _ in nil }.beginSignIn(redirectURI: "http://127.0.0.1:9/auth/callback").get().url.query ?? "")
         XCTAssertEqual(allowPlan["client_id"], "oaiapp_1", "allowing plan usage re-authenticates the signed-in account")
         XCTAssertEqual(allowPlan["login_hint"], "a@b.c")
     }
@@ -992,7 +992,7 @@ final class ChatGPTAccountTests: XCTestCase {
             return (200, try! JSONSerialization.data(withJSONObject: ["access_token": "access-2", "refresh_token": "refresh-2", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
         }
         account.signOut()
-        let authorization = account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback")
+        let authorization = try account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback").get()
         nonce = authorization.nonce
         let credentials = try account.completeSignIn(authorization, callback: ["state": authorization.state, "code": "c", "client_id": "oaiapp_2"]).get()
         XCTAssertEqual(credentials.clientId, "oaiapp_2")
@@ -1015,7 +1015,7 @@ final class ChatGPTAccountTests: XCTestCase {
             let token = key.sign(["iss": ChatGPTAccount.issuer, "aud": "oaiapp_new", "sub": "user-1", "email": "me@example.com", "nonce": nonce, "exp": Int(Date().timeIntervalSince1970) + 600])
             return (200, try! JSONSerialization.data(withJSONObject: ["access_token": "access", "refresh_token": "refresh", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
         }
-        let authorization = account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback")
+        let authorization = try account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback").get()
         nonce = authorization.nonce
         XCTAssertThrowsError(try account.completeSignIn(authorization, callback: ["state": "other", "code": "c", "client_id": "oaiapp_new"]).get())
         XCTAssertThrowsError(try account.completeSignIn(authorization, callback: ["state": authorization.state, "error": "access_denied"]).get())

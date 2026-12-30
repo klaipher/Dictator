@@ -9,7 +9,7 @@ public enum DictationChromium {
             return nil
         }
         let numbers = parts.compactMap { part -> UInt32? in
-            part.allSatisfy(\.isASCII) ? UInt32(part) : nil
+            part.allSatisfy(\.isASCII) ? UInt32(part, radix: 10) : nil
         }
         return numbers.count == 4 ? numbers[0] : nil
     }

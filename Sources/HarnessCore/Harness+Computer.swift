@@ -87,7 +87,7 @@ extension Harness {
     }
 
     func integrityPrograms(_ found: IntegrityWatch.Programs) -> Bool? {
-        let chat = tasks?.deliveryChat(forSession: found.session) ?? found.session
+        let chat = tasks.deliveryChat(forSession: found.session)
         guard !EvalChats.contains(chat) else {
             return false
         }
@@ -145,12 +145,12 @@ extension Harness {
     }
 
     func integrityNotice(_ notice: IntegrityWatch.Notice, link: AgentLink?) -> Bool? {
-        let chat = tasks?.deliveryChat(forSession: notice.session) ?? notice.session
+        let chat = tasks.deliveryChat(forSession: notice.session)
         guard !EvalChats.contains(chat) else {
             return false
         }
         guard !notice.unchecked else {
-            tasks?.post(chat: chat, text: CoreL10n.tr("injectionGuard.integrity.unchecked"))
+            tasks.post(chat: chat, text: CoreL10n.tr("injectionGuard.integrity.unchecked"))
             return nil
         }
         let undone = notice.undone.joined(separator: ", ")
@@ -163,7 +163,7 @@ extension Harness {
             text += "\n\n" + CoreL10n.tr("injectionGuard.integrity.install")
         }
         guard notice.keepable else {
-            tasks?.post(chat: chat, text: text)
+            tasks.post(chat: chat, text: text)
             return nil
         }
         switch broker.approve(title: CoreL10n.tr("injectionGuard.integrity.keep"), text: text, account: chat) {
@@ -172,7 +172,7 @@ extension Harness {
         case .declined, .unanswered:
             return false
         case .unavailable:
-            tasks?.post(chat: chat, text: text)
+            tasks.post(chat: chat, text: text)
             return nil
         }
     }
@@ -227,7 +227,7 @@ extension Harness {
         stateLock.lock()
         let link = currentLink
         stateLock.unlock()
-        let tasksRunning = tasks?.all.contains { $0.status == .running } ?? false
+        let tasksRunning = tasks.all.contains { $0.status == .running }
         return (link?.runningCount ?? 0) == 0 && !tasksRunning
     }
 

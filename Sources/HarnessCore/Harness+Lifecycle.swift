@@ -571,7 +571,7 @@ extension Harness {
                 if let remembered = self.rememberedAnswer(approval.confirmation) {
                     return remembered
                 }
-                if let session = approval.session, let handled = self.telegramBot?.askInPlace(session: session, title: approval.title, text: approval.text) {
+                if let session = approval.session, let handled = self.telegramBot.askInPlace(session: session, title: approval.title, text: approval.text) {
                     return handled
                 }
                 let botWebsite = approval.botWebsite && !self.isLockdown
@@ -603,19 +603,19 @@ extension Harness {
             }
             proxy.tools.guardian = guardian
             proxy.tools.attribute = { [weak self, weak link] tool in
-                guard let self, let link, let tasks = self.tasks else { return ActiveCaller() }
-                return tasks.caller(link, tool: tool)
+                guard let self, let link else { return ActiveCaller() }
+                return self.tasks.caller(link, tool: tool)
             }
             proxy.tools.running = { [weak self, weak link] in
-                guard let self, let link, let tasks = self.tasks else { return [] }
-                return tasks.runningSessions(link)
+                guard let self, let link else { return [] }
+                return self.tasks.runningSessions(link)
             }
             proxy.tools.deliver = { [weak self] key in
-                self?.tasks?.deliveryChat(forSession: key) ?? key
+                self?.tasks.deliveryChat(forSession: key) ?? key
             }
             proxy.tools.chatForAgentSession = { [weak self, weak link] id in
                 guard let key = link?.chat(forAgentSession: id) else { return nil }
-                return self?.tasks?.guardSession(forRunKey: key) ?? key
+                return self?.tasks.guardSession(forRunKey: key) ?? key
             }
             proxy.tools.learnAgentSession = { [weak link] id, known in
                 link?.alias(agentSession: id, like: known)
@@ -648,7 +648,7 @@ extension Harness {
                 guardian?.watched(key) ?? false
             }
             integrity.sessionFor = { [weak self] key in
-                self?.tasks?.guardSession(forRunKey: key) ?? key
+                self?.tasks.guardSession(forRunKey: key) ?? key
             }
             integrity.linger = { [weak guardian] session in
                 guardian?.linger(session) ?? 0
@@ -674,12 +674,12 @@ extension Harness {
                 integrity?.persistDone(session: session, kind: kind)
             }
             link.onTurnBegan = { [weak self, weak integrity, weak guardian] key in
-                let session = self?.tasks?.guardSession(forRunKey: key) ?? key
+                let session = self?.tasks.guardSession(forRunKey: key) ?? key
                 guardian?.turnBegan(session)
                 integrity?.began(key)
             }
             link.onTurnEnded = { [weak self, weak integrity, weak guardian] key in
-                let session = self?.tasks?.guardSession(forRunKey: key) ?? key
+                let session = self?.tasks.guardSession(forRunKey: key) ?? key
                 let window = guardian?.turnEnded(session)
                 integrity?.ended(key, window: window)
             }
@@ -728,8 +728,8 @@ extension Harness {
             ToolProgress.sink = { [weak link] tools, update in
                 link?.reportToolProgress(tools, update)
             }
-            let recipes = self.recipes!
-            let learning = self.toolLearning!
+            let recipes = self.recipes
+            let learning = self.toolLearning
             proxy.onCompletionRequest = { body in
                 DispatchQueue.global(qos: .utility).async {
                     guard let turn = ToolTurnSnapshot(body) else { return }
@@ -747,7 +747,7 @@ extension Harness {
                 learning.finish(chat: chat, request: text)
                 recipes.learn(chat: chat, request: text)
             }
-            let memory = self.memory!
+            let memory = self.memory
             memory.index?.embedder = config.embedder(key: llmKey)
             memory.warmIndex()
             link.memoryCard = { memory.card() }
@@ -758,8 +758,8 @@ extension Harness {
                 guard let integrations else { return [] }
                 return integrations.all.filter { integrations.installedAt($0.id) != nil }.map { (id: $0.id, name: $0.name, summary: $0.summary) }
             }
-            let deep = self.deepMemory!
-            let appUsage = self.appUsage!
+            let deep = self.deepMemory
+            let appUsage = self.appUsage
             link.memoryContext = { chat, text, newSession, quick in
                 memory.context(for: text, chat: chat, includeMemories: !newSession, deep: deep.isActive ? { deep.contextLines(for: $0) } : nil, deepWait: deep.contextWait, quick: quick)
             }
@@ -768,7 +768,7 @@ extension Harness {
             }
             link.onTurn = { [weak self, weak guardian] chat, user, reply in
                 self?.settleUpdateRestorePoint(realTurn: true)
-                let session = self?.tasks?.guardSession(forRunKey: chat) ?? chat
+                let session = self?.tasks.guardSession(forRunKey: chat) ?? chat
                 let seen = guardian?.exposure(session)
                 let exposed = guardian?.isTainted(session) == true || guardian?.isRestricted(session) == true || seen?.readOutside == true || seen?.untrusted == true
                 if guardian?.isGuest(session) != true && !InjectionGuard.triggeredByOthers(session) {
@@ -922,7 +922,7 @@ extension Harness {
         guard let link, link.isReady, !pending.all.isEmpty else {
             return
         }
-        if let health = localModel?.current(), !health.reachable {
+        if let health = localModel.current(), !health.reachable {
             return
         }
         pending.replay(link: link, after: delay) { [weak self] chat, text in
@@ -976,7 +976,7 @@ extension Harness {
         }
         ticks += 1
         if !pending.all.isEmpty {
-            _ = localModel?.current()
+            _ = localModel.current()
         }
         if ticks % 20 == 0 {
             deepMemory.scheduleSync(memory: memory, usage: appUsage)
@@ -1205,9 +1205,9 @@ extension Harness {
         guard injectionGuard.noteGuardOff() else {
             return
         }
-        let chat = key.flatMap { tasks?.deliveryChat(forSession: $0) } ?? link.lastChat
+        let chat = key.flatMap { tasks.deliveryChat(forSession: $0) } ?? link.lastChat
         if let chat {
-            tasks?.post(chat: chat, text: CoreL10n.tr("injectionGuard.off", CoreL10n.argument(tool)))
+            tasks.post(chat: chat, text: CoreL10n.tr("injectionGuard.off", CoreL10n.argument(tool)))
         }
     }
 
@@ -1615,7 +1615,7 @@ extension Harness {
             ToolProgress.sink = { [weak link] tools, update in
                 link?.reportToolProgress(tools, update)
             }
-            let memory = self.memory!
+            let memory = self.memory
             memory.index?.embedder = config.embedder(key: llmKey)
             memory.warmIndex()
             link.memoryCard = { memory.card() }
@@ -1626,8 +1626,8 @@ extension Harness {
                 guard let integrations else { return [] }
                 return integrations.all.filter { integrations.installedAt($0.id) != nil }.map { (id: $0.id, name: $0.name, summary: $0.summary) }
             }
-            let deep = self.deepMemory!
-            let appUsage = self.appUsage!
+            let deep = self.deepMemory
+            let appUsage = self.appUsage
             link.memoryContext = { chat, text, newSession, quick in
                 memory.context(for: text, chat: chat, includeMemories: !newSession, deep: deep.isActive ? { deep.contextLines(for: $0) } : nil, deepWait: deep.contextWait, quick: quick)
             }

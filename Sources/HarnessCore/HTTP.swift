@@ -339,11 +339,11 @@ public final class SocketWriter {
     }
 
     public var peerClosed: Bool {
-        var probe = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        var probe = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
         guard poll(&probe, 1, 0) > 0 else {
             return false
         }
-        return probe.revents & Int16(POLLHUP | POLLERR | POLLNVAL) != 0
+        return probe.revents & Int16(clamping: POLLHUP | POLLERR | POLLNVAL) != 0
     }
 
     func finishModelResponse() {
@@ -362,9 +362,10 @@ public final class SocketWriter {
         defer { lock.unlock() }
         guard !failed, !data.isEmpty else { return }
         data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
             var offset = 0
             while offset < raw.count {
-                let written = Darwin.write(fd, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                let written = Darwin.write(fd, base.advanced(by: offset), raw.count - offset)
                 if written < 0 {
                     if errno == EINTR { continue }
                     failed = true

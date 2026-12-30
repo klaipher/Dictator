@@ -441,7 +441,7 @@ public final class DeepMemory: @unchecked Sendable {
         }
         defer { close(fd) }
         let seconds = max(Int(timeout), 0)
-        var limit = timeval(tv_sec: seconds, tv_usec: Int32((timeout - Double(seconds)) * 1_000_000))
+        var limit = timeval(tv_sec: seconds, tv_usec: Int32(clamping: Int(saturating: (timeout - Double(seconds)) * 1_000_000)))
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
         let payload = body.flatMap { return try? JSONSerialization.data(withJSONObject: $0) } ?? Data()

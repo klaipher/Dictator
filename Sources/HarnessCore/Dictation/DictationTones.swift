@@ -154,7 +154,7 @@ public struct DictationTones {
     public func pcm(_ tone: DictationTone, volume: Double = 1) -> [Int16] {
         let gain = min(max(volume, 0), 1)
         return (samples[tone] ?? []).map { value in
-            Int16((min(max(value * gain, -1), 1) * 32767).rounded(.toNearestOrEven))
+            Int16(clamping: Int(saturating: (min(max(value * gain, -1), 1) * 32767).rounded(.toNearestOrEven)))
         }
     }
 
@@ -311,18 +311,18 @@ public struct DictationTones {
             withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
         }
         text("RIFF")
-        u32(UInt32(36 + pcm.count * 2))
+        u32(UInt32(clamping: 36 + pcm.count * 2))
         text("WAVE")
         text("fmt ")
         u32(16)
         u16(1)
         u16(1)
-        u32(UInt32(sampleRate))
-        u32(UInt32(sampleRate * 2))
+        u32(UInt32(clamping: sampleRate))
+        u32(UInt32(clamping: sampleRate * 2))
         u16(2)
         u16(16)
         text("data")
-        u32(UInt32(pcm.count * 2))
+        u32(UInt32(clamping: pcm.count * 2))
         for sample in pcm {
             u16(UInt16(bitPattern: sample))
         }

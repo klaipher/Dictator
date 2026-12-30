@@ -1,25 +1,17 @@
 import Darwin
 public import Foundation
+import Synchronization
 
-public final class HarnessStorageLocation: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: URL?
+public final class HarnessStorageLocation: Sendable {
+    private let value: Mutex<URL?>
 
     public init(_ url: URL? = nil) {
-        value = url
+        value = Mutex(url)
     }
 
     public var url: URL? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return value
-        }
-        set {
-            lock.lock()
-            value = newValue
-            lock.unlock()
-        }
+        get { value.withLock { $0 } }
+        set { value.withLock { $0 = newValue } }
     }
 }
 
@@ -83,8 +75,8 @@ public enum VMStorage {
     }
 
     static func diskBytes(_ gigabytes: UInt64) throws -> Int64 {
-        guard gigabytes <= UInt64(Int64.max >> 30) else { throw HarnessFailure("Invalid VM disk size") }
-        return Int64(gigabytes) << 30
+        guard let size = Int64(exactly: gigabytes), size <= Int64.max >> 30 else { throw HarnessFailure("Invalid VM disk size") }
+        return size << 30
     }
 
     static func prepareDataDirectory(at url: URL) throws {

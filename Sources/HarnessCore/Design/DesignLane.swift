@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 public struct DesignChange: Equatable {
     public var chat: String?
@@ -38,26 +39,21 @@ public final class DesignLane {
     public static let diffLimit = 1_500
     public static let channel = "design"
 
-    enum Reply {
+    enum Reply: Sendable {
         case text(String)
         case failed(String, retryable: Bool)
         case timedOut
     }
 
-    private final class Slot: @unchecked Sendable {
-        private let lock = NSLock()
-        private var stored: Reply?
+    private final class Slot: Sendable {
+        private let stored = Mutex<Reply?>(nil)
 
         var value: Reply? {
-            lock.lock()
-            defer { lock.unlock() }
-            return stored
+            return stored.withLock { $0 }
         }
 
         func set(_ reply: Reply) {
-            lock.lock()
-            stored = reply
-            lock.unlock()
+            stored.withLock { $0 = reply }
         }
     }
 

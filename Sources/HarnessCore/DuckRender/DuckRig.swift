@@ -245,9 +245,9 @@ final class DuckRig {
     }
 
     static func half(_ bits: UInt16) -> Float {
-        let sign: UInt32 = UInt32(bits & 0x8000) << 16
+        let sign: UInt32 = UInt32(truncatingIfNeeded: bits & 0x8000) << 16
         let exponent = Int((bits >> 10) & 0x1f)
-        let mantissa = UInt32(bits & 0x3ff)
+        let mantissa = UInt32(truncatingIfNeeded: bits & 0x3ff)
         if exponent == 0 {
             let value = Float(mantissa) / 1024 / 16384
             return sign == 0 ? value : -value
@@ -255,6 +255,6 @@ final class DuckRig {
         if exponent == 31 {
             return 0
         }
-        return Float(bitPattern: sign | UInt32(exponent - 15 + 127) << 23 | mantissa << 13)
+        return Float(bitPattern: sign | UInt32(truncatingIfNeeded: exponent - 15 + 127) << 23 | mantissa << 13)
     }
 }

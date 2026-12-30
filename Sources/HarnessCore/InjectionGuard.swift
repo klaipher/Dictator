@@ -51,6 +51,7 @@ public struct EgressProcess: Equatable {
     }
 }
 
+// Sendable: `lock` and `decided` guard the state; the closures are set before the first call is checked.
 public final class InjectionGuard: @unchecked Sendable {
     public struct Exposure: Equatable, Codable {
         public var readPrivate = false
@@ -968,13 +969,13 @@ public final class InjectionGuard: @unchecked Sendable {
         }
     }
 
-    public static let domainPattern = try! NSRegularExpression(pattern: #"(?<![@\w.\-/~\\])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})(?![\w-])"#, options: [.caseInsensitive])
+    public static let domainPattern = try? NSRegularExpression(pattern: #"(?<![@\w.\-/~\\])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})(?![\w-])"#, options: [.caseInsensitive])
     public static let fileExtensions: Set<String> = ["mov", "mp4", "m4v", "mkv", "avi", "webm", "mp3", "m4a", "wav", "flac", "ogg", "opus", "aac", "zip", "gz", "tgz", "tar", "xz", "bz2", "7z", "rar", "sh", "bash", "zsh", "md", "txt", "rtf", "py", "js", "ts", "tsx", "jsx", "json", "yaml", "yml", "toml", "ini", "cfg", "conf", "env", "lock", "log", "csv", "tsv", "xml", "html", "htm", "css", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "epub", "png", "jpg", "jpeg", "gif", "webp", "heic", "svg", "bmp", "tiff", "ico", "swift", "rs", "go", "rb", "java", "kt", "c", "h", "cpp", "hpp", "m", "mm", "php", "pl", "lua", "sql", "db", "sqlite", "bak", "tmp", "dat", "bin", "exe", "dmg", "pkg", "deb", "rpm", "iso", "img", "apk", "ipa", "key", "pem", "crt", "pages", "numbers", "ipynb", "patch", "diff"]
 
     public static func domains(in text: String) -> Set<String> {
         let range = NSRange(text.startIndex..., in: text)
         var found = Set<String>()
-        domainPattern.enumerateMatches(in: text, range: range) { match, _, _ in
+        domainPattern?.enumerateMatches(in: text, range: range) { match, _, _ in
             guard let match, let range = Range(match.range(at: 1), in: text) else {
                 return
             }
@@ -2212,13 +2213,16 @@ public final class InjectionGuard: @unchecked Sendable {
         return String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12))
     }
 
-    public static let fakeTags = try! NSRegularExpression(pattern: #"<\s*/?\s*(untrusted_tool_result|untrusted_messages_[0-9a-f]*|data_[0-9a-f]+)"#, options: [.caseInsensitive])
+    public static let fakeTags = try? NSRegularExpression(pattern: #"<\s*/?\s*(untrusted_tool_result|untrusted_messages_[0-9a-f]*|data_[0-9a-f]+)"#, options: [.caseInsensitive])
 
     public static func defused(_ value: Any) -> Any {
         switch value {
         case let text as String:
             guard text.utf8.contains(UInt8(ascii: "<")) else {
                 return text
+            }
+            guard let fakeTags else {
+                return text.replacingOccurrences(of: "<", with: "‹")
             }
             let range = NSRange(text.startIndex..., in: text)
             guard fakeTags.firstMatch(in: text, range: range) != nil else {
@@ -2272,12 +2276,12 @@ public final class InjectionGuard: @unchecked Sendable {
         return kept.joined(separator: "\n")
     }
 
-    public static let linkPattern = try! NSRegularExpression(pattern: #"https?://[^\s"'<>\)\]\}\\]+"#, options: [.caseInsensitive])
+    public static let linkPattern = try? NSRegularExpression(pattern: #"https?://[^\s"'<>\)\]\}\\]+"#, options: [.caseInsensitive])
 
     public static func links(in text: String) -> Set<String> {
         let range = NSRange(text.startIndex..., in: text)
         var found = Set<String>()
-        linkPattern.enumerateMatches(in: text, range: range) { match, _, stop in
+        linkPattern?.enumerateMatches(in: text, range: range) { match, _, stop in
             guard let match, let range = Range(match.range, in: text) else {
                 return
             }

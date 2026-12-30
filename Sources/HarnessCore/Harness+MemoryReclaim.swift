@@ -39,8 +39,8 @@ extension Harness {
             return
         }
         let configured = machine.configuredMemoryMB
-        let availableMB = UInt64(max(0, stats.memoryAvailable)) / 1_048_576
-        let usedMB = UInt64(max(0, stats.memoryTotal - stats.memoryAvailable)) / 1_048_576
+        let availableMB = UInt64(clamping: stats.memoryAvailable) / 1_048_576
+        let usedMB = UInt64(clamping: stats.memoryTotal - stats.memoryAvailable) / 1_048_576
         guard let target = VMMemoryReclaim.target(configuredMB: configured, availableMB: availableMB, settings: settings), !reclaimBlocked, isCurrent(link) else {
             return
         }

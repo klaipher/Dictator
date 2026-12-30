@@ -170,6 +170,7 @@ public enum CLISignIn {
     }
 }
 
+// Sendable: `lock` guards the state; `onChange` is set before `start`.
 public final class CLISignInSession: @unchecked Sendable {
     public enum State: Equatable, Sendable {
         case installing

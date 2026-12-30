@@ -2,6 +2,7 @@ import AVFoundation
 public import Foundation
 import Speech
 
+// Sendable: `lock` guards the state; `contextualStrings` is set before `begin`.
 public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Sendable {
     public static let noSpeechCode = 1110
     public static let assistantDomain = "kAFAssistantErrorDomain"
@@ -141,7 +142,11 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
             return
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        samples.withUnsafeBufferPointer { values in
+            if let base = values.baseAddress {
+                channel.update(from: base, count: values.count)
+            }
+        }
         guard let converter = lock.withLock({ resampler }) else {
             request.append(buffer)
             return

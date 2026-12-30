@@ -86,7 +86,7 @@ public final class MacRenderer {
     public static let waitSeconds: TimeInterval = 270
     static let progressTools: Set<String> = ["render_on_mac", "mac_render_status"]
 
-    private static let progressPatterns = [#"Sample (\d+)/(\d+)"#, #"Rendering (\d+) / (\d+) samples"#, #"Rendered (\d+)/(\d+) Tiles"#].map { try! NSRegularExpression(pattern: $0) }
+    private static let progressPatterns = [#"Sample (\d+)/(\d+)"#, #"Rendering (\d+) / (\d+) samples"#, #"Rendered (\d+)/(\d+) Tiles"#].compactMap { return try? NSRegularExpression(pattern: $0) }
 
     static func progress(fromLog text: String) -> ToolProgressUpdate? {
         let lines = text.components(separatedBy: CharacterSet(charactersIn: "\n\r")).reversed()
@@ -304,7 +304,7 @@ print("HARNESS_DONE", flush=True)
             outcome.output = output
             return
         }
-        let reported = text.components(separatedBy: "\n").first { $0.contains("HARNESS_ERROR: ") }.map { String($0[$0.range(of: "HARNESS_ERROR: ")!.upperBound...]) }
+        let reported = text.components(separatedBy: "\n").lazy.compactMap { line in line.range(of: "HARNESS_ERROR: ").map { String(line[$0.upperBound...]) } }.first
         let tail = text.components(separatedBy: "\n").filter { !$0.isEmpty }.suffix(12).joined(separator: "\n")
         outcome.error = reported ?? (Date() > deadline ? "the render took longer than 3 hours and was stopped" : "Blender failed:\n\(tail)")
     }
@@ -365,7 +365,7 @@ print("HARNESS_DONE", flush=True)
             return .failure(HarnessFailure("the render finished but its image is missing"))
         }
         guard data.count <= MacFileGate.sizeLimit else {
-            return .failure(MacRenderer.oversizedImage(UInt64(data.count)))
+            return .failure(MacRenderer.oversizedImage(UInt64(clamping: data.count)))
         }
         result["status"] = "done"
         result["name"] = job.name.replacingOccurrences(of: ".blend", with: "").replacingOccurrences(of: ".py", with: "") + "." + output.pathExtension

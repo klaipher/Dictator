@@ -119,7 +119,7 @@ extension Harness {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.only.the.disk.from.before.a.reset.can.be.put.back")))
         }
         let swapped = FileManager.default.fileExists(atPath: paths.disk.path)
-        let status = swapped ? renamex_np(copy.url.path, paths.disk.path, UInt32(RENAME_SWAP)) : rename(copy.url.path, paths.disk.path)
+        let status = swapped ? renamex_np(copy.url.path, paths.disk.path, UInt32(clamping: RENAME_SWAP)) : rename(copy.url.path, paths.disk.path)
         guard status == 0 else {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.putting.the.disk.back.failed", String(cString: strerror(errno)))))
         }

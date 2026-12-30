@@ -75,6 +75,15 @@ public enum KeychainOwnership {
         }
     }
 
+    /// `nil` when what the keychain gave is not one of its items.
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "a file keychain has no replacement for SecKeychain and its access lists")
+    static func verdict(ofFound found: CFTypeRef) -> Verdict? {
+        guard CFGetTypeID(found) == SecKeychainItemGetTypeID() else {
+            return nil
+        }
+        return verdict(unsafeDowncast(found, to: SecKeychainItem.self))
+    }
+
     @diagnose(DeprecatedDeclaration, as: ignored, reason: "a file keychain has no replacement for SecKeychain and its access lists")
     public static func verdict(_ item: SecKeychainItem) -> Verdict {
         var access: SecAccess?
@@ -294,7 +303,10 @@ public struct SecretStore {
             guard status == errSecSuccess, let found else {
                 return .failure(KeychainStatus(status: status))
             }
-            switch KeychainOwnership.verdict(found as! SecKeychainItem) {
+            guard let verdict = KeychainOwnership.verdict(ofFound: found) else {
+                return .failure(KeychainStatus(status: errSecInvalidItemRef))
+            }
+            switch verdict {
             case .own, .unknown:
                 OwnedAccounts.shared.remember(key, account)
                 return .success(account)

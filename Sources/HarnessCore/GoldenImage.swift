@@ -268,7 +268,7 @@ struct GoldenImage {
             do {
                 let file = try FileHandle(forWritingTo: output)
                 defer { attempt("close a file") { try file.close() } }
-                try file.truncate(atOffset: UInt64(diskBytes))
+                try file.truncate(atOffset: UInt64(clamping: diskBytes))
             } catch {
                 let size = VMStorage.sizeMessage(output, expected: diskBytes, actual: TelegramAssets.regularFileSize(output), format: volume.name)
                 journal.log("golden", "\(size.english) \(HarnessMessage.diagnostic(error))")

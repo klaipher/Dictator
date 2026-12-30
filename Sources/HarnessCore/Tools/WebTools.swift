@@ -56,7 +56,7 @@ public enum WebText {
                 var decoded: String?
                 if name.hasPrefix("#x") || name.hasPrefix("#X"), let code = UInt32(name.dropFirst(2), radix: 16), let scalar = Unicode.Scalar(code) {
                     decoded = String(Character(scalar))
-                } else if name.hasPrefix("#"), let code = UInt32(name.dropFirst()), let scalar = Unicode.Scalar(code) {
+                } else if name.hasPrefix("#"), let code = UInt32(name.dropFirst(), radix: 10), let scalar = Unicode.Scalar(code) {
                     decoded = String(Character(scalar))
                 } else {
                     decoded = entities[name.lowercased()]
@@ -247,7 +247,7 @@ final class WebToolHandler: ToolHandler {
         }
         switch bytes.count {
         case 4:
-            return isPublic(v4: UInt32(bytes[0]) << 24 | UInt32(bytes[1]) << 16 | UInt32(bytes[2]) << 8 | UInt32(bytes[3]))
+            return isPublic(v4: bytes.reduce(UInt32(0)) { $0 << 8 | UInt32(truncatingIfNeeded: $1) })
         case 16:
             return isPublic(v6: bytes)
         default:
@@ -264,7 +264,7 @@ final class WebToolHandler: ToolHandler {
         guard bytes.count == 16 else {
             return false
         }
-        let embedded = UInt32(bytes[12]) << 24 | UInt32(bytes[13]) << 16 | UInt32(bytes[14]) << 8 | UInt32(bytes[15])
+        let embedded = bytes[12 ..< 16].reduce(UInt32(0)) { $0 << 8 | UInt32(truncatingIfNeeded: $1) }
         if bytes[0..<10].allSatisfy({ $0 == 0 }) && (bytes[10..<12].allSatisfy({ $0 == 0xff }) || bytes[10..<12].allSatisfy({ $0 == 0 })) {
             return isPublic(v4: embedded)
         }
@@ -281,7 +281,7 @@ final class WebToolHandler: ToolHandler {
     }
 
     static func addressBytes(_ address: UnsafeMutablePointer<sockaddr>) -> [UInt8]? {
-        switch Int32(address.pointee.sa_family) {
+        switch Int32(clamping: address.pointee.sa_family) {
         case AF_INET:
             var v4 = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
             return withUnsafeBytes(of: &v4) { Array($0) }
@@ -439,7 +439,7 @@ final class WebToolHandler: ToolHandler {
     static func decode(_ data: Data, response: HTTPURLResponse) -> String {
         if let name = response.textEncodingName {
             let encoding = CFStringConvertEncodingToNSStringEncoding(CFStringConvertIANACharSetNameToEncoding(name as CFString))
-            if encoding != UInt(kCFStringEncodingInvalidId), let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) {
+            if encoding != UInt(clamping: kCFStringEncodingInvalidId), let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) {
                 return text
             }
         }
@@ -448,7 +448,7 @@ final class WebToolHandler: ToolHandler {
         }
         if let head = String(data: data.prefix(2048), encoding: .isoLatin1), let charset = WebText.matches(head, "charset=[\"']?([a-zA-Z0-9_-]+)").first?[1] {
             let encoding = CFStringConvertEncodingToNSStringEncoding(CFStringConvertIANACharSetNameToEncoding(charset as CFString))
-            if encoding != UInt(kCFStringEncodingInvalidId), let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) {
+            if encoding != UInt(clamping: kCFStringEncodingInvalidId), let text = String(data: data, encoding: String.Encoding(rawValue: encoding)) {
                 return text
             }
         }
@@ -546,9 +546,9 @@ final class WebToolHandler: ToolHandler {
     }
 
     private func bing(_ query: String, limit: Int, timeout: TimeInterval = 20) -> [[String: String]]? {
-        var components = URLComponents(string: "https://www.bing.com/search")!
-        components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "count", value: String(limit))]
-        guard let url = components.url, case let .success((data, response)) = load(URLRequest(url: url), timeout: timeout), response.statusCode == 200 else {
+        var components = URLComponents(string: "https://www.bing.com/search")
+        components?.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "count", value: String(limit))]
+        guard let url = components?.url, case let .success((data, response)) = load(URLRequest(url: url), timeout: timeout), response.statusCode == 200 else {
             return nil
         }
         return WebText.bingResults(html: WebToolHandler.decode(data, response: response), limit: limit)

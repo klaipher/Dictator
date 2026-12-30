@@ -1,5 +1,6 @@
 public import Foundation
 
+// Sendable: `lock` guards the program and its path, the rest is used on `calls` only.
 public final class MediaWorker: @unchecked Sendable {
     public static let serveArgument = "media-worker"
     public static let shared = MediaWorker()
@@ -130,8 +131,8 @@ public final class MediaWorker: @unchecked Sendable {
     static func waitReadable(_ fd: Int32, until deadline: Date) -> Bool {
         let remaining = deadline.timeIntervalSinceNow
         guard remaining > 0 else { return false }
-        var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-        let result = poll(&descriptor, 1, Int32(min(remaining, 3600) * 1000))
+        var descriptor = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
+        let result = poll(&descriptor, 1, Int32(clamping: Int(min(remaining, 3600) * 1000)))
         return result > 0
     }
 

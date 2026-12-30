@@ -589,7 +589,7 @@ public enum TelegramFastPath {
 
     static func isQuoted(_ raw: String) -> Bool {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        guard trimmed.count > 2, quoteMarks.contains(trimmed.first!), quoteMarks.contains(trimmed.last!) else {
+        guard trimmed.count > 2, let first = trimmed.first, let last = trimmed.last, quoteMarks.contains(first), quoteMarks.contains(last) else {
             return false
         }
         return !trimmed.dropFirst().dropLast().contains(where: { quoteMarks.contains($0) })
@@ -663,37 +663,37 @@ public enum TelegramFastPath {
         }
     }
 
-    static func regex(_ pattern: String) -> NSRegularExpression {
-        return try! NSRegularExpression(pattern: "^" + pattern + "$", options: [.caseInsensitive])
+    static func regex(_ pattern: String) -> NSRegularExpression? {
+        return try? NSRegularExpression(pattern: "^" + pattern + "$", options: [.caseInsensitive])
     }
 
     static let fetch = #"(?:please\s+)?(?:(?:can|could)\s+you\s+)?(?:(?:(?:give|show|get|read|fetch|list|display|pull)(?:\s+me)?|send\s+me)\s+)?(?:the\s+)?"#
 
     static let lastMessagesPatterns: [NSRegularExpression] = [
         regex(fetch + #"(?:(\d{1,3})\s+)?(?:last|latest|recent|newest)\s+(?:(\d{1,3})\s+)?(messages?|msgs?)\s+(?:in|from|of|at)\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+)"#)
-    ]
+    ].compactMap { $0 }
 
     static let unreadPatterns: [NSRegularExpression] = [
         regex(#"(?:(?:show|list|give|get)(?:\s+me)?\s+)?(?:my\s+)?(?:the\s+)?unread(?:\s+(?:chats|messages))?"#),
         regex(#"what(?:'s|’s|\s+is)\s+unread"#),
         regex(#"what\s+did\s+i\s+miss"#)
-    ]
+    ].compactMap { $0 }
 
     static let unreadCountPatterns: [NSRegularExpression] = [
         regex(#"how\s+many\s+unread(?:\s+(?:messages|chats))?(?:\s+do\s+i\s+have)?"#)
-    ]
+    ].compactMap { $0 }
 
     static let listChatsPatterns: [NSRegularExpression] = [
         regex(#"(?:(?:list|show)(?:\s+me)?\s+)?my\s+(?:recent\s+)?chats"#),
         regex(#"(?:list|show)(?:\s+me)?\s+(?:recent\s+)?chats"#)
-    ]
+    ].compactMap { $0 }
 
-    static let scopedSearchPatterns: [(NSRegularExpression, Bool)] = [
+    static let scopedSearchPatterns: [(NSRegularExpression, Bool)] = ([
         (regex(#"(?:search|find|look\s+for)\s+(?:messages\s+)?(?:about\s+|for\s+|with\s+)?["“«'](.+?)["”»']\s+in\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+)"#), true),
         (regex(#"search\s+in\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+?)\s+for\s+(.+)"#), false)
-    ]
+    ] as [(NSRegularExpression?, Bool)]).compactMap { pattern, scoped in pattern.map { ($0, scoped) } }
 
     static let globalSearchPatterns: [NSRegularExpression] = [
         regex(#"search\s+(?:my\s+)?messages\s+(?:for|about)\s+(.+)"#)
-    ]
+    ].compactMap { $0 }
 }

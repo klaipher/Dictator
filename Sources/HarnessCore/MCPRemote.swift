@@ -265,7 +265,9 @@ public enum MCPOAuth {
         if metadata == nil {
             metadata = [wellKnown(server, "oauth-protected-resource", suffix: true), wellKnown(server, "oauth-protected-resource", suffix: false)].compactMap { $0 }.lazy.compactMap { MCPHTTP.get($0) }.first
         }
-        let issuer = (metadata?["authorization_servers"] as? [String])?.first.flatMap(URL.init(string:)) ?? URL(string: "/", relativeTo: server)!.absoluteURL
+        guard let issuer = (metadata?["authorization_servers"] as? [String])?.first.flatMap(URL.init(string:)) ?? URL(string: "/", relativeTo: server)?.absoluteURL else {
+            throw HarnessFailure("\(server.host ?? "this server") doesn't say how to sign in")
+        }
         let candidates = [
             wellKnown(issuer, "oauth-authorization-server", suffix: true),
             wellKnown(issuer, "openid-configuration", suffix: true),

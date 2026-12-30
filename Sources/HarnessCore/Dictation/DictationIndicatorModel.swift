@@ -255,8 +255,8 @@ public struct DictationIndicatorModel {
             rows: scope.rows,
             dots: scope.dots.map { value in
                 SIMD2<UInt16>(
-                    UInt16((dotClamp(value.x, 0, 1) * 65535).rounded(.toNearestOrAwayFromZero)),
-                    UInt16((dotClamp(value.y, 0, 1) * 65535).rounded(.toNearestOrAwayFromZero))
+                    UInt16(clamping: Int(saturating: (dotClamp(value.x, 0, 1) * 65535).rounded(.toNearestOrAwayFromZero))),
+                    UInt16(clamping: Int(saturating: (dotClamp(value.y, 0, 1) * 65535).rounded(.toNearestOrAwayFromZero)))
                 )
             }
         )

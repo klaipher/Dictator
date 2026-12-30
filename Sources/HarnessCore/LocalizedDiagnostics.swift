@@ -26,7 +26,8 @@ extension CoreL10n {
                 pattern += NSRegularExpression.escapedPattern(for: literal)
                 specificity += literal.count
                 if match.range(at: 1).location != NSNotFound {
-                    positions.append(Int(source.substring(with: match.range(at: 1)))! - 1)
+                    guard let position = Int(source.substring(with: match.range(at: 1))), position > 0 else { return nil }
+                    positions.append(position - 1)
                     pattern += "([\\s\\S]*?)"
                 } else {
                     pattern += "%"

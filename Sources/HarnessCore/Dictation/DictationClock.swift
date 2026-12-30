@@ -27,11 +27,11 @@ public enum DictationClock {
     }
 
     public static func nanoseconds(machTicks ticks: UInt64) -> UInt64 {
-        scale(ticks, by: UInt64(timebase.numer), over: UInt64(timebase.denom))
+        scale(ticks, by: UInt64(clamping: timebase.numer), over: UInt64(clamping: timebase.denom))
     }
 
     public static func machTicks(nanoseconds: UInt64) -> UInt64 {
-        scale(nanoseconds, by: UInt64(timebase.denom), over: UInt64(timebase.numer))
+        scale(nanoseconds, by: UInt64(clamping: timebase.denom), over: UInt64(clamping: timebase.numer))
     }
 
     public static func nanoseconds(hostTime: UInt64) -> UInt64 {

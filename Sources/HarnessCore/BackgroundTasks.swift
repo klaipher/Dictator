@@ -916,10 +916,11 @@ public final class BackgroundTasks {
         guard let index = tasks.firstIndex(where: { $0.id == id }), tasks[index].status == .running else {
             return
         }
-        if tasks[index].transcript == nil {
-            tasks[index].transcript = []
-        }
-        update(&tasks[index].transcript!)
+        var transcript = tasks[index].transcript ?? []
+        // Taken out first, so that the change is made in place and not in a copy.
+        tasks[index].transcript = nil
+        update(&transcript)
+        tasks[index].transcript = transcript
         if save {
             scheduleSaveLocked()
         }

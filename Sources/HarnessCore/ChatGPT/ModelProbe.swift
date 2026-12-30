@@ -63,7 +63,10 @@ extension ProxyServer {
     }
 
     static func probeHTTP(base: String, token: String, request: [String: Any]) -> ResponsesSocket.Timing {
-        var upstream = URLRequest(url: URL(string: base + "/responses")!)
+        guard let url = URL(string: base + "/responses") else {
+            return ResponsesSocket.Timing(total: 0, outputText: "", error: "the address of the model is wrong")
+        }
+        var upstream = URLRequest(url: url)
         upstream.httpMethod = "POST"
         upstream.setValue("application/json", forHTTPHeaderField: "Content-Type")
         upstream.setValue("text/event-stream", forHTTPHeaderField: "Accept")

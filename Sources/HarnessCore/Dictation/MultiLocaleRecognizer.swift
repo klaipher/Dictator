@@ -1,5 +1,6 @@
 public import Foundation
 
+// Sendable: `lock` guards the race; the children lock their own state; `log` is set before `prepare`.
 public final class DictationMultiLocaleRecognizer: DictationRecognizer, @unchecked Sendable {
     public let kind: DictationEngineKind
     private let relay = DictationUpdateRelay()
@@ -51,7 +52,7 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
             }
         }
         guard failures.count < children.count else {
-            throw failures.sorted { $0.key < $1.key }.first?.value ?? DictationRecognitionError.unavailable(DictationEnginePlan.appleUnavailable)
+            throw failures.min { $0.key < $1.key }?.value ?? DictationRecognitionError.unavailable(DictationEnginePlan.appleUnavailable)
         }
         let steps = lock.withLock { failures.keys.sorted().map { race.drop($0) } }
         for step in steps {

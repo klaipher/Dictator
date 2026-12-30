@@ -119,7 +119,7 @@ public struct TelegramBotPairing {
     static func matches(_ given: String, _ expected: String) -> Bool {
         let lhs = Array(given.utf8)
         let rhs = Array(expected.utf8)
-        var difference = UInt8(lhs.count == rhs.count ? 0 : 1)
+        var difference: UInt8 = lhs.count == rhs.count ? 0 : 1
         for index in 0 ..< rhs.count {
             difference |= (index < lhs.count ? lhs[index] : 0) ^ rhs[index]
         }
@@ -131,15 +131,18 @@ public struct TelegramBotPairing {
     }
 
     static func secureRandom(_ upperBound: Int, fill: (UnsafeMutableRawPointer) -> OSStatus) -> Int {
+        var system = SystemRandomNumberGenerator()
+        guard let bound = UInt32(exactly: upperBound), bound > 0 else {
+            return Int.random(in: 0 ..< upperBound, using: &system)
+        }
         var value: UInt32 = 0
-        let limit = UInt32.max - UInt32.max % UInt32(upperBound)
+        let limit = UInt32.max - UInt32.max % bound
         repeat {
-            guard withUnsafeMutableBytes(of: &value, { fill($0.baseAddress!) }) == errSecSuccess else {
-                var system = SystemRandomNumberGenerator()
+            guard withUnsafeMutableBytes(of: &value, { $0.baseAddress.map(fill) }) == errSecSuccess else {
                 return Int.random(in: 0 ..< upperBound, using: &system)
             }
         } while value >= limit
-        return Int(value % UInt32(upperBound))
+        return Int(value % bound)
     }
 }
 
@@ -178,7 +181,7 @@ public enum TelegramBotInbox {
 
     public static func classify(_ update: [String: Any], owner: TelegramBotOwner?, now: Date) -> TelegramBotInbound {
         guard let message = update["message"] as? [String: Any] else {
-            let kind = update.keys.filter { $0 != "update_id" }.sorted().first ?? "empty"
+            let kind = update.keys.filter { $0 != "update_id" }.min() ?? "empty"
             return .ignore(kind)
         }
         guard let chat = message["chat"] as? [String: Any], let chatId = (chat["id"] as? NSNumber)?.int64Value else {

@@ -172,8 +172,11 @@ public struct TelegramBotGuestMessage: Equatable {
 
     public static func links(in text: String) -> [String] {
         var found: [String] = []
+        guard let pattern = InjectionGuard.linkPattern else {
+            return found
+        }
         let range = NSRange(text.startIndex..., in: text)
-        for match in InjectionGuard.linkPattern.matches(in: text, range: range) {
+        for match in pattern.matches(in: text, range: range) {
             guard let part = Range(match.range, in: text) else { continue }
             found = merged(found, [InjectionGuard.trimmedLink(String(text[part]))])
             if found.count >= TelegramBotGuestWeb.linkLimit {
@@ -647,9 +650,13 @@ public enum TelegramBotGuest {
     }
 
     static let safeEntityTypes: Set<String> = ["bold", "italic", "underline", "strikethrough", "spoiler", "code", "pre", "blockquote", "expandable_blockquote"]
-    static let maskedLink = try! NSRegularExpression(pattern: #"\[([^\]\n]{1,300})\]\(([^\s()]{1,2000})\)"#)
+    static let maskedLink = try? NSRegularExpression(pattern: #"\[([^\]\n]{1,300})\]\(([^\s()]{1,2000})\)"#)
 
     public static func safeFormatted(_ text: String, limit: Int = TelegramBotReply.limit) -> TelegramBotFormatted {
+        // A link must show its address: without the pattern the text goes out plain.
+        guard let maskedLink else {
+            return TelegramBotFormatted(plain(text, limit: limit))
+        }
         let visible = visibleOnly(text)
         let unmasked = maskedLink.stringByReplacingMatches(in: visible, range: NSRange(visible.startIndex..., in: visible), withTemplate: "$1 ($2)")
         let rendered = TelegramBotMarkdown.render(unmasked)
@@ -848,7 +855,7 @@ public enum TelegramBotGuest {
         return CoreL10n.tr("telegramBot.guest.approve.sources", CoreL10n.argument(shown.joined(separator: ", ")))
     }
 
-    static let markdownTargets = try! NSRegularExpression(pattern: #"\]\(\s*<?([^)\s>]+)>?[^)]*\)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)"#, options: [.anchorsMatchLines])
+    static let markdownTargets = try? NSRegularExpression(pattern: #"\]\(\s*<?([^)\s>]+)>?[^)]*\)|^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)"#, options: [.anchorsMatchLines])
 
     static func links(_ content: TelegramBotHeldContent, text: String) -> [String] {
         var found: [String] = []
@@ -861,6 +868,11 @@ public enum TelegramBotGuest {
         if case let .formatted(answer) = content {
             answer.entities.compactMap(\.url).forEach(add)
         }
+        // The owner approves the links: when they cannot be found, the whole source is shown.
+        guard let markdownTargets, let linkPattern = InjectionGuard.linkPattern else {
+            add(text)
+            return found
+        }
         let range = NSRange(text.startIndex..., in: text)
         for match in markdownTargets.matches(in: text, range: range) {
             for group in 1 ..< match.numberOfRanges {
@@ -869,7 +881,7 @@ public enum TelegramBotGuest {
                 }
             }
         }
-        for match in InjectionGuard.linkPattern.matches(in: text, range: range) {
+        for match in linkPattern.matches(in: text, range: range) {
             if let part = Range(match.range, in: text) {
                 add(String(text[part]))
             }
@@ -953,7 +965,7 @@ public enum TelegramBotChatId {
         guard id > 0, id < largestId else {
             return nil
         }
-        let raw = UInt64(id)
+        let raw = UInt64(clamping: id)
         let encoded = ((raw >> 32) << 35) | (namespace << 32) | (raw & 0xffff_ffff)
         return String(Int64(bitPattern: encoded))
     }

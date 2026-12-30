@@ -712,7 +712,7 @@ public final class MacMCPServers: @unchecked Sendable {
             client.stop()
             journal.log("mcp", "\(server.id) failed to start: \(error)")
             let failure: any Error
-            if !detail.isEmpty, "\(error)".range(of: detail.suffix(60)) == nil {
+            if !detail.isEmpty, !"\(error)".contains(detail.suffix(60)) {
                 failure = HarnessFailure("\(error) (\(detail.suffix(300)))")
             } else {
                 failure = error

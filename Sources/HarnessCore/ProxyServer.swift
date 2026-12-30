@@ -283,7 +283,9 @@ public final class ProxyServer {
 
     static func imageEndpoint(config: HarnessConfig, llmKey: String?, secrets: SecretVault?) -> (() -> Result<(url: URL, token: String, model: String), HarnessFailure>)? {
         let model = config.model
-        let responses = URL(string: ChatGPTAccount.resource + "/responses")!
+        guard let responses = URL(string: ChatGPTAccount.resource + "/responses") else {
+            return nil
+        }
         if let llmKey, let base = URL(string: config.llmBaseURL), base.host == "api.openai.com", config.provider != "chatgpt" {
             return { .success((base.appendingPathComponent("responses"), llmKey, model)) }
         }
@@ -315,9 +317,12 @@ public final class ProxyServer {
         let head = "POST /llm/v1/chat/completions HTTP/1.1\r\nHost: harness\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         let request = Data(head.utf8) + body
         let sent = request.withUnsafeBytes { buffer -> Bool in
+            guard let bytes = buffer.baseAddress else {
+                return false
+            }
             var offset = 0
             while offset < buffer.count {
-                let written = write(fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+                let written = write(fd, bytes.advanced(by: offset), buffer.count - offset)
                 if written <= 0 {
                     return false
                 }
@@ -1176,7 +1181,11 @@ public final class ProxyServer {
                 return
             }
             let translated = ResponsesBridge.request(fromChat: chat, options: responseOptions, chatGPTSignIn: true, conversation: request.header(OpenCodeGo.sessionHeader))
-            upstream = URLRequest(url: URL(string: base + "/responses")!)
+            guard let url = URL(string: base + "/responses") else {
+                writer.respondJSON(status: 500, ["error": ["message": "the address of the model is wrong", "type": "harness_policy"]])
+                return
+            }
+            upstream = URLRequest(url: url)
             upstream.httpMethod = "POST"
             upstream.setValue("application/json", forHTTPHeaderField: "Content-Type")
             upstream.setValue("text/event-stream", forHTTPHeaderField: "Accept")
@@ -1212,7 +1221,11 @@ public final class ProxyServer {
                 }
                 return
             }
-            upstream = URLRequest(url: URL(string: base + "/models")!)
+            guard let url = URL(string: base + "/models") else {
+                writer.respondJSON(status: 500, ["error": ["message": "the address of the model is wrong", "type": "harness_policy"]])
+                return
+            }
+            upstream = URLRequest(url: url)
             upstream.httpMethod = "GET"
             let models = chatGPTModels
             mode = .buffered(transform: { data in

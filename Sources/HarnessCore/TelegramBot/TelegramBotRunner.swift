@@ -89,7 +89,7 @@ public final class TelegramBotRunner: @unchecked Sendable {
 
     public static func groupChat(_ chat: Int64, thread: Int64?) -> String {
         let digest = SHA256.hash(data: Data("\(chat):\(thread ?? 0)".utf8))
-        let number = digest.prefix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) } % 1_000_000_000_000
+        let number = digest.prefix(8).reduce(UInt64(0)) { $0 << 8 | UInt64(truncatingIfNeeded: $1) } % 1_000_000_000_000
         let digits = String(number)
         return groupPrefix + String(repeating: "0", count: singleUseLength - groupPrefix.count - digits.count) + digits
     }

@@ -169,7 +169,7 @@ public final class UsageLog {
             }
             byDay[activeKey, default: []].append(event)
         }
-        return byDay.keys.sorted().filter { $0 < today && (day == nil || $0 > day!) }.suffix(UsageLog.digestDays).compactMap { key in
+        return byDay.keys.sorted().filter { key in key < today && (day.map { key > $0 } ?? true) }.suffix(UsageLog.digestDays).compactMap { key in
             digest(byDay[key] ?? [], day: key).map { (key, $0) }
         }
     }

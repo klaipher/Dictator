@@ -85,7 +85,7 @@ public struct DictationMeterReading: Equatable, Sendable {
     }
 }
 
-public final class DictationMeter: @unchecked Sendable {
+public final class DictationMeter: Sendable {
     public static let freshness = 250 * DictationClock.millisecond
     private let lock = OSAllocatedUnfairLock<DictationMeterReading?>(initialState: nil)
 
@@ -216,22 +216,22 @@ public struct DictationClip: Equatable, Sendable {
         func put<T: FixedWidthInteger>(_ value: T) {
             withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
         }
-        let bytes = UInt32(samples.count * 2)
+        let bytes = UInt32(clamping: samples.count * 2)
         data.append(contentsOf: Array("RIFF".utf8))
-        put(UInt32(36) + bytes)
+        put(UInt32(clamping: 36 + samples.count * 2))
         data.append(contentsOf: Array("WAVE".utf8))
         data.append(contentsOf: Array("fmt ".utf8))
         put(UInt32(16))
         put(UInt16(1))
         put(UInt16(1))
-        put(UInt32(sampleRate))
-        put(UInt32(sampleRate * 2))
+        put(UInt32(clamping: sampleRate))
+        put(UInt32(clamping: sampleRate * 2))
         put(UInt16(2))
         put(UInt16(16))
         data.append(contentsOf: Array("data".utf8))
         put(bytes)
         for sample in samples {
-            put(Int16((max(-1, min(1, sample)) * 32767).rounded()))
+            put(Int16(clamping: Int(saturating: (max(-1, min(1, sample)) * 32767).rounded())))
         }
         return data
     }
@@ -356,7 +356,15 @@ public struct DictationClipRecorder {
 
 public final class DictationResampler {
     public let inputFormat: AVAudioFormat
-    public static let canonical = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: DictationAudioFormat.sampleRate, channels: 1, interleaved: false)!
+    public static let canonical: AVAudioFormat = {
+        if let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: DictationAudioFormat.sampleRate, channels: 1, interleaved: false) {
+            return format
+        }
+        // The same format: AVFAudio takes a mono layout as equal to none.
+        var layout = AudioChannelLayout()
+        layout.mChannelLayoutTag = kAudioChannelLayoutTag_Mono
+        return AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: DictationAudioFormat.sampleRate, interleaved: false, channelLayout: AVAudioChannelLayout(layout: &layout))
+    }()
     private let monoFormat: AVAudioFormat
     private let converter: AVAudioConverter?
 
@@ -424,7 +432,11 @@ public final class DictationResampler {
             return []
         }
         input.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        samples.withUnsafeBufferPointer { values in
+            if let base = values.baseAddress {
+                channel.update(from: base, count: values.count)
+            }
+        }
         let capacity = AVAudioFrameCount((Double(samples.count) * DictationAudioFormat.sampleRate / monoFormat.sampleRate).rounded(.up)) + 64
         guard let output = AVAudioPCMBuffer(pcmFormat: Self.canonical, frameCapacity: capacity) else {
             return []
@@ -498,14 +510,14 @@ public enum DictationAudioDevices {
     static func uint32(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var value: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
+        var size = UInt32(clamping: MemoryLayout<UInt32>.size)
         return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
     }
 
     static func string(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var value: Unmanaged<CFString>?
-        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var size = UInt32(clamping: MemoryLayout<Unmanaged<CFString>?>.size)
         let status = withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0) }
         guard status == noErr, let value else {
             return nil
@@ -612,7 +624,7 @@ public enum DictationMicrophonePolicy {
         guard recentRestarts > 0 else {
             return 0
         }
-        return min(firstRetry << UInt64(min(recentRestarts - 1, 8)), maximumRetry)
+        return min(firstRetry << min(recentRestarts - 1, 8), maximumRetry)
     }
 
     public static func failures(previous: Int, engineRunning: Bool, sinceStart: UInt64) -> Int {
@@ -660,6 +672,7 @@ public struct DictationMicrophoneStats: Equatable, Sendable {
     }
 }
 
+// Sendable: everything but the locked statistics is used on `queue`; the closures are set before the first `start`.
 public final class DictationMicrophone: @unchecked Sendable {
     public static let tapFrames: AVAudioFrameCount = 1024
 
@@ -673,7 +686,7 @@ public final class DictationMicrophone: @unchecked Sendable {
 
     static func rebuildDelay(failures: Int) -> UInt64 {
         let seconds = min(2, 0.25 * Double(max(1, failures)))
-        return UInt64(seconds * 1_000_000_000)
+        return UInt64(saturating: seconds * 1_000_000_000)
     }
     public var onDevicesChanged: (() -> Void)?
     public var log: ((String) -> Void)?
@@ -845,7 +858,7 @@ public final class DictationMicrophone: @unchecked Sendable {
             return nil
         }
         var id = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var size = UInt32(clamping: MemoryLayout<AudioDeviceID>.size)
         guard AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, &size) == noErr, id != 0 else {
             return nil
         }
@@ -863,7 +876,7 @@ public final class DictationMicrophone: @unchecked Sendable {
         if let choice, let unit = input.audioUnit {
             if currentDevice(engine) != choice.device.id {
                 var id = choice.device.id
-                let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, UInt32(MemoryLayout<AudioDeviceID>.size))
+                let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &id, UInt32(clamping: MemoryLayout<AudioDeviceID>.size))
                 selected = status == noErr ? ", selected" : ", selecting it failed (\(status))"
             }
         }

@@ -115,7 +115,7 @@ final class EgressTunnel {
             fail(reason)
             return
         }
-        guard let endpointPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
+        guard let number = UInt16(exactly: port), let endpointPort = NWEndpoint.Port(rawValue: number) else {
             fail("no such port")
             return
         }

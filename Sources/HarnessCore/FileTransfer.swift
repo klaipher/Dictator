@@ -148,7 +148,7 @@ final class TransferCipher {
     }
 
     func apply(_ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawPointer) -> Bool {
-        guard input.count > 0 else {
+        guard !input.isEmpty else {
             return true
         }
         var moved = 0

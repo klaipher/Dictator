@@ -23,7 +23,7 @@ public enum DictationKeystrokes {
     public static let commandKeyCode: UInt16 = 0x37
     public static let shiftKeyCode: UInt16 = 0x38
     public static let returnKeyCode: UInt16 = 0x24
-    public static let defaultVKeyCode: UInt16 = UInt16(kVK_ANSI_V)
+    public static let defaultVKeyCode: UInt16 = UInt16(clamping: kVK_ANSI_V)
     public static let maxUnicodeUnits = 20
     public static let pasteModifiers: UInt64 = ShortcutFlags.command | ShortcutFlags.control | ShortcutFlags.option | ShortcutFlags.shift
 
@@ -134,7 +134,7 @@ public enum DictationKeystrokes {
 }
 
 public struct DictationKeyLayout: Equatable, Sendable {
-    public static let commandModifierState = UInt32(cmdKey >> 8)
+    public static let commandModifierState = UInt32(clamping: cmdKey >> 8)
 
     public var plain: [Character: UInt16]
     public var command: [Character: UInt16]
@@ -208,7 +208,7 @@ public struct DictationKeyLayout: Equatable, Sendable {
             var deadKeys: UInt32 = 0
             var length = 0
             var output = [UniChar](repeating: 0, count: 4)
-            let status = UCKeyTranslate(layout, keyCode, UInt16(kUCKeyActionDisplay), modifierState, keyboardType, 0, &deadKeys, output.count, &length, &output)
+            let status = UCKeyTranslate(layout, keyCode, UInt16(clamping: kUCKeyActionDisplay), modifierState, keyboardType, 0, &deadKeys, output.count, &length, &output)
             guard status == noErr, length > 0 else {
                 return nil
             }

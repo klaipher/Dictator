@@ -17,9 +17,9 @@ public struct DictationSessionTiming: Equatable, Sendable {
 
     public func recognitionWatchdog(engine: DictationEngineKind, samples: Int) -> UInt64 {
         if engine == .whisper {
-            return max(recognitionMinimum, UInt64(WhisperVMRecognizer.timeout(samples: samples) * Double(DictationClock.second))) + whisperSlack
+            return max(recognitionMinimum, UInt64(saturating: WhisperVMRecognizer.timeout(samples: samples) * Double(DictationClock.second))) + whisperSlack
         }
-        return max(recognitionMinimum, UInt64(Double(DictationAudioFormat.nanoseconds(samples: samples)) * recognitionFactor))
+        return max(recognitionMinimum, UInt64(saturating: Double(DictationAudioFormat.nanoseconds(samples: samples)) * recognitionFactor))
     }
 }
 
@@ -632,6 +632,7 @@ public struct DictationSessionDependencies {
     }
 }
 
+// Sendable: the state is used on `queue` only, `machine` included.
 public final class DictationSessionDriver: @unchecked Sendable {
     final class Stream {
         let engine: DictationEngineKind

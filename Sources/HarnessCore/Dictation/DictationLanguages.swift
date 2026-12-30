@@ -125,7 +125,7 @@ public enum DictationLanguageText {
         if let match = candidates.first(where: { $0.key == language + "-" + primary }) {
             return match.original
         }
-        return candidates.map(\.original).sorted().first
+        return candidates.map(\.original).min()
     }
 
     public static func words(_ text: String) -> [String] {
@@ -483,12 +483,12 @@ public struct DictationRangeTranscript: Equatable, Sendable {
     }
 
     public var committed: String {
-        var parts: [String] = []
+        var text = ""
         for segment in segments {
             guard segment.final else { break }
-            parts.append(segment.text)
+            text = DictationLanguageText.join(text, segment.text)
         }
-        return DictationText.clean(parts.reduce("") { DictationLanguageText.join($0, $1) })
+        return DictationText.clean(text)
     }
 
     public var volatile: String {

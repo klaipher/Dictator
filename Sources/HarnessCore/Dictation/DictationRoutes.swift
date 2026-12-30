@@ -115,6 +115,7 @@ public struct DictationRouteError: Error, Equatable, Sendable {
     }
 }
 
+// Sendable: `lock` guards the handler; what the handler uses is for its owner to protect.
 public final class DictationRouteHook: @unchecked Sendable {
     private let lock = NSLock()
     private var handlerValue: ((DictationRoute) -> (Int, [String: Any])?)?
@@ -153,6 +154,7 @@ public final class DictationRouteHook: @unchecked Sendable {
     }
 }
 
+// Sendable: `lock` guards the state; `now` never changes.
 public final class DictationDiagnostics: @unchecked Sendable {
     public static let lifetime: TimeInterval = 30 * 60
 

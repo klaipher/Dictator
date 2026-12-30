@@ -3,7 +3,7 @@ import Foundation
 extension Harness {
     func installDefaultIntegrations() {
         let config = (try? loadConfig()) ?? .default
-        guard config.internet, !isLockdown, telegramBot?.miniAppAccess != nil else {
+        guard config.internet, !isLockdown, telegramBot.miniAppAccess != nil else {
             return
         }
         let pending = integrations.pendingDefaults()

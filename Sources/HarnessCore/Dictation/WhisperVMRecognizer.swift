@@ -1,5 +1,6 @@
 public import Foundation
 
+// Sendable: `lock` guards the state; `transcribe` never changes.
 public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable {
     public typealias Transcribe = (Data, [String], TimeInterval) -> Result<HarnessTranscript, HarnessFailure>
 

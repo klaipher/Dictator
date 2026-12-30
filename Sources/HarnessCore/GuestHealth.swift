@@ -242,7 +242,7 @@ extension Harness {
             if config.diskGB > current {
                 return (config.diskGB, false)
             }
-            guard let target = GuestHealth.grownDiskGB(currentGB: max(config.diskGB, current), hostFreeGB: UInt64(max(free, 0)) / (1024 * 1024 * 1024)) else {
+            guard let target = GuestHealth.grownDiskGB(currentGB: max(config.diskGB, current), hostFreeGB: UInt64(clamping: free) / (1024 * 1024 * 1024)) else {
                 return nil
             }
             config.diskGB = target

@@ -5,7 +5,7 @@ extension Harness {
         let consent = TelegramBotServerlessConsent(url: paths.root.appendingPathComponent(TelegramBotServerlessConsent.fileName), journal: journal)
         let proxy = ServerlessDeployProxy(journal: journal)
         proxy.token = { [weak self] in self?.vault.values["TGCLOUD_TOKEN"] }
-        proxy.access = { [weak self] in self?.telegramBot?.miniAppAccess }
+        proxy.access = { [weak self] in self?.telegramBot.miniAppAccess }
         proxy.consented = { access in consent.isConfirmed(TelegramBotServerlessConsent.key(access)) }
         proxy.secrets = { [weak self] in self?.vault.values ?? [:] }
         proxy.confirm = { [weak self] title, text in self?.confirmMacScript(MacConfirmation(script: "harness", title: title, text: text)) ?? false }

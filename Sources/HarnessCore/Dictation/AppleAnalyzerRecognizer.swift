@@ -1,8 +1,11 @@
+// Sendable: AVFAudio does not mark its buffers; each one here is filled once and then given away.
 @preconcurrency import AVFoundation
 public import Foundation
 import CoreMedia
 public import Speech
+import Synchronization
 
+// Sendable: `lock` guards the state; `log` and `contextualStrings` are set before the first `prepare`.
 @available(macOS 26.0, *)
 public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Sendable {
     public static let feedSamples = 1_920
@@ -10,6 +13,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
     public static let prepareDeadline: TimeInterval = 15 * 60
     public static let wholeClipDeadline: TimeInterval = 2 * 60
 
+    // Sendable: only `let`; the analyzer is an actor, the module takes its results on any thread, the format never changes.
     struct Prepared: @unchecked Sendable {
         let module: any SpeechModule
         let analyzer: SpeechAnalyzer
@@ -207,7 +211,11 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
             return nil
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        samples.withUnsafeBufferPointer { values in
+            if let base = values.baseAddress {
+                channel.update(from: base, count: values.count)
+            }
+        }
         return buffer
     }
 
@@ -367,7 +375,11 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
                 }
             }
             Task {
-                try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(saturating: seconds * 1e9))
+                } catch {
+                    return
+                }
                 if box.resolve(nil) {
                     await onTimeout()
                 }
@@ -376,19 +388,18 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
     }
 }
 
-final class DeadlineBox<T>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Result<T, any Error>?, Never>?
+final class DeadlineBox<T: Sendable>: Sendable {
+    private let waiting = Mutex<CheckedContinuation<Result<T, any Error>?, Never>?>(nil)
 
     func install(_ continuation: CheckedContinuation<Result<T, any Error>?, Never>) {
-        lock.withLock { self.continuation = continuation }
+        waiting.withLock { $0 = continuation }
     }
 
     @discardableResult
     func resolve(_ value: Result<T, any Error>?) -> Bool {
-        let continuation: CheckedContinuation<Result<T, any Error>?, Never>? = lock.withLock {
-            let continuation = self.continuation
-            self.continuation = nil
+        let continuation = waiting.withLock { waiting in
+            let continuation = waiting
+            waiting = nil
             return continuation
         }
         continuation?.resume(returning: value)

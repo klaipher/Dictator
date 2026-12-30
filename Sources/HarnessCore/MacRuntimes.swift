@@ -92,12 +92,12 @@ public final class MacRuntimes {
 
     private func installNode() throws {
         let base = "https://nodejs.org/dist/latest-v22.x/"
-        let sums = String(decoding: try MacRuntimes.download(URL(string: base + "SHASUMS256.txt")!), as: UTF8.self)
+        let sums = String(decoding: try MacRuntimes.download(MacRuntimes.address(base + "SHASUMS256.txt")), as: UTF8.self)
         let suffix = "-darwin-\(MacRuntimes.isArm ? "arm64" : "x64").tar.gz"
         guard let line = sums.split(separator: "\n").first(where: { $0.hasSuffix(suffix) }), let name = line.split(separator: " ").last, let sum = line.split(separator: " ").first else {
             throw HarnessFailure("no Node.js build for this Mac")
         }
-        let archive = try MacRuntimes.download(URL(string: base + name)!)
+        let archive = try MacRuntimes.download(MacRuntimes.address(base + name))
         try MacRuntimes.verify(archive, String(sum))
         try unpack(archive, into: .node, stripComponents: 1)
     }
@@ -105,8 +105,8 @@ public final class MacRuntimes {
     private func installUV() throws {
         let name = "uv-\(MacRuntimes.isArm ? "aarch64" : "x86_64")-apple-darwin.tar.gz"
         let base = "https://github.com/astral-sh/uv/releases/latest/download/"
-        let sum = String(decoding: try MacRuntimes.download(URL(string: base + name + ".sha256")!), as: UTF8.self).split(separator: " ").first.map(String.init) ?? ""
-        let archive = try MacRuntimes.download(URL(string: base + name)!)
+        let sum = String(decoding: try MacRuntimes.download(MacRuntimes.address(base + name + ".sha256")), as: UTF8.self).split(separator: " ").first.map(String.init) ?? ""
+        let archive = try MacRuntimes.download(MacRuntimes.address(base + name))
         try MacRuntimes.verify(archive, sum)
         try unpack(archive, into: .uv, stripComponents: 1, subdirectory: "bin")
     }
@@ -139,6 +139,13 @@ public final class MacRuntimes {
         guard !expected.isEmpty, actual == expected.lowercased() else {
             throw HarnessFailure("the download didn't match its checksum")
         }
+    }
+
+    private static func address(_ text: String) throws -> URL {
+        guard let url = URL(string: text) else {
+            throw HarnessFailure("\(text) isn't an address")
+        }
+        return url
     }
 
     private static func download(_ url: URL) throws -> Data {

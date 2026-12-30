@@ -163,7 +163,9 @@ final class DuckRenderer {
             descriptor.fragmentFunction = fragment
             descriptor.rasterSampleCount = DuckRenderer.sampleCount
             descriptor.depthAttachmentPixelFormat = .depth32Float
-            let color = descriptor.colorAttachments[0]!
+            guard let color = descriptor.colorAttachments[0] else {
+                return nil
+            }
             color.pixelFormat = DuckRenderer.pixelFormat
             color.isBlendingEnabled = true
             color.rgbBlendOperation = .add
@@ -303,7 +305,7 @@ final class DuckRenderer {
             let normal = linear.determinant.magnitude > 1e-12 ? linear.inverse.transpose : linear
             let eye = part.object.hasPrefix("eye")
             let shift = eye ? frame.look : frame.look * 0.3
-            var uniforms = PartUniforms(model: model, projection: pose.projection, normal0: SIMD4<Float>(normal.columns.0, 0), normal1: SIMD4<Float>(normal.columns.1, 0), normal2: SIMD4<Float>(normal.columns.2, 0), shift: SIMD4<Float>(shift.x, shift.y, 0, 0), keys: UInt32(mesh.source.keys.count), count: UInt32(mesh.source.vertices))
+            var uniforms = PartUniforms(model: model, projection: pose.projection, normal0: SIMD4<Float>(normal.columns.0, 0), normal1: SIMD4<Float>(normal.columns.1, 0), normal2: SIMD4<Float>(normal.columns.2, 0), shift: SIMD4<Float>(shift.x, shift.y, 0, 0), keys: UInt32(clamping: mesh.source.keys.count), count: UInt32(clamping: mesh.source.vertices))
             var shading = LookUniforms(top: look.top, bottom: look.bottom, rim: look.rim, shape: look.shape, extra: SIMD4<Float>(frame.dim, look.glass ? 1 : 0, 0, 0))
             encoder.setCullMode(look.glass ? .back : .none)
             encoder.setVertexBuffer(mesh.positions, offset: 0, index: 0)

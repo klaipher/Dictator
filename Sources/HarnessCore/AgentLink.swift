@@ -1422,7 +1422,10 @@ public final class AgentLink {
             if let onBody {
                 var head: HTTPResponse?
                 response = try reader.readResponse { chunk in
-                    onBody(head!, chunk)
+                    // The head always comes before the first chunk of the body.
+                    if let head {
+                        onBody(head, chunk)
+                    }
                 } head: { value in
                     head = value
                 }

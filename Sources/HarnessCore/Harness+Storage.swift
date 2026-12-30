@@ -233,7 +233,7 @@ extension Harness {
         for directory in VMStorage.movedDirectories {
             manager.removeIfPresent(at: source.appendingPathComponent(directory, isDirectory: true))
         }
-        if VMStorage.folderNames.contains(source.lastPathComponent), (try? manager.contentsOfDirectory(atPath: source.path))?.filter({ $0 != ".DS_Store" }).isEmpty ?? false {
+        if VMStorage.folderNames.contains(source.lastPathComponent), (try? manager.contentsOfDirectory(atPath: source.path))?.allSatisfy({ $0 == ".DS_Store" }) ?? false {
             manager.removeIfPresent(at: source)
         }
         journal.log("storage", "the VM now lives in \(target.path)")

@@ -42,7 +42,7 @@ extension Harness {
         snapshot.hasModelKey = hasModelKey
         snapshot.signInEnded = modelSignInEnded
         snapshot.chatGPTSignInWaiting = chatGPTSignIn.isRunning
-        if let health = localModel?.current(), !health.reachable {
+        if let health = localModel.current(), !health.reachable {
             snapshot.modelProblem = health.message
         }
         snapshot.agentReady = phase == .ready && currentLink?.isReady == true

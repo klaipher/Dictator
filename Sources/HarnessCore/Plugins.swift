@@ -827,11 +827,13 @@ public struct ToolboxExtras: Codable, Equatable {
         try encoder.encode(self).write(to: url, options: .atomic)
     }
 
-    static let aptName = try! NSRegularExpression(pattern: "^[a-z0-9][a-z0-9.+-]{0,62}$")
-    static let pipName = try! NSRegularExpression(pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}(\\[[A-Za-z0-9,._-]+\\])?([=<>!~]=?[A-Za-z0-9.*+-]{1,30})?$")
+    static let aptName = try? NSRegularExpression(pattern: "^[a-z0-9][a-z0-9.+-]{0,62}$")
+    static let pipName = try? NSRegularExpression(pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}(\\[[A-Za-z0-9,._-]+\\])?([=<>!~]=?[A-Za-z0-9.*+-]{1,30})?$")
 
     public static func valid(_ name: String, pip: Bool) -> Bool {
-        let regex = pip ? pipName : aptName
+        guard let regex = pip ? pipName : aptName else {
+            return false
+        }
         return regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
     }
 
@@ -840,7 +842,7 @@ public struct ToolboxExtras: Codable, Equatable {
     public static let maxRequestDescription = 1200
 
     public static func requested(_ arguments: [String: Any]) -> Result<ToolboxExtras, HarnessFailure> {
-        if let unknown = arguments.keys.filter({ !requestKeys.contains($0) && !ToolRouter.hostOnlyParameters.contains($0) }).sorted().first {
+        if let unknown = arguments.keys.filter({ !requestKeys.contains($0) && !ToolRouter.hostOnlyParameters.contains($0) }).min() {
             return .failure(HarnessFailure("install_packages takes only apt and pip; \(unknown) is not an argument"))
         }
         var lists: [[String]] = []

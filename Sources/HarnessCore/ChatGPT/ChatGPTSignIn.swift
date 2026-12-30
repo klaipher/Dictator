@@ -20,7 +20,7 @@ public final class ChatGPTLoopback {
             var yes: Int32 = 1
             setsockopt(socketFd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
             var address = sockaddr_in()
-            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            address.sin_len = UInt8(clamping: MemoryLayout<sockaddr_in>.size)
             address.sin_family = sa_family_t(AF_INET)
             address.sin_port = candidate.bigEndian
             address.sin_addr.s_addr = inet_addr("127.0.0.1")
@@ -55,7 +55,7 @@ public final class ChatGPTLoopback {
     public func waitForCallback(timeout: TimeInterval, cancelled: () -> Bool = { false }, complete: (([String: String]) -> Bool)? = nil) -> [String: String]? {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline, !cancelled() {
-            var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            var descriptor = pollfd(fd: fd, events: Int16(clamping: POLLIN), revents: 0)
             guard poll(&descriptor, 1, 500) > 0 else {
                 continue
             }
@@ -148,7 +148,13 @@ public final class ChatGPTSignIn {
         } catch {
             return .failure(HarnessFailure(error))
         }
-        let authorization = account.beginSignIn(redirectURI: loopback.redirectURI)
+        let authorization: ChatGPTAccount.Authorization
+        switch account.beginSignIn(redirectURI: loopback.redirectURI) {
+        case let .failure(error):
+            return .failure(error)
+        case let .success(value):
+            authorization = value
+        }
         lock.lock()
         pending = authorization.url
         lock.unlock()

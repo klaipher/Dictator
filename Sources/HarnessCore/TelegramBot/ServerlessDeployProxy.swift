@@ -66,7 +66,7 @@ public enum MiniAppTemplate {
         return expression.numberOfMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length))
     }
 
-    static let tokenShapes: [(NSRegularExpression, String)] = [
+    static let tokenShapes: [(NSRegularExpression?, String)] = [
         (#"\b[0-9]{5,16}:[A-Za-z0-9_-]{30,64}\b"#, "a Telegram bot token"),
         (#"\bapp[0-9]{1,20}:[A-Za-z0-9_-]{16,}"#, "a Serverless CLI token"),
         (#"\bghp_[A-Za-z0-9]{20,}"#, "a GitHub token"),
@@ -76,26 +76,38 @@ public enum MiniAppTemplate {
         (#"\bAKIA[0-9A-Z]{16}\b"#, "an AWS key"),
         (#"\bAIza[0-9A-Za-z_-]{35}"#, "a Google API key"),
         (#"-----BEGIN [A-Z ]*PRIVATE KEY-----"#, "a private key")
-    ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
+    ].map { (try? NSRegularExpression(pattern: $0.0), $0.1) }
 
-    static let literalInterpolation = try! NSRegularExpression(pattern: #"\$\{\s*(['"`])([^'"`\\]*)\1\s*\}"#)
-    static let literalJoin = try! NSRegularExpression(pattern: #"['"`]\s*\+\s*['"`]"#)
+    static let literalInterpolation = try? NSRegularExpression(pattern: #"\$\{\s*(['"`])([^'"`\\]*)\1\s*\}"#)
+    static let literalJoin = try? NSRegularExpression(pattern: #"['"`]\s*\+\s*['"`]"#)
 
-    static func foldingLiterals(_ text: String) -> String {
+    /// `nil` when the text could not be read this way: then nobody knows what it hides.
+    static func foldingLiterals(_ text: String) -> String? {
+        guard let literalInterpolation, let literalJoin else {
+            return nil
+        }
         let whole = { (value: String) in NSRange(location: 0, length: (value as NSString).length) }
         let interpolated = literalInterpolation.stringByReplacingMatches(in: text, range: whole(text), withTemplate: "$2")
         return literalJoin.stringByReplacingMatches(in: interpolated, range: whole(interpolated), withTemplate: "")
     }
 
     public static func secretProblem(_ name: String, _ text: String, secrets: [String: String]) -> String? {
-        let scanned = [text, foldingLiterals(text)]
+        guard let folded = foldingLiterals(text) else {
+            return "\(name) couldn't be checked for secrets"
+        }
+        let scanned = [text, folded]
         for (secret, value) in secrets where value.utf8.count >= SecretVault.minimumRedactedLength {
             if scanned.contains(where: { $0.contains(value) }) {
                 return "\(name) contains the secret \(secret)"
             }
         }
-        for (shape, what) in tokenShapes where scanned.contains(where: { count(shape, $0) > 0 }) {
-            return "\(name) contains what looks like \(what)"
+        for (shape, what) in tokenShapes {
+            guard let shape else {
+                return "\(name) couldn't be checked for \(what)"
+            }
+            if scanned.contains(where: { count(shape, $0) > 0 }) {
+                return "\(name) contains what looks like \(what)"
+            }
         }
         return nil
     }

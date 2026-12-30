@@ -131,8 +131,14 @@ public struct SetupProgress: Equatable {
     }
 
     public subscript(step: Step) -> Item {
-        get { items[Step.allCases.firstIndex(of: step)!] }
-        set { items[Step.allCases.firstIndex(of: step)!] = newValue }
+        get { items.first { $0.step == step } ?? Item(step: step) }
+        set {
+            if let index = items.firstIndex(where: { $0.step == step }) {
+                items[index] = newValue
+            } else {
+                items.append(newValue)
+            }
+        }
     }
 
     public var isFinished: Bool { finishedAt != nil }

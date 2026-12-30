@@ -1,5 +1,6 @@
 public import Foundation
 import Security
+import Synchronization
 import EventKit
 
 public enum HarnessPhase: String {
@@ -10,6 +11,20 @@ public enum HarnessPhase: String {
     case starting
     case ready
     case failed
+}
+
+/// The harness for the parts that are made before it is: empty until `init` has made them all, and after the harness is gone.
+private final class HarnessReference: Sendable {
+    private struct Reference: Sendable {
+        weak var harness: Harness?
+    }
+
+    private let reference = Mutex(Reference())
+
+    var harness: Harness? {
+        get { reference.withLock { $0.harness } }
+        set { reference.withLock { $0.harness = newValue } }
+    }
 }
 
 // `@unchecked Sendable`: every `var` is behind `stateLock`, `configLock` or `clientServersLock`, behind its own lock
@@ -24,20 +39,20 @@ public final class Harness: @unchecked Sendable {
     let secrets: SecretStore
     public let vault: SecretVault
     public let rememberedAnswers: RememberedAnswers
-    public private(set) var tasks: BackgroundTasks!
-    public private(set) var pending: PendingRequests!
-    public private(set) var automations: Automations!
-    public private(set) var goals: ChatGoals!
+    public private(set) var tasks: BackgroundTasks
+    public private(set) var pending: PendingRequests
+    public private(set) var automations: Automations
+    public private(set) var goals: ChatGoals
     public private(set) var updates: AppUpdates?
-    public private(set) var loops: ChatLoops!
-    public private(set) var localModel: LocalModelMonitor!
-    public private(set) var timers: ChatTimers!
-    public private(set) var recipes: TurnRecipes!
-    public private(set) var toolLearning: ToolLearning!
-    public private(set) var phrasebook: TelegramPhrasebook!
-    public private(set) var agents: CustomAgents!
-    public private(set) var groups: AgentGroups!
-    public private(set) var appHooks: AppHooks!
+    public private(set) var loops: ChatLoops
+    public private(set) var localModel: LocalModelMonitor
+    public private(set) var timers: ChatTimers
+    public private(set) var recipes: TurnRecipes
+    public private(set) var toolLearning: ToolLearning
+    public private(set) var phrasebook: TelegramPhrasebook
+    public private(set) var agents: CustomAgents
+    public private(set) var groups: AgentGroups
+    public private(set) var appHooks: AppHooks
     public let dictationRoutes = DictationRouteHook()
     public let setupRoutes = SetupRouteHook()
     private let pairingKeysValue = LockGuardedLazy<SealKey>()
@@ -51,14 +66,14 @@ public final class Harness: @unchecked Sendable {
     var pairingDeclinesValue = 0
     var pairingDeclinedAtValue: Date?
     var setupNetworkProblemValue: String?
-    public private(set) var missions: Missions!
-    public private(set) var memory: UserMemory!
-    public private(set) var deepMemory: DeepMemory!
-    public private(set) var appUsage: UsageLog!
+    public private(set) var missions: Missions
+    public private(set) var memory: UserMemory
+    public private(set) var deepMemory: DeepMemory
+    public private(set) var appUsage: UsageLog
     var reviewingMemory = false
-    public private(set) var integrations: Integrations!
-    public private(set) var macMCP: MacMCPServers!
-    public private(set) var telegramBot: TelegramBotRunner!
+    public private(set) var integrations: Integrations
+    public private(set) var macMCP: MacMCPServers
+    public private(set) var telegramBot: TelegramBotRunner
     let stateLock = NSLock()
     @LockGuarded var machine: HarnessVirtualMachine?
     @LockGuarded var currentMachine: HarnessVirtualMachine?
@@ -154,7 +169,7 @@ public final class Harness: @unchecked Sendable {
         }
     }
 
-    public private(set) var macCalendar: MacCalendarTools!
+    public private(set) var macCalendar: MacCalendarTools
     public let googleCalendar: GoogleAccount
     public let calendarSignIn: GoogleSignIn
     public let telegramAssets = TelegramAssets()
@@ -246,12 +261,127 @@ public final class Harness: @unchecked Sendable {
         let permissionsURL = paths.telegramPermissions
         broker.policy = { TelegramPermissions.policy(from: permissionsURL) }
         pending = PendingRequests(url: paths.pendingRequests, journal: journal)
-        tasks = BackgroundTasks(url: paths.backgroundTasks, journal: journal, broker: broker) { [weak self] in
-            guard let self else { return nil }
-            self.stateLock.lock()
-            defer { self.stateLock.unlock() }
-            return self.currentLink
+        // The parts below are made before the harness is: they reach it through `owner`, which is empty until the end of this part.
+        let owner = HarnessReference()
+        tasks = BackgroundTasks(url: paths.backgroundTasks, journal: journal, broker: broker) { [owner] in
+            guard let harness = owner.harness else { return nil }
+            harness.stateLock.lock()
+            defer { harness.stateLock.unlock() }
+            return harness.currentLink
         }
+        let broker = self.broker
+        let runAgent: Automations.Run = { [owner] key, prompt in
+            guard let harness = owner.harness else { return .failure(HarnessFailure("Dictator is shutting down")) }
+            harness.stateLock.lock()
+            let link = harness.currentLink
+            harness.stateLock.unlock()
+            guard let link else { return .failure(HarnessFailure("the agent isn't running", retryable: true)) }
+            harness.injectionGuard.noteRunStarted(key)
+            defer { harness.injectionGuard.noteActive([key]) }
+            do {
+                return .success(try link.runDetached(key: key, text: prompt, timeout: 600, cancelKey: key, onProgress: { _ in }))
+            } catch {
+                harness.tasks.noteAbandoned(key)
+                return .failure(Harness.runFailure(error, link: link))
+            }
+        }
+        agents = CustomAgents(url: paths.root.appendingPathComponent("agents.json"), journal: journal)
+        groups = AgentGroups(url: paths.root.appendingPathComponent("groups.json"), journal: journal, agents: agents)
+        appHooks = AppHooks(url: paths.root.appendingPathComponent("hooks.json"), inboxURL: paths.root.appendingPathComponent("hook-inbox.json"), journal: journal)
+        missions = Missions(url: paths.root.appendingPathComponent("missions.json"), journal: journal)
+        memory = UserMemory(url: paths.root.appendingPathComponent("memory.json"), journal: journal)
+        appUsage = UsageLog(url: paths.root.appendingPathComponent("app-usage.json"), journal: journal)
+        deepMemory = DeepMemory(stateURL: paths.root.appendingPathComponent("deep-memory.json"), journal: journal) { [owner] in
+            guard let harness = owner.harness else { throw AgentLinkError.notConnected }
+            if let config = try? harness.loadConfig(), config.isRemoteBackend {
+                throw HarnessError.notAvailableRemote(.deepMemory)
+            }
+            harness.stateLock.lock()
+            let machine = harness.currentMachine
+            harness.stateLock.unlock()
+            guard let machine else { throw AgentLinkError.notConnected }
+            return try machine.connectToGuest(port: HarnessPlugins.memoryPort)
+        }
+        let nativeServices: [any MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore()), MacNotesTools(store: AppleEventNoteStore())]
+        let calendarStore = EventKitCalendarStore()
+        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in
+            guard let permission = nativeServices.first(where: { $0.plugin == plugin })?.permission else { return false }
+            let access = permission.access
+            return access == .granted || access == .inactive
+        }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
+        macCalendar = MacCalendarTools(store: calendarStore, enabledAt: { [owner] in owner.harness?.integrations.macCalendarConnection }, confirm: { [owner] in owner.harness?.confirmMacScript($0) ?? false })
+        macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
+        let telegramBot = TelegramBotRunner(secrets: KeychainTelegramBotSecrets(store: secrets), transport: URLSessionTelegramBotTransport(), url: paths.root.appendingPathComponent("telegram-bot.json"), journal: journal)
+        self.telegramBot = telegramBot
+        automations = Automations(url: paths.root.appendingPathComponent("automations.json"), journal: journal, isReady: { [owner] in
+            guard let harness = owner.harness, !harness.isLockdown else { return false }
+            harness.stateLock.lock()
+            defer { harness.stateLock.unlock() }
+            return harness.currentLink?.isReady == true && broker.isAppConnected
+        }, readMessages: { chat, account in
+            let params: [String: Any] = ["chat": chat, "limit": 30]
+            guard let data = try? JSONSerialization.data(withJSONObject: params) else {
+                return .failure(HarnessFailure("bad chat"))
+            }
+            switch broker.call(action: "read_messages", paramsJSON: data, account: account) {
+            case let .success(body):
+                let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+                let title = (object["chat"] as? [String: Any])?["title"] as? String ?? chat
+                return .success((title, object["messages"] as? [[String: Any]] ?? []))
+            case let .failure(message):
+                return .failure(HarnessFailure(message))
+            }
+        }, run: runAgent, deliver: Harness.botDelivery(telegramBot) { params in
+            guard broker.isAppConnected, case .success = broker.notify(event: BackgroundTasks.assistantEvent, params: params) else {
+                return false
+            }
+            return true
+        })
+        timers = ChatTimers(url: paths.root.appendingPathComponent("timers.json"), journal: journal, deliver: Harness.botDelivery(telegramBot, ChatTimers.telegram(broker)))
+        goals = ChatGoals(url: paths.root.appendingPathComponent("goals.json"), journal: journal)
+        loops = ChatLoops(url: paths.root.appendingPathComponent("loops.json"), journal: journal, isReady: { [owner] in
+            guard let harness = owner.harness, !harness.isLockdown else { return false }
+            harness.stateLock.lock()
+            defer { harness.stateLock.unlock() }
+            return harness.currentLink?.isReady == true && broker.isAppConnected
+        }, isBusy: { [owner] session in
+            guard let harness = owner.harness else { return true }
+            harness.stateLock.lock()
+            let link = harness.currentLink
+            harness.stateLock.unlock()
+            return link?.isRunning(chat: session) ?? true
+        }, run: { [owner] loop, prompt in
+            guard let harness = owner.harness else { return .failure(HarnessFailure("Dictator is shutting down")) }
+            harness.stateLock.lock()
+            let link = harness.currentLink
+            harness.stateLock.unlock()
+            guard let link else { return .failure(HarnessFailure("the agent isn't running", retryable: true)) }
+            var text = prompt
+            if let id = loop.agent {
+                guard let agent = harness.agents.find(NSNumber(value: id)) else {
+                    return .failure(HarnessFailure("agent #\(id) was removed"))
+                }
+                text = agent.prompt(prompt)
+            }
+            do {
+                return .success(try link.message(chat: loop.session, text: text, remember: false).text)
+            } catch {
+                return .failure(Harness.runFailure(error, link: link))
+            }
+        }, deliver: { [owner] chat, text in
+            owner.harness?.tasks.post(chat: chat, text: text)
+        })
+        localModel = LocalModelMonitor { [owner] in
+            guard let harness = owner.harness, let config = try? harness.loadConfig(), let provider = config.llmProvider, LocalModelMonitor.watches(provider: provider, baseURL: config.llmBaseURL) else {
+                return nil
+            }
+            return (provider, config.llmBaseURL, config.model, harness.modelKey(config) ?? LLMProvider.localKey)
+        }
+        recipes = TurnRecipes(url: paths.root.appendingPathComponent("recipes.json"), journal: journal)
+        toolLearning = ToolLearning(url: paths.root.appendingPathComponent("tool-learning.json"), recipes: recipes, journal: journal)
+        phrasebook = TelegramPhrasebook(url: paths.root.appendingPathComponent("telegram-phrases.json"), journal: journal)
+        owner.harness = self
+
         tasks.onGaveUp = { [weak self] task in
             self?.incidents.report(CoreL10n.tr("notice.a.background.task.gave.up"), CoreL10n.tr("notice.was.interrupted.by.restarts.retry.it.from.the.chat.when", CoreL10n.argument(task.id), CoreL10n.argument(task.title), CoreL10n.argument(task.attempts)), lasting: true)
         }
@@ -290,29 +420,9 @@ public final class Harness: @unchecked Sendable {
             guard let link else { return ActionCaller() }
             return self.tasks.actionCaller(link, tool: tool, agents: self.agents)
         }
-        let broker = self.broker
-        let runAgent: Automations.Run = { [weak self] key, prompt in
-            guard let self else { return .failure(HarnessFailure("Dictator is shutting down")) }
-            self.stateLock.lock()
-            let link = self.currentLink
-            self.stateLock.unlock()
-            guard let link else { return .failure(HarnessFailure("the agent isn't running", retryable: true)) }
-            self.injectionGuard.noteRunStarted(key)
-            defer { self.injectionGuard.noteActive([key]) }
-            do {
-                return .success(try link.runDetached(key: key, text: prompt, timeout: 600, cancelKey: key, onProgress: { _ in }))
-            } catch {
-                self.tasks.noteAbandoned(key)
-                return .failure(Harness.runFailure(error, link: link))
-            }
-        }
-        agents = CustomAgents(url: paths.root.appendingPathComponent("agents.json"), journal: journal)
-        groups = AgentGroups(url: paths.root.appendingPathComponent("groups.json"), journal: journal, agents: agents)
-        appHooks = AppHooks(url: paths.root.appendingPathComponent("hooks.json"), inboxURL: paths.root.appendingPathComponent("hook-inbox.json"), journal: journal)
-        missions = Missions(url: paths.root.appendingPathComponent("missions.json"), journal: journal)
         tasks.conversation = { [weak self] key in
             guard let self else { return nil }
-            return self.agents.conversation(forSession: key) ?? self.missions.chat(forSession: key) ?? self.automations?.chat(forSession: key) ?? self.appHooks?.chat(forSession: key)
+            return self.agents.conversation(forSession: key) ?? self.missions.chat(forSession: key) ?? self.automations.chat(forSession: key) ?? self.appHooks.chat(forSession: key)
         }
         tasks.agent = { [weak self] id in
             return self?.agents.find(id)
@@ -321,22 +431,9 @@ public final class Harness: @unchecked Sendable {
             guard CustomAgents.groupChat(forSession: key) != nil else { return nil }
             return self?.agents.agent(forSession: key)?.name
         }
-        memory = UserMemory(url: paths.root.appendingPathComponent("memory.json"), journal: journal)
         memory.index = MemoryIndex(url: paths.root.appendingPathComponent("memory-vectors.json"), journal: journal)
         defaultPluginFailures = PluginFailures(url: paths.root.appendingPathComponent("default-plugin-retries.json"))
         pendingDiskPlugins = PendingDiskPlugins(url: paths.root.appendingPathComponent("disk-plugins-pending.json"))
-        appUsage = UsageLog(url: paths.root.appendingPathComponent("app-usage.json"), journal: journal)
-        deepMemory = DeepMemory(stateURL: paths.root.appendingPathComponent("deep-memory.json"), journal: journal) { [weak self] in
-            guard let self else { throw AgentLinkError.notConnected }
-            if let config = try? self.loadConfig(), config.isRemoteBackend {
-                throw HarnessError.notAvailableRemote(.deepMemory)
-            }
-            self.stateLock.lock()
-            let machine = self.currentMachine
-            self.stateLock.unlock()
-            guard let machine else { throw AgentLinkError.notConnected }
-            return try machine.connectToGuest(port: HarnessPlugins.memoryPort)
-        }
         deepMemory.isEnabled = { [weak self] in
             self?.plugins.isInstalled(HarnessPlugins.memoryId) == true
         }
@@ -347,18 +444,9 @@ public final class Harness: @unchecked Sendable {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        let nativeServices: [any MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore()), MacNotesTools(store: AppleEventNoteStore())]
-        let calendarStore = EventKitCalendarStore()
-        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in
-            guard let permission = nativeServices.first(where: { $0.plugin == plugin })?.permission else { return false }
-            let access = permission.access
-            return access == .granted || access == .inactive
-        }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
         for service in nativeServices {
             macApps[service.plugin] = MacAppTools(service: service, connection: { [weak self] in self?.integrations.macAppConnection(service.plugin) }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
         }
-        macCalendar = MacCalendarTools(store: calendarStore, enabledAt: { [weak self] in self?.integrations.macCalendarConnection }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
-        macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
         macMCP.addBuiltIns()
         moveRememberedToolRefusalsToPlugins()
         macMCP.caller = { [weak self] in
@@ -409,7 +497,7 @@ public final class Harness: @unchecked Sendable {
         tasks.onRunStopped = { [weak self] runKey in
             self?.agents.stopAsks(by: runKey)
         }
-        telegramBot = makeTelegramBot()
+        connectTelegramBot()
         agents.note = { [weak self] chat, text in
             guard let self else { return }
             self.stateLock.lock()
@@ -436,30 +524,6 @@ public final class Harness: @unchecked Sendable {
                 return .failure(HarnessFailure((error as? AgentLinkError)?.description ?? "\(error)"))
             }
         }
-        automations = Automations(url: paths.root.appendingPathComponent("automations.json"), journal: journal, isReady: { [weak self] in
-            guard let self, !self.isLockdown else { return false }
-            self.stateLock.lock()
-            defer { self.stateLock.unlock() }
-            return self.currentLink?.isReady == true && broker.isAppConnected
-        }, readMessages: { chat, account in
-            let params: [String: Any] = ["chat": chat, "limit": 30]
-            guard let data = try? JSONSerialization.data(withJSONObject: params) else {
-                return .failure(HarnessFailure("bad chat"))
-            }
-            switch broker.call(action: "read_messages", paramsJSON: data, account: account) {
-            case let .success(body):
-                let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
-                let title = (object["chat"] as? [String: Any])?["title"] as? String ?? chat
-                return .success((title, object["messages"] as? [[String: Any]] ?? []))
-            case let .failure(message):
-                return .failure(HarnessFailure(message))
-            }
-        }, run: runAgent, deliver: botDelivery { params in
-            guard broker.isAppConnected, case .success = broker.notify(event: BackgroundTasks.assistantEvent, params: params) else {
-                return false
-            }
-            return true
-        })
         automations.agents = agents
         automations.post = { [weak self] chat, text in
             self?.tasks.post(chat: chat, text: text)
@@ -482,19 +546,17 @@ public final class Harness: @unchecked Sendable {
             defer { self.stateLock.unlock() }
             return self.currentLink?.isReady == true && broker.isAppConnected
         }
-        appHooks.deliver = botDelivery { params in
+        appHooks.deliver = Harness.botDelivery(telegramBot) {
             guard broker.isAppConnected, case .success = broker.notify(event: BackgroundTasks.assistantEvent, params: params) else {
                 return false
             }
             return true
         }
         appHooks.start()
-        timers = ChatTimers(url: paths.root.appendingPathComponent("timers.json"), journal: journal, deliver: botDelivery(ChatTimers.telegram(broker)))
         timers.postLater = { [weak self] chat, text in
             self?.tasks.post(chat: chat, text: text)
         }
         timers.start()
-        goals = ChatGoals(url: paths.root.appendingPathComponent("goals.json"), journal: journal)
         pending.onAnswered = { [weak self] chat, reply in
             let provider = LLMProviders.provider(id: (try? self?.loadConfig())??.provider ?? "")
             self?.goals.turnFinished(chat: chat, reply: LLMProviders.explain(reply, provider: provider), tools: [])
@@ -559,53 +621,12 @@ public final class Harness: @unchecked Sendable {
         goals.isBusy = { [weak self] goal in
             return self?.tasks.all.contains { $0.status == .running && $0.chat == goal.chat } ?? false
         }
-        loops = ChatLoops(url: paths.root.appendingPathComponent("loops.json"), journal: journal, isReady: { [weak self] in
-            guard let self, !self.isLockdown else { return false }
-            self.stateLock.lock()
-            defer { self.stateLock.unlock() }
-            return self.currentLink?.isReady == true && broker.isAppConnected
-        }, isBusy: { [weak self] session in
-            guard let self else { return true }
-            self.stateLock.lock()
-            let link = self.currentLink
-            self.stateLock.unlock()
-            return link?.isRunning(chat: session) ?? true
-        }, run: { [weak self] loop, prompt in
-            guard let self else { return .failure(HarnessFailure("Dictator is shutting down")) }
-            self.stateLock.lock()
-            let link = self.currentLink
-            self.stateLock.unlock()
-            guard let link else { return .failure(HarnessFailure("the agent isn't running", retryable: true)) }
-            var text = prompt
-            if let id = loop.agent {
-                guard let agent = self.agents.find(NSNumber(value: id)) else {
-                    return .failure(HarnessFailure("agent #\(id) was removed"))
-                }
-                text = agent.prompt(prompt)
-            }
-            do {
-                return .success(try link.message(chat: loop.session, text: text, remember: false).text)
-            } catch {
-                return .failure(Harness.runFailure(error, link: link))
-            }
-        }, deliver: { [weak self] chat, text in
-            self?.tasks.post(chat: chat, text: text)
-        })
         loops.agentExists = { [weak self] id in self?.agents.find(NSNumber(value: id)) != nil }
         loops.start()
-        localModel = LocalModelMonitor { [weak self] in
-            guard let self, let config = try? self.loadConfig(), let provider = config.llmProvider, LocalModelMonitor.watches(provider: provider, baseURL: config.llmBaseURL) else {
-                return nil
-            }
-            return (provider, config.llmBaseURL, config.model, self.modelKey(config) ?? LLMProvider.localKey)
-        }
         localModel.onRecovered = { [weak self] in
             self?.journal.log("llm", "the local model is answering again; saved messages go out now")
             self?.replayPending(after: 0)
         }
-        recipes = TurnRecipes(url: paths.root.appendingPathComponent("recipes.json"), journal: journal)
-        toolLearning = ToolLearning(url: paths.root.appendingPathComponent("tool-learning.json"), recipes: recipes, journal: journal)
-        phrasebook = TelegramPhrasebook(url: paths.root.appendingPathComponent("telegram-phrases.json"), journal: journal)
         missions.agents = agents
         missions.run = runAgent
         missions.isReady = { [weak self] in
@@ -1078,10 +1099,10 @@ public final class Harness: @unchecked Sendable {
         }
         hooks.confirmDesk = TelegramBotConfirmDesk { [weak self] ask, onAnswer, onUnposted in
             guard let self, !self.isLockdown else { return nil }
-            return self.telegramBot?.ask(ask, timeout: ask.lifetime ?? TelegramBotConfirm.timeout, onAnswer: onAnswer, onUnposted: onUnposted)
+            return self.telegramBot.ask(ask, timeout: ask.lifetime ?? TelegramBotConfirm.timeout, onAnswer: onAnswer, onUnposted: onUnposted)
         }
         hooks.telegramBot = { [weak self] in
-            self?.telegramBot?.identity
+            self?.telegramBot.identity
         }
         hooks.postReply = { [weak self] chat, text in
             self?.tasks.post(chat: chat, text: text)
@@ -1096,7 +1117,7 @@ public final class Harness: @unchecked Sendable {
             return self.updateRunning
         }
         hooks.localModel = { [weak self] in
-            self?.localModel?.check()
+            self?.localModel.check()
         }
         hooks.widgetRequest = { [weak self] name, data in
             self?.widgetRequest(name: name, data: data) ?? .failure(HarnessFailure("Dictator is shutting down"))
@@ -1406,11 +1427,11 @@ public final class Harness: @unchecked Sendable {
 
     public func stopChildren() {
         stopRemoteBackend()
-        macMCP?.shutdown()
-        telegramBot?.shutdown()
-        memory?.flush()
-        memory?.index?.flush()
-        tasks?.flushSave()
+        macMCP.shutdown()
+        telegramBot.shutdown()
+        memory.flush()
+        memory.index?.flush()
+        tasks.flushSave()
     }
 
     var primaryClientServer: ClientServer? {
@@ -1453,15 +1474,15 @@ public final class Harness: @unchecked Sendable {
             "signInEnded": modelSignInEnded,
             "plugins": HarnessPlugins.all.filter { !remote && store.isInstalled($0.id) }.map(\.id),
             "voice": !remote && store.capabilities.contains("voice"),
-            "learnUsage": appUsage?.isEnabled ?? false,
-            "deepMemory": !remote && store.isInstalled(HarnessPlugins.memoryId) && deepMemory?.isPaused == false,
+            "learnUsage": appUsage.isEnabled,
+            "deepMemory": !remote && store.isInstalled(HarnessPlugins.memoryId) && !deepMemory.isPaused,
             "answering": currentLink?.runningCount ?? 0,
             "agentVersion": agentInstall?.label ?? ""
         ]
         if let progress = phaseProgress {
             status["progress"] = progress
         }
-        if let health = localModel?.current() {
+        if let health = localModel.current() {
             status["modelStatus"] = health.json
         }
         return status

@@ -306,12 +306,12 @@ public final class ChatGPTAccount {
             }
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.dictator.is.quitting.so.the.chatgpt.sign.in"), retryable: true))
         }
-        let response = fetch(ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
+        let response = ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
             "grant_type": "refresh_token",
             "client_id": credentials.clientId,
             "refresh_token": refreshToken,
             "resource": ChatGPTAccount.resource
-        ]))
+        ]).flatMap(fetch)
         guard let response else {
             noteRenewalFailed()
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.to.renew.the.sign"), retryable: true))
@@ -394,7 +394,7 @@ public final class ChatGPTAccount {
         public let credentials: ChatGPTCredentials
     }
 
-    public func beginSignIn(redirectURI: String) -> Authorization {
+    public func beginSignIn(redirectURI: String) -> Result<Authorization, HarnessFailure> {
         lock.lock()
         let stored = store.load()
         lock.unlock()
@@ -423,10 +423,10 @@ public final class ChatGPTAccount {
         } else if let email = credentials.email {
             items.append(URLQueryItem(name: "login_hint", value: email))
         }
-        var components = URLComponents(string: ChatGPTAccount.authorizeURL)!
-        components.queryItems = items
-        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return Authorization(url: components.url!, state: state, nonce: nonce, verifier: verifier, redirectURI: redirectURI, credentials: credentials)
+        guard let url = ChatGPTAccount.signInURL(ChatGPTAccount.authorizeURL, items) else {
+            return .failure(HarnessFailure("couldn't make the address of the ChatGPT sign-in"))
+        }
+        return .success(Authorization(url: url, state: state, nonce: nonce, verifier: verifier, redirectURI: redirectURI, credentials: credentials))
     }
 
     public func completeSignIn(_ authorization: Authorization, callback query: [String: String]) -> Result<ChatGPTCredentials, HarnessFailure> {
@@ -449,14 +449,14 @@ public final class ChatGPTAccount {
         guard !credentials.clientId.isEmpty else {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.register.dictator.try.again")))
         }
-        guard let response = fetch(ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
+        guard let response = ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
             "grant_type": "authorization_code",
             "client_id": credentials.clientId,
             "code": code,
             "code_verifier": authorization.verifier,
             "redirect_uri": authorization.redirectURI,
             "resource": ChatGPTAccount.resource
-        ])) else {
+        ]).flatMap(fetch) else {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.check.the.internet.connection")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
@@ -504,7 +504,7 @@ public final class ChatGPTAccount {
         guard header["alg"] as? String == "RS256" else {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.s.identity.token.uses.an.unexpected.signature")))
         }
-        guard let jwks = fetch(URLRequest(url: URL(string: ChatGPTAccount.jwksURL)!, timeoutInterval: 15)), jwks.status == 200,
+        guard let keysURL = URL(string: ChatGPTAccount.jwksURL), let jwks = fetch(URLRequest(url: keysURL, timeoutInterval: 15)), jwks.status == 200,
               let keys = ((try? JSONSerialization.jsonObject(with: jwks.body)) as? [String: Any])?["keys"] as? [[String: Any]] else {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.check.chatgpt.s.identity.token.try")))
         }
@@ -545,19 +545,19 @@ public final class ChatGPTAccount {
     static func rsaPublicKeyDER(modulus: Data, exponent: Data) -> Data {
         func length(_ count: Int) -> Data {
             if count < 0x80 {
-                return Data([UInt8(count)])
+                return Data([UInt8(truncatingIfNeeded: count)])
             }
             var bytes: [UInt8] = []
             var value = count
             while value > 0 {
-                bytes.insert(UInt8(value & 0xff), at: 0)
+                bytes.insert(UInt8(truncatingIfNeeded: value), at: 0)
                 value >>= 8
             }
-            return Data([0x80 | UInt8(bytes.count)] + bytes)
+            return Data([0x80 | UInt8(truncatingIfNeeded: bytes.count)] + bytes)
         }
         func integer(_ raw: Data) -> Data {
             var bytes = Data(raw.drop(while: { $0 == 0 }))
-            if bytes.isEmpty || bytes.first! & 0x80 != 0 {
+            if bytes.first.map({ $0 & 0x80 != 0 }) ?? true {
                 bytes.insert(0, at: 0)
             }
             return Data([0x02]) + length(bytes.count) + bytes
@@ -566,8 +566,20 @@ public final class ChatGPTAccount {
         return Data([0x30]) + length(body.count) + body
     }
 
-    static func formRequest(_ url: String, _ fields: [String: String]) -> URLRequest {
-        var request = URLRequest(url: URL(string: url)!, timeoutInterval: 30)
+    static func signInURL(_ address: String, _ items: [URLQueryItem]) -> URL? {
+        guard var components = URLComponents(string: address) else {
+            return nil
+        }
+        components.queryItems = items
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
+    }
+
+    static func formRequest(_ url: String, _ fields: [String: String]) -> URLRequest? {
+        guard let url = URL(string: url) else {
+            return nil
+        }
+        var request = URLRequest(url: url, timeoutInterval: 30)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var allowed = CharacterSet.alphanumerics
@@ -577,9 +589,9 @@ public final class ChatGPTAccount {
     }
 
     static func randomToken(bytes: Int = 32) -> String {
-        var data = Data(count: bytes)
-        _ = data.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, bytes, $0.baseAddress!) }
-        return base64URL(data)
+        // The system's generator cannot fail: `SecRandomCopyBytes` can, and then a token of zeros would go out.
+        var generator = SystemRandomNumberGenerator()
+        return base64URL(Data((0 ..< bytes).map { _ in UInt8.random(in: .min ... .max, using: &generator) }))
     }
 
     static func base64URL(_ data: Data) -> String {

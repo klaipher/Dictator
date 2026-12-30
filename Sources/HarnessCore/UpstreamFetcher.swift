@@ -123,16 +123,17 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
         }
 
         private let lock = NSLock()
-        private let lanes: [Lane]
+        private let first = Lane()
+        private let others: [Lane]
 
         init(size: Int) {
-            lanes = (0 ..< max(size, 1)).map { _ in Lane() }
+            others = (1 ..< max(size, 1)).map { _ in Lane() }
         }
 
         func checkout() -> Lane {
             lock.lock()
             defer { lock.unlock() }
-            let lane = lanes.min { $0.active < $1.active }!
+            let lane = others.reduce(first) { $1.active < $0.active ? $1 : $0 }
             lane.active += 1
             return lane
         }

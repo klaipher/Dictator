@@ -8,7 +8,8 @@ extension HarnessController {
     }
 
     func refreshMemory() {
-        guard let harness, let memory = harness.memory else { return }
+        guard let harness else { return }
+        let memory = harness.memory
         memories = memory.all.sorted { $0.updated > $1.updated }
         lastMemoryReview = memory.lastReflection
         learnUsage = harness.appUsage.isEnabled
@@ -19,7 +20,7 @@ extension HarnessController {
             deepStatus = nil
             return
         }
-        let deep = harness.deepMemory!
+        let deep = harness.deepMemory
         let generation = memoryClearGeneration
         DispatchQueue.global(qos: .userInitiated).async {
             let status = deep.status(memory: memory)
@@ -75,7 +76,7 @@ extension HarnessController {
         guard !trimmed.isEmpty else { return }
         askingMemory = true
         memoryAnswer = nil
-        let deep = harness.deepMemory!
+        let deep = harness.deepMemory
         let generation = memoryClearGeneration
         DispatchQueue.global(qos: .userInitiated).async {
             let result = deep.reflect(trimmed)
@@ -94,7 +95,8 @@ extension HarnessController {
     }
 
     func addMemory(_ text: String, kind: MemoryItem.Kind) -> Bool {
-        guard let harness, let memory = harness.memory else { return false }
+        guard let harness else { return false }
+        let memory = harness.memory
         switch memory.remember(text, kind: kind, source: "Dictator") {
         case .success:
             harness.deepMemory.scheduleSync(memory: memory, usage: nil)
@@ -128,7 +130,7 @@ extension HarnessController {
             message = L10n.tr("harnessController.Memory.the.agent.s.memory.is.empty")
             return
         }
-        let deep = harness.deepMemory!
+        let deep = harness.deepMemory
         DispatchQueue.global(qos: .userInitiated).async {
             let failure = deep.clear()
             Task { @MainActor in

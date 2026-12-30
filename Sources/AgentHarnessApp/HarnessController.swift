@@ -1077,7 +1077,7 @@ final class HarnessController {
         DispatchQueue.global().async {
             let result = harness.availableModels()
             var suggestion: (message: String, address: String)?
-            if case .failure = result, let health = harness.localModel?.check(), health.kind == .otherAddress, let address = health.suggestedBaseURL {
+            if case .failure = result, let health = harness.localModel.check(), health.kind == .otherAddress, let address = health.suggestedBaseURL {
                 suggestion = (health.message ?? address, address)
             }
             DispatchQueue.main.async {

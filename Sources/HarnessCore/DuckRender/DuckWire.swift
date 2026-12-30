@@ -124,7 +124,7 @@ enum DuckWire {
             out.f32(render.lookY)
             out.name(render.pose)
             let adds = render.adds.prefix(maximumAdds)
-            out.u8(UInt8(adds.count))
+            out.u8(UInt8(clamping: adds.count))
             for add in adds {
                 out.name(add.name)
                 out.f32(add.value)
@@ -142,7 +142,7 @@ enum DuckWire {
             out.u32(rendered.micros)
         }
         var framed = Data(capacity: out.data.count + 4)
-        var length = UInt32(out.data.count).littleEndian
+        var length = UInt32(clamping: out.data.count).littleEndian
         withUnsafeBytes(of: &length) { framed.append(contentsOf: $0) }
         framed.append(out.data)
         return framed
@@ -364,7 +364,7 @@ enum DuckWire {
             while !utf8.isEmpty, String(bytes: utf8, encoding: .utf8) == nil {
                 utf8.removeLast()
             }
-            u8(UInt8(utf8.count))
+            u8(UInt8(clamping: utf8.count))
             data.append(contentsOf: utf8)
         }
     }

@@ -183,10 +183,10 @@ public final class GoogleAccount {
         if let email = credentials?.email ?? loginHint {
             items.append(URLQueryItem(name: "login_hint", value: email))
         }
-        var components = URLComponents(string: GoogleAccount.authorizeURL)!
-        components.queryItems = items
-        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return .success(Authorization(url: components.url!, state: state, verifier: verifier, redirectURI: redirectURI, client: client))
+        guard let url = ChatGPTAccount.signInURL(GoogleAccount.authorizeURL, items) else {
+            return .failure(HarnessFailure("couldn't make the address of the Google sign-in"))
+        }
+        return .success(Authorization(url: url, state: state, verifier: verifier, redirectURI: redirectURI, client: client))
     }
 
     public func completeSignIn(_ authorization: Authorization, callback query: [String: String], cancelled: () -> Bool = { false }) -> Result<GoogleCredentials, HarnessFailure> {
@@ -209,7 +209,7 @@ public final class GoogleAccount {
         if !authorization.client.clientSecret.isEmpty {
             fields["client_secret"] = authorization.client.clientSecret
         }
-        guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields)) else {
+        guard let response = ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields).flatMap(fetch) else {
             return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.check.the.internet.connection")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
@@ -285,7 +285,7 @@ public final class GoogleAccount {
         if !client.clientSecret.isEmpty {
             fields["client_secret"] = client.clientSecret
         }
-        guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields)) else {
+        guard let response = ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields).flatMap(fetch) else {
             noteRenewalFailed()
             return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.to.renew.the.sign.in", title)))
         }
@@ -374,7 +374,7 @@ public final class GoogleAccount {
             otherCredentials?.email.map { email.caseInsensitiveCompare($0) != .orderedSame }
         } ?? false
         if otherCredentials == nil || differentAccount, let token = credentials?.refreshToken {
-            guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.revokeURL, ["token": token])),
+            guard let response = ChatGPTAccount.formRequest(GoogleAccount.revokeURL, ["token": token]).flatMap(fetch),
                   response.status == 200 || response.status == 400 else {
                 return .failure(HarnessFailure(CoreL10n.message("google.revokeFailed", title)))
             }

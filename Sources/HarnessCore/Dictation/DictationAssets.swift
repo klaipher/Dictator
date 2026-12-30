@@ -51,7 +51,11 @@ public actor DictationAssets {
             let reporter = Task {
                 while !Task.isCancelled {
                     progress(request.progress.fractionCompleted)
-                    try? await Task.sleep(nanoseconds: Self.progressInterval)
+                    do {
+                        try await Task.sleep(nanoseconds: Self.progressInterval)
+                    } catch {
+                        return
+                    }
                 }
             }
             defer { reporter.cancel() }

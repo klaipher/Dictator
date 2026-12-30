@@ -58,14 +58,14 @@ extension Harness {
         controls.installPackages = { [weak self] packages in self?.installPackages(packages) ?? .failure(HarnessFailure("Dictator is shutting down")) }
         controls.vmServers = { [weak self] in ((try? self?.loadConfig()) ?? HarnessConfig.default).vmServers }
         controls.saveVMServers = { [weak self] servers, retired in self?.saveVMServers(servers, retired: retired) ?? .failure(HarnessFailure("Dictator is shutting down")) }
-        controls.miniApps.access = { [weak self] in self?.telegramBot?.miniAppAccess }
+        controls.miniApps.access = { [weak self] in self?.telegramBot.miniAppAccess }
         controls.miniApps.consent = TelegramBotServerlessConsent(url: paths.root.appendingPathComponent(TelegramBotServerlessConsent.fileName), journal: journal)
-        controls.miniApps.retryPolling = { [weak self] in self?.telegramBot?.retryNow() }
+        controls.miniApps.retryPolling = { [weak self] in self?.telegramBot.retryNow() }
         controls.miniApps.serverlessToken = { [weak self] in self?.vault.values["TGCLOUD_TOKEN"] }
-        controls.miniApps.botEnabled = { [weak self] in self?.telegramBot?.status.enabled == true }
-        controls.miniApps.pollingVerified = { [weak self] since in self?.telegramBot?.pollingVerified(since: since) ?? false }
+        controls.miniApps.botEnabled = { [weak self] in self?.telegramBot.status.enabled == true }
+        controls.miniApps.pollingVerified = { [weak self] since in self?.telegramBot.pollingVerified(since: since) ?? false }
         controls.miniApps.pollingHealthy = { [weak self] in
-            guard let status = self?.telegramBot?.status, status.enabled, status.error == nil, case .polling = status.state else {
+            guard let status = self?.telegramBot.status, status.enabled, status.error == nil, case .polling = status.state else {
                 return false
             }
             return true
@@ -259,7 +259,7 @@ extension Harness {
         let apt = packages.apt.filter { !extras.apt.contains($0) && !HarnessPlugins.toolboxApt.contains($0) }
         let pip = packages.pip.filter { !extras.pip.contains($0) && !HarnessPlugins.toolboxPip.contains($0) }
         guard !apt.isEmpty || !pip.isEmpty else {
-            return .success(HarnessPlugins.isCurrent(resolvedPlugin(id: base.id)!, installed: plugins.installed[base.id]?.signature) ? "Already installed." : "Already queued; it installs on the next restart.")
+            return .success(resolvedPlugin(id: base.id).map { HarnessPlugins.isCurrent($0, installed: plugins.installed[base.id]?.signature) } == true ? "Already installed." : "Already queued; it installs on the next restart.")
         }
         extras.apt += apt
         extras.pip += pip
@@ -288,7 +288,7 @@ extension Harness {
             self.stateLock.lock()
             let link = self.currentLink
             self.stateLock.unlock()
-            let tasksRunning = self.tasks?.all.contains { $0.status == .running } ?? false
+            let tasksRunning = self.tasks.all.contains { $0.status == .running }
             return (link?.runningCount ?? 0) == 0 && !tasksRunning
         }
         let perform = restart ?? { [weak self] in
@@ -339,7 +339,7 @@ extension Harness {
                 resources.cpus = cpus
             }
             if let memoryGB {
-                resources.memoryMB = UInt64(max(0, min(memoryGB, 1 << 20))) * 1024
+                resources.memoryMB = UInt64(clamping: min(memoryGB, 1 << 20)) * 1024
             }
             if resources != HarnessResources(config) {
                 try setResources(resources)

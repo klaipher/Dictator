@@ -1,5 +1,6 @@
 public import Foundation
 
+// Sendable: `lock` guards the state; the closures are set before the first turn starts.
 public final class IntegrityWatch: @unchecked Sendable {
     public struct Entry: Equatable {
         public var kind: String

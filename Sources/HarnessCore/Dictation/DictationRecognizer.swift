@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 public enum DictationEngineKind: String, Codable, CaseIterable, Sendable {
     case speechTranscriber
@@ -157,16 +158,15 @@ extension DictationRecognizer {
     }
 }
 
-public final class DictationUpdateRelay: @unchecked Sendable {
-    private let lock = NSLock()
-    private var handler: DictationUpdateHandler?
+public final class DictationUpdateRelay: Sendable {
+    private let handler = Mutex<DictationUpdateHandler?>(nil)
 
     public init() {
     }
 
     public var value: DictationUpdateHandler? {
-        get { lock.withLock { handler } }
-        set { lock.withLock { handler = newValue } }
+        get { handler.withLock { $0 } }
+        set { handler.withLock { $0 = newValue } }
     }
 
     public func send(_ update: DictationTranscriptUpdate) {
@@ -183,7 +183,7 @@ public enum DictationAudioFormat {
     }
 
     public static func nanoseconds(samples: Int) -> UInt64 {
-        UInt64((Double(samples) * 1e9 / sampleRate).rounded())
+        UInt64(saturating: (Double(samples) * 1e9 / sampleRate).rounded())
     }
 }
 

@@ -49,7 +49,7 @@ final class AppleEventNoteStore: MacNoteStore {
         event.setParam(NSAppleEventDescriptor.null(), forKeyword: AEKeyword(keyDirectObject))
         event.setParam(NSAppleEventDescriptor(typeCode: OSType(cFolder)), forKeyword: AEKeyword(keyAEObjectClass))
         var options: NSAppleEventDescriptor.SendOptions = [.waitForReply, .neverInteract]
-        if !ask { options.insert(.init(rawValue: UInt(kAEDoNotPromptForUserConsent))) }
+        if !ask { options.insert(.init(rawValue: UInt(clamping: kAEDoNotPromptForUserConsent))) }
         let code: Int
         do {
             let reply = try event.sendEvent(options: options, timeout: ask ? 120 : 2)

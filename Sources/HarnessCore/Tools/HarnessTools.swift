@@ -93,10 +93,10 @@ final class HarnessToolHandler: ToolHandler {
             wanted.cpus = cpus
         }
         if let memory = arguments.int("memory_gb") {
-            wanted.memoryMB = UInt64(max(0, min(memory, 1 << 20))) * 1024
+            wanted.memoryMB = UInt64(clamping: min(memory, 1 << 20)) * 1024
         }
         if let disk = arguments.int("disk_gb") {
-            wanted.diskGB = UInt64(max(0, min(disk, 1 << 20)))
+            wanted.diskGB = UInt64(clamping: min(disk, 1 << 20))
         }
         let limitsJSON: [String: Any] = ["max_cpus": limits.cpus, "max_memory_gb": Int(limits.memoryMB / 1024), "max_disk_gb": 512]
         guard wanted != current else {

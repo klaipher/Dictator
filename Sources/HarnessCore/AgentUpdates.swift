@@ -98,8 +98,8 @@ public final class HermesReleases {
 
     public static let repository = "NousResearch/hermes-agent"
     public static let checkInterval: TimeInterval = 24 * 60 * 60
-    public static let apiURL = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-    public static let pageURL = URL(string: "https://github.com/\(repository)/releases/latest")!
+    public static let apiURL = URL(string: "https://api.github.com/repos/")!.appendingPathComponent("\(repository)/releases/latest")
+    public static let pageURL = URL(string: "https://github.com/")!.appendingPathComponent("\(repository)/releases/latest")
 
     struct Cache: Codable, Equatable {
         var release: HermesRelease?

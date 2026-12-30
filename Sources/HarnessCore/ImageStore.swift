@@ -28,7 +28,7 @@ public struct ImageStore {
             onStage?(.cached)
         } else {
             onStage?(.downloading)
-            try download(URL(string: "\(ImageStore.imageDirectory)/\(ImageStore.archiveName)")!, to: paths.imageArchive)
+            try download(ImageStore.address(ImageStore.archiveName), to: paths.imageArchive)
             let actual = try sha512(of: paths.imageArchive)
             guard actual == expected else {
                 FileManager.default.removeIfPresent(at: paths.imageArchive)
@@ -81,8 +81,15 @@ public struct ImageStore {
         try run("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "cidata", "-o", paths.seed.path, directory.path])
     }
 
+    private static func address(_ name: String) throws -> URL {
+        guard let url = URL(string: "\(imageDirectory)/\(name)") else {
+            throw HarnessError.download("no address for \(name)")
+        }
+        return url
+    }
+
     private func expectedChecksum() throws -> String {
-        let url = URL(string: "\(ImageStore.imageDirectory)/SHA512SUMS")!
+        let url = try ImageStore.address("SHA512SUMS")
         let saved = paths.cache.appendingPathComponent("SHA512SUMS")
         let data: Data
         do {

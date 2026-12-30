@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 public struct TelegramBotAsk: Equatable {
     public var kind: String
@@ -158,24 +159,21 @@ public enum TelegramBotConfirm {
     }
 }
 
-public final class TelegramBotFirstAnswer: @unchecked Sendable {
-    private let lock = NSLock()
-    private var settled = false
+public final class TelegramBotFirstAnswer: Sendable {
+    private let settled = Mutex(false)
 
     public init() {}
 
     public func claim() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !settled else { return false }
-        settled = true
-        return true
+        return settled.withLock { settled in
+            guard !settled else { return false }
+            settled = true
+            return true
+        }
     }
 
     public var isSettled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return settled
+        return settled.withLock { $0 }
     }
 }
 
