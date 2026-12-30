@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentMemberTagEnvironment: AnyObject {
     func setMemberTag(_ user: LocalAgentChat, in chat: LocalAgentChat, tag: String?) -> String?

@@ -1,9 +1,10 @@
 import Localization
-import Foundation
+public import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
 import struct Synchronization.Mutex
+import TelegramContext
 
 public struct LocalAgentLiveLocation: Equatable {
     public let person: LocalAgentChat
@@ -166,7 +167,7 @@ final class LocalAgentLiveLocationFollowers: @unchecked Sendable {
     static let minimumMove: Double = 50
 
     private let lock = Mutex(())
-    private var timers: [String: DispatchSourceTimer] = [:]
+    private var timers: [String: any DispatchSourceTimer] = [:]
 
     func start(_ chatId: String, until: Date?, tick: @escaping () -> Bool) {
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))

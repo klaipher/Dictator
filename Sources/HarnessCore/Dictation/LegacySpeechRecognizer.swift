@@ -1,5 +1,5 @@
 import AVFoundation
-import Foundation
+public import Foundation
 import Speech
 
 public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Sendable {
@@ -54,12 +54,12 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
         return .ready
     }
 
-    public static func isNoSpeech(_ error: Error) -> Bool {
+    public static func isNoSpeech(_ error: any Error) -> Bool {
         let error = error as NSError
         return error.domain == assistantDomain && error.code == noSpeechCode
     }
 
-    public static func probe(locale: Locale) async -> Bool {
+    @concurrent public static func probe(locale: Locale) async -> Bool {
         let recognizer = LegacySpeechRecognizer()
         do {
             try await recognizer.prepare(locale: locale)
@@ -78,7 +78,7 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
         }
     }
 
-    public func prepare(locale: Locale) async throws {
+    @concurrent public func prepare(locale: Locale) async throws {
         switch SFSpeechRecognizer.authorizationStatus() {
         case .authorized:
             break
@@ -166,7 +166,7 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
         }
     }
 
-    public func finish() async throws -> String {
+    @concurrent public func finish() async throws -> String {
         lock.withLock { request }?.endAudio()
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<Result<String, DictationRecognitionError>, Never>) in
             let ready: Result<String, DictationRecognitionError>? = lock.withLock {
@@ -196,7 +196,7 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
         return try DictationText.clean(result.get())
     }
 
-    public func cancel() async {
+    @concurrent public func cancel() async {
         let task = lock.withLock { self.task }
         task?.cancel()
         resolve(.failure(.failed("cancelled")))

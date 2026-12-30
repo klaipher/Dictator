@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import struct Synchronization.Mutex
 
 public struct AIAgentAccess: Codable, Equatable {
@@ -16,7 +16,7 @@ public struct AIAgentAccess: Codable, Equatable {
         self.folders = folders
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.level = (try? container.decodeIfPresent(Level.self, forKey: .level)) ?? .full
         self.folders = (try? container.decodeIfPresent([Int32].self, forKey: .folders)) ?? []

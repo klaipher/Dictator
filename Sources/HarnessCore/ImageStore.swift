@@ -110,7 +110,7 @@ public struct ImageStore {
 
     private func fetch(_ url: URL) throws -> Data {
         let semaphore = DispatchSemaphore(value: 0)
-        var result: Result<Data, Error> = .failure(HarnessError.download(url.absoluteString))
+        var result: Result<Data, any Error> = .failure(HarnessError.download(url.absoluteString))
         URLSession.shared.dataTask(with: url) { data, response, error in
             if let data, (response as? HTTPURLResponse)?.statusCode == 200 {
                 result = .success(data)
@@ -125,14 +125,14 @@ public struct ImageStore {
 
     static let downloadAttempts = 4
     var retryDelay: (Int) -> TimeInterval = { attempt in [3, 10, 30][min(attempt - 1, 2)] }
-    var makeSession: (URLSessionDelegate) -> URLSession = { URLSession(configuration: .default, delegate: $0, delegateQueue: nil) }
+    var makeSession: (any URLSessionDelegate) -> URLSession = { URLSession(configuration: .default, delegate: $0, delegateQueue: nil) }
 
     func download(_ url: URL, to destination: URL) throws {
         journal.log("image", "downloading \(url.absoluteString)")
         var resumeData: Data?
         for attempt in 1 ... ImageStore.downloadAttempts {
             let semaphore = DispatchSemaphore(value: 0)
-            var failure: Error?
+            var failure: any Error?
             let delegate = DownloadProgress(journal: journal, onProgress: onDownloadProgress) { location, error in
                 if let location {
                     try? FileManager.default.removeItem(at: destination)
@@ -167,7 +167,7 @@ public struct ImageStore {
         }
     }
 
-    static func isPermanent(_ error: Error) -> Bool {
+    static func isPermanent(_ error: any Error) -> Bool {
         if case let HarnessError.download(message) = error, message.hasPrefix("HTTP 4") {
             return true
         }
@@ -215,12 +215,12 @@ public struct ImageStore {
 private final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
     private let journal: Journal
     private let onProgress: ((Int64, Int64) -> Void)?
-    private let completion: (URL?, Error?) -> Void
+    private let completion: (URL?, any Error?) -> Void
     private var lastReported = -1
     private var lastNotified = -1
     private var completed = false
 
-    init(journal: Journal, onProgress: ((Int64, Int64) -> Void)?, completion: @escaping (URL?, Error?) -> Void) {
+    init(journal: Journal, onProgress: ((Int64, Int64) -> Void)?, completion: @escaping (URL?, any Error?) -> Void) {
         self.journal = journal
         self.onProgress = onProgress
         self.completion = completion
@@ -247,7 +247,7 @@ private final class DownloadProgress: NSObject, URLSessionDownloadDelegate {
         completion(finished ? location : nil, finished ? nil : HarnessError.download("HTTP \(status)"))
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
         if !completed {
             completion(nil, error)
         }

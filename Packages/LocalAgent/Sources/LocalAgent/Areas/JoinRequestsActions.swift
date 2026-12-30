@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentJoinRequest: Equatable {
     public let user: LocalAgentChat

@@ -1,8 +1,8 @@
 import AppKit
 import Localization
-import Foundation
-import SwiftSignalKit
-import TelegramCore
+public import Foundation
+public import SwiftSignalKit
+public import TelegramCore
 
 public struct DictatorApp: Equatable {
     public let url: URL
@@ -92,7 +92,7 @@ public final class DictatorInstaller: @unchecked Sendable {
     private let workQueue = Queue(name: "DictatorInstall")
     private var stall: SwiftSignalKit.Timer?
     private var quitWait: SwiftSignalKit.Timer?
-    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
 
     private init() {
         let initial = DictatorInstallerState(app: DictatorInstaller.lookup())

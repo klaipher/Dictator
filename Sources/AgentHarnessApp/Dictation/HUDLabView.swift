@@ -1,3 +1,4 @@
+import Combine
 #if DEBUG
 import AppKit
 import HarnessCore

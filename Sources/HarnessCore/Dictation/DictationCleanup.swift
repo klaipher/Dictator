@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationCleanup {
     public static let cloudTimeout = 8

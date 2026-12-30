@@ -30,7 +30,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness.remoteAgentSocketOverride = gateway.path
         let stored = RemoteProxyAuthTests.memoryCredentials()
         harness.remoteCredentials = stored.credentials
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.run(fresh: false) { result in
             outcome = result
         }
@@ -98,7 +98,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-fail.\(getpid())"))
         harness.remoteAgentSocketOverride = root.appendingPathComponent("absent.sock").path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 6) { result in
             outcome = result
         }
@@ -114,7 +114,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         try install(config: remoteConfig())
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-plain.\(getpid())"))
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 6) { result in
             outcome = result
         }
@@ -129,12 +129,12 @@ final class HarnessRemoteModeTests: XCTestCase {
         try install(config: remoteConfig())
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-dup.\(getpid())"))
         harness.remoteAgentSocketOverride = gateway.path
-        var first: [Result<Void, Error>] = []
+        var first: [Result<Void, any Error>] = []
         harness.run(fresh: false) { first.append($0) }
         XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
         let link = try XCTUnwrap(harness.currentLink)
         let listener = try XCTUnwrap(harness.remoteListener)
-        var second: [Result<Void, Error>] = []
+        var second: [Result<Void, any Error>] = []
         harness.bootRemote(timeout: 5) { second.append($0) }
         XCTAssertEqual(second.count, 1, "the rejected boot reports once, to its own completion")
         if case .success = second[0] {
@@ -174,7 +174,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         try install(config: remoteConfig())
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-gate.\(getpid())"))
         let needle = "not available in remote backend mode"
-        var provisionError: Error?
+        var provisionError: any Error?
         let provisioned = expectation(description: "provision refused")
         harness.provision(force: true) { result in
             if case let .failure(error) = result {
@@ -184,7 +184,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         }
         wait(for: [provisioned], timeout: 5)
         XCTAssertTrue("\(try XCTUnwrap(provisionError))".contains(needle))
-        var pluginError: Error?
+        var pluginError: any Error?
         let installed = expectation(description: "plugin refused")
         harness.installPlugin(id: "whisper") { result in
             if case let .failure(error) = result {
@@ -305,7 +305,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         XCTAssertTrue(SSHTunnelCommand.argv(for: SSHTunnelTarget(mode: .profile(alias: "box", configFile: "")), agentSocket: "/a.sock", remoteAgentPort: 8642, proxySocket: "/p.sock", remoteBindPort: settable.remoteProxyPort).contains("127.0.0.1:18080:/p.sock"))
         try install(config: .default)
         harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-local.\(getpid())"))
-        var refusal: Result<Void, Error>?
+        var refusal: Result<Void, any Error>?
         harness.bootRemote(timeout: 1) { refusal = $0 }
         XCTAssertTrue(waitFor(2) { refusal != nil }, "the local-config refusal reports through the completion")
         if case let .failure(error) = try XCTUnwrap(refusal, "expected a refusal") {

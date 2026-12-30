@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct PluginCommand: Equatable {
     public var name: String

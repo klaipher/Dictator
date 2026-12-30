@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension ClientServer {
     public func localRequest(method: String, path: String, json: [String: Any], timeout: Int, onBody: @escaping (Data) -> Void) throws -> HTTPResponse {

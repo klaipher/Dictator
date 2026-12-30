@@ -1,6 +1,7 @@
 import AppKit
 import LoomCore
 import LoomUI
+import ColorPalette
 
 struct DictatorBuildInfo: Equatable {
     let version: String

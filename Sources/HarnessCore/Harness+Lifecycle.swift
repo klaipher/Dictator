@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Security
 
 extension Harness {
@@ -10,7 +10,7 @@ extension Harness {
         }
     }
 
-    public func provision(force: Bool, attempt: Int = 1, useGolden: Bool = true, completion: @escaping (Result<Void, Error>) -> Void) {
+    public func provision(force: Bool, attempt: Int = 1, useGolden: Bool = true, completion: @escaping (Result<Void, any Error>) -> Void) {
         if let config = try? loadConfig(), config.isRemoteBackend {
             completion(.failure(HarnessError.notAvailableRemote(.vmSetup)))
             return
@@ -154,9 +154,9 @@ extension Harness {
         journal.log("guard", "the integrity block is lifted: the agent's computer was rebuilt from \(source) and saved as a clean snapshot, which doesn't have the changed Hermes install that raised the block")
     }
 
-    private func bootProvisioning(config: HarnessConfig, defaults: [HarnessPlugin], attempt: Int, completion: @escaping (Result<Void, Error>) -> Void) {
+    private func bootProvisioning(config: HarnessConfig, defaults: [HarnessPlugin], attempt: Int, completion: @escaping (Result<Void, any Error>) -> Void) {
         var created: HarnessVirtualMachine?
-        var watching: DispatchSourceTimer?
+        var watching: any DispatchSourceTimer?
         var limit: DispatchWorkItem?
         do {
             try? FileManager.default.removeItem(at: paths.efiVariables)
@@ -241,7 +241,7 @@ extension Harness {
                     self.provision(force: true, attempt: attempt + 1, completion: completion)
                     return
                 }
-                let result: Result<Void, Error>
+                let result: Result<Void, any Error>
                 if let error {
                     result = .failure(error)
                 } else if !failures.isEmpty, outcome?.hasPrefix(GuestScripts.provisionSucceeded) != true {
@@ -288,7 +288,7 @@ extension Harness {
         }
     }
 
-    public func run(fresh: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
+    public func run(fresh: Bool, completion: @escaping (Result<Void, any Error>) -> Void) {
         if isMovingStorage {
             journal.log("storage", "not starting: the VM is being moved")
             completion(.failure(HarnessFailure(Harness.movingText)))
@@ -367,7 +367,7 @@ extension Harness {
             journal.log("plugin", "adding \(names) to the agent's current disk before it starts")
             setPhase(.installingPlugin, CoreL10n.tr("setup.addPlugins", CoreL10n.argument(names)))
             clearPluginInstallCancel()
-            let finish = Harness.keepingAwake("Adding plugins to the agent's disk") { [weak self] (result: Result<Void, Error>) in
+            let finish = Harness.keepingAwake("Adding plugins to the agent's disk") { [weak self] (result: Result<Void, any Error>) in
                 guard let self else { return }
                 self.setPhase(self.idlePhase)
                 if Harness.endsStart(after: result) {
@@ -405,7 +405,7 @@ extension Harness {
         return HarnessPlugins.plugin(id: id)
     }
 
-    private func boot(fresh: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
+    private func boot(fresh: Bool, completion: @escaping (Result<Void, any Error>) -> Void) {
         var created: HarnessVirtualMachine?
         var restoreMarker: (() -> Void)?
         do {
@@ -1099,7 +1099,7 @@ extension Harness {
         notify(onUnresponsive)
     }
 
-    static func phaseAfterStop(error: Error?, failure: String?, idle: HarnessPhase) -> (phase: HarnessPhase, detail: String) {
+    static func phaseAfterStop(error: any Error?, failure: String?, idle: HarnessPhase) -> (phase: HarnessPhase, detail: String) {
         if let error {
             return (.failed, HarnessMessage.text(error))
         }
@@ -1217,7 +1217,7 @@ extension Harness {
         return currentLink === link
     }
 
-    public func installPlugin(id: String, latest: Bool = false, completion: @escaping (Result<Void, Error>) -> Void) {
+    public func installPlugin(id: String, latest: Bool = false, completion: @escaping (Result<Void, any Error>) -> Void) {
         guard let plugin = latest && id == HarnessPlugins.tinyasrId ? HarnessPlugins.tinyasr(latest: true) : resolvedPlugin(id: id) else {
             completion(.failure(HarnessError.invalidArgument("unknown plugin \(id); available: \(HarnessPlugins.all.map(\.id).joined(separator: ", "))")))
             return
@@ -1225,14 +1225,14 @@ extension Harness {
         install(plugin: plugin, completion: completion)
     }
 
-    private func install(plugin: HarnessPlugin, completion: @escaping (Result<Void, Error>) -> Void) {
+    private func install(plugin: HarnessPlugin, completion: @escaping (Result<Void, any Error>) -> Void) {
         if let config = try? loadConfig(), config.isRemoteBackend {
             completion(.failure(HarnessError.notAvailableRemote(.plugin(plugin.name))))
             return
         }
         let completion = Harness.keepingAwake("Installing \(plugin.name) into the agent's computer", completion)
         beginPluginInstall(plugin, stage: .preparing)
-        let finish = { [weak self] (result: Result<Void, Error>) in
+        let finish = { [weak self] (result: Result<Void, any Error>) in
             if case let .failure(error) = result {
                 self?.recordPluginInstall(plugin.id, error is PluginInstallCancelled || error is VMStopRequested ? .cancelled : .failed(Harness.pluginInstallFailure(error)))
             } else {
@@ -1279,7 +1279,7 @@ extension Harness {
         }
     }
 
-    public static func pluginInstallFailure(_ error: Error) -> String {
+    public static func pluginInstallFailure(_ error: any Error) -> String {
         switch error as? HarnessError {
         case .notProvisioned:
             return CoreL10n.tr("plugin.setupFirst")
@@ -1302,7 +1302,7 @@ extension Harness {
         return reason.isEmpty ? CoreL10n.tr("plugin.installerStopped") : String(reason)
     }
 
-    private func install(together batch: [HarnessPlugin], completion: @escaping (Result<Void, Error>) -> Void) {
+    private func install(together batch: [HarnessPlugin], completion: @escaping (Result<Void, any Error>) -> Void) {
         let completion = Harness.keepingAwake("Installing plugins into the agent's computer", completion)
         var targets = [paths.baseDisk]
         if FileManager.default.fileExists(atPath: paths.disk.path) {
@@ -1330,7 +1330,7 @@ extension Harness {
         }
     }
 
-    private func registerInstalledPlugins(_ batch: [HarnessPlugin]) -> Result<Void, Error> {
+    private func registerInstalledPlugins(_ batch: [HarnessPlugin]) -> Result<Void, any Error> {
         var store = plugins
         for plugin in batch {
             store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
@@ -1345,7 +1345,7 @@ extension Harness {
         }
     }
 
-    static func maintenanceInterruption(succeeded: Bool, stopRequested: Bool, cancelled: Bool) -> Error? {
+    static func maintenanceInterruption(succeeded: Bool, stopRequested: Bool, cancelled: Bool) -> any Error? {
         guard !succeeded else {
             return nil
         }
@@ -1355,7 +1355,7 @@ extension Harness {
         return cancelled ? PluginInstallCancelled() : nil
     }
 
-    static func endsStart(after result: Result<Void, Error>) -> Bool {
+    static func endsStart(after result: Result<Void, any Error>) -> Bool {
         guard case let .failure(error) = result else {
             return false
         }
@@ -1388,7 +1388,7 @@ extension Harness {
         }
     }
 
-    private func maintain(targets: [URL], plugins: [HarnessPlugin], index: Int = 0, completion: @escaping (Result<Void, Error>) -> Void) {
+    private func maintain(targets: [URL], plugins: [HarnessPlugin], index: Int = 0, completion: @escaping (Result<Void, any Error>) -> Void) {
         if index == 0, let config = try? loadConfig(), config.isRemoteBackend {
             let names = ListFormatter.localizedString(byJoining: plugins.map(\.name))
             completion(.failure(HarnessError.notAvailableRemote(.pluginsDisk(names))))
@@ -1505,7 +1505,7 @@ extension Harness {
 }
 
 public struct PluginRegistrationFailed: LocalizedError {
-    let underlying: Error
+    let underlying: any Error
 
     public var errorDescription: String? {
         return CoreL10n.tr("plugin.registrationFailed", CoreL10n.argument(underlying.localizedDescription))
@@ -1525,7 +1525,7 @@ extension Harness {
         return ((try? loadConfig()) ?? .default).isRemoteBackend
     }
 
-    func bootRemote(timeout: TimeInterval, completion: @escaping (Result<Void, Error>) -> Void) {
+    func bootRemote(timeout: TimeInterval, completion: @escaping (Result<Void, any Error>) -> Void) {
         stateLock.lock()
         let remoteLive = remoteTunnel != nil || remoteListener != nil
         stateLock.unlock()
@@ -1737,7 +1737,7 @@ extension Harness {
     }
 
     @discardableResult
-    func stopRemoteBackend(finish: Result<Void, Error> = .success(())) -> Bool {
+    func stopRemoteBackend(finish: Result<Void, any Error> = .success(())) -> Bool {
         stateLock.lock()
         guard let listener = remoteListener else {
             stateLock.unlock()

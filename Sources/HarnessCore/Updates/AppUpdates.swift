@@ -1,6 +1,6 @@
 import CommonCrypto
 import CryptoKit
-import Foundation
+public import Foundation
 import Security
 
 public struct HarnessAppcastItem: Equatable {

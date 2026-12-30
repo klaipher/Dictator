@@ -1,7 +1,7 @@
-import AVFoundation
+public import AVFoundation
 import HarnessObjC
-import CoreAudio
-import Foundation
+public import CoreAudio
+public import Foundation
 import IOKit
 import os
 
@@ -681,7 +681,7 @@ public final class DictationMicrophone: @unchecked Sendable {
     private let statsLock = OSAllocatedUnfairLock(initialState: DictationMicrophoneStats())
     private var engine: AVAudioEngine?
     private var resampler: DictationResampler?
-    private var observer: NSObjectProtocol?
+    private var observer: any NSObjectProtocol?
     private var tapInstalled = false
     private var wanted = false
     private var preferredUID: String?

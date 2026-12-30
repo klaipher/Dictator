@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class ChatGPTLoopback {
     public static let preferredPort: UInt16 = 1455

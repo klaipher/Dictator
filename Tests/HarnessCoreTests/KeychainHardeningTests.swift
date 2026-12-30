@@ -2,6 +2,7 @@ import Security
 import XCTest
 @testable import HarnessCore
 
+@diagnose(DeprecatedDeclaration, as: ignored, reason: "the tests make their own file keychain, which only SecKeychain can do")
 final class KeychainPinningTests: XCTestCase {
     private var folder: URL!
     private var keychains: [SecKeychain] = []

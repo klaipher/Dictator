@@ -2,6 +2,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentMentionsEnvironment: AnyObject {
     func unreadMentionCounts(_ chats: [LocalAgentChat]) -> [String: (mentions: Int, reactions: Int)]

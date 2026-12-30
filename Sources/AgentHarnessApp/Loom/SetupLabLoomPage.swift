@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import LoomCore
+import LoomUI
 
 @MainActor
 final class SetupLabLoomPage: DictatorLoomPage {

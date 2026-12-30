@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 import Network
 
 public struct GuardApproval: Equatable {

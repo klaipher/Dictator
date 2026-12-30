@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentAffiliateProgram: Equatable {
     public let bot: LocalAgentChat

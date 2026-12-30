@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct SetupProgress: Equatable {
     public enum Step: String, CaseIterable {

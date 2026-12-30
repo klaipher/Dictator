@@ -1,5 +1,5 @@
-import Foundation
-import Security
+public import Foundation
+public import Security
 
 public enum SecretKind: String, CaseIterable {
     case llm
@@ -75,6 +75,7 @@ public enum KeychainOwnership {
         }
     }
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "a file keychain has no replacement for SecKeychain and its access lists")
     public static func verdict(_ item: SecKeychainItem) -> Verdict {
         var access: SecAccess?
         // The keychain access lists (SecAccess, SecACL, SecKeychain) have no replacement for a file keychain; the calls below stay.
@@ -194,6 +195,7 @@ public struct SecretStore {
         self.keychainPath = keychainPath
     }
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "a file keychain has no replacement for SecKeychain and its access lists")
     func keychain() throws -> SecKeychain {
         guard let path = keychainPath ?? SecretStore.loginKeychainPath else {
             throw HarnessError.keychain(errSecNoSuchKeychain)
@@ -266,6 +268,7 @@ public struct SecretStore {
         return generation == 0 ? base : "\(base).\(generation)"
     }
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "a file keychain has no replacement for SecKeychain and its access lists")
     private func cacheKey(_ base: String, _ keychain: SecKeychain) -> String {
         var length: UInt32 = 1024
         var buffer = [CChar](repeating: 0, count: 1024)
@@ -304,6 +307,7 @@ public struct SecretStore {
         return .failure(KeychainStatus(status: errSecDuplicateItem))
     }
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "not documented that LAContext.interactionNotAllowed stops a file keychain prompt")
     public func read(account base: String, interactive: Bool, owned: Bool = false) -> KeychainRead {
         let keychain: SecKeychain
         do {

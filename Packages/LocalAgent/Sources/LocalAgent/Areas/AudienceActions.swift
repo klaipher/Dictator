@@ -1,7 +1,8 @@
-import Foundation
+public import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentAudienceRanking {
     public var person: LocalAgentChat?
@@ -418,8 +419,8 @@ extension TelegramAgentEnvironment {
                         }
                     }
                     let ids = loaded.topAdmins.prefix(10).map { $0.peerId } + loaded.topInviters.prefix(10).map { $0.peerId }
-                    let people = wait(postbox.transaction { transaction -> [PeerId: Peer] in
-                        var found: [PeerId: Peer] = [:]
+                    let people = wait(postbox.transaction { transaction -> [PeerId: any Peer] in
+                        var found: [PeerId: any Peer] = [:]
                         for id in ids {
                             found[id] = transaction.getPeer(id)
                         }

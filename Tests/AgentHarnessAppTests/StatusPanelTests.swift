@@ -1,6 +1,8 @@
 import AppKit
 import XCTest
 @testable import AgentHarnessApp
+import HarnessCore
+import LoomUI
 
 @MainActor
 final class StatusPanelTests: XCTestCase {

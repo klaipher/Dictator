@@ -318,7 +318,7 @@ final class SSHTransportTests: XCTestCase {
         let proxyToken = try credentials.load().proxyToken
         let authorizedPing = Data("GET /harness/ping HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer \(proxyToken)\r\nConnection: close\r\n\r\n".utf8)
         defer { harness.stop() }
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 40) { result in
             outcome = result
         }
@@ -367,7 +367,7 @@ final class SSHTransportTests: XCTestCase {
         let paths = HarnessPaths(root: home)
         let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.ssh-mismatch.\(getpid())"))
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 20) { result in
             outcome = result
         }

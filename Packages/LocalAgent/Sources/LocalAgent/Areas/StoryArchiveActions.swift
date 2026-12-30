@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentStoryArchiveEnvironment: AnyObject {
     func myStories(archive: Bool, limit: Int) -> (stories: [[String: Any]], total: Int)?
@@ -241,7 +242,7 @@ extension TelegramAgentEnvironment {
         }
         _ = wait(list.state |> filter { !$0.isLoading } |> take(1), timeout: 20)
         let done = Promise<Int64?>()
-        var disposable: Disposable?
+        var disposable: any Disposable?
         switch operation {
         case let .create(title, stories):
             switch items(stories) {

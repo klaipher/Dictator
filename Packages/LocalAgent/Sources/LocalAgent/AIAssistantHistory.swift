@@ -1,5 +1,5 @@
-import ImageDecodeXPC
-import Foundation
+public import ImageDecodeXPC
+public import Foundation
 import CryptoKit
 import ImageIO
 import AVFoundation
@@ -1221,6 +1221,7 @@ public final class AIAssistantHistory {
     }
 
     // The synchronous AVFoundation reads are deprecated but stay: `appendIncoming` returns the finished record to its caller.
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "synchronous AVFoundation reads: the caller gets the finished record")
     func videoInfo(_ url: URL) -> (width: Int32, height: Int32, duration: Double, thumbnail: Data?)? {
         let asset = AVURLAsset(url: url)
         guard let track = asset.tracks(withMediaType: .video).first else {

@@ -71,7 +71,7 @@ final class VMStorageTests: XCTestCase {
         XCTAssertEqual(try harness.loadConfig().vmLocation, "")
         XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
         paths.useStorage(elsewhere)
-        var result: Result<Void, Error>?
+        var result: Result<Void, any Error>?
         harness.provision(force: false) { result = $0 }
         XCTAssertThrowsError(try XCTUnwrap(result).get())
         XCTAssertNil(harness.setupProgress)
@@ -160,7 +160,7 @@ final class VMStorageTests: XCTestCase {
             XCTAssertEqual(try GoldenImage.size(paths.disk), 16 << 30)
             XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
             paths.useStorage(folder)
-            var setup: Result<Void, Error>?
+            var setup: Result<Void, any Error>?
             harness.provision(force: false) { setup = $0 }
             XCTAssertThrowsError(try XCTUnwrap(setup).get())
             XCTAssertNil(harness.setupProgress)
@@ -276,13 +276,13 @@ final class VMStorageTests: XCTestCase {
         harness.stateLock.lock()
         harness.storageMoving = true
         harness.stateLock.unlock()
-        var started: Result<Void, Error>?
+        var started: Result<Void, any Error>?
         harness.run(fresh: false) { started = $0 }
         guard case let .failure(error)? = started else {
             return XCTFail("the VM must not boot from a disk that is being copied")
         }
         XCTAssertEqual((error as? HarnessFailure)?.message, Harness.movingMessage)
-        var provisioned: Result<Void, Error>?
+        var provisioned: Result<Void, any Error>?
         harness.provision(force: false) { provisioned = $0 }
         XCTAssertNotNil(provisioned.flatMap { if case .failure = $0 { return true } else { return nil } }, "setup waits too")
         XCTAssertFalse(harness.beginUpdate(), "and an agent update")
@@ -325,7 +325,7 @@ final class VMStorageTests: XCTestCase {
         let harness = try Harness(paths: paths, secrets: secrets)
         harness.handlesSignals = false
         XCTAssertNotNil(paths.storageProblem)
-        var outcome: Result<Void, Error>?
+        var outcome: Result<Void, any Error>?
         harness.provision(force: true) { outcome = $0 }
         guard case let .failure(error)? = outcome else {
             return XCTFail("setup must not start on a missing drive")
@@ -333,7 +333,7 @@ final class VMStorageTests: XCTestCase {
         XCTAssertTrue("\(error)".contains("isn't connected"), "\(error)")
         XCTAssertEqual(harness.phase, .failed)
         XCTAssertFalse(FileManager.default.fileExists(atPath: config.vmLocation))
-        var started: Result<Void, Error>?
+        var started: Result<Void, any Error>?
         harness.run(fresh: false) { started = $0 }
         guard case .failure? = started else {
             return XCTFail("the VM must not start on a missing drive")

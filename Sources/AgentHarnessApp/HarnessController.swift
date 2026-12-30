@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import EventKit
-import HarnessCore
+@preconcurrency import HarnessCore
 import Virtualization
 
 @MainActor
@@ -84,7 +84,7 @@ final class HarnessController {
     private var agentUpdateTimer: Timer?
     private var agentUpdatePausedUntil: Date?
     private var resumeAfterMount = false
-    private var volumeObservers: [NSObjectProtocol] = []
+    private var volumeObservers: [any NSObjectProtocol] = []
     private(set) var diskUsedGB: Double = 0
     private(set) var installedPlugins: Set<String> = []
     private(set) var internet = true

@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public enum LocalAgentCommunityEdit: Equatable {
     case create(title: String, chat: LocalAgentChat, visible: Bool)

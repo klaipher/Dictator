@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum AgentLinkError: Error, CustomStringConvertible, LocalizedError {
     case notConnected
@@ -1441,7 +1441,7 @@ public final class AgentLink {
 
     static let stallExtensions = 3
 
-    static func readFailure(_ error: Error, stalled: Bool, agentAlive: Bool, seconds: Int) -> AgentLinkError {
+    static func readFailure(_ error: any Error, stalled: Bool, agentAlive: Bool, seconds: Int) -> AgentLinkError {
         guard stalled, agentAlive else {
             return .transport("\(error)")
         }

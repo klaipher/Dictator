@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension ToolCatalog {
     static let ruleProperty: [String: Any] = ["type": "string", "enum": ["allow", "confirm", "deny"], "description": "allow runs, confirm asks the user each time, deny blocks."]

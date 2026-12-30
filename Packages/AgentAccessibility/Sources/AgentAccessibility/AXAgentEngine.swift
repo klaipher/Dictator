@@ -1,5 +1,5 @@
 import Localization
-import AppKit
+public import AppKit
 
 public struct AXAgentRoot {
     public let object: NSObject
@@ -192,7 +192,7 @@ public final class AXAgentEngine {
     public static func classes(of object: NSObject) -> [String] {
         var result: [String] = []
         var view: NSView? = object as? NSView
-        if view == nil, let element = object as? NSAccessibilityProtocol {
+        if view == nil, let element = object as? (any NSAccessibilityProtocol) {
             var parent: Any? = element.accessibilityParent()
             var steps = 0
             while let current = parent as? NSObject, steps < 12 {
@@ -201,7 +201,7 @@ public final class AXAgentEngine {
                     break
                 }
                 result.append(className(current))
-                parent = (current as? NSAccessibilityProtocol)?.accessibilityParent()
+                parent = (current as? (any NSAccessibilityProtocol))?.accessibilityParent()
                 steps += 1
             }
         } else {
@@ -236,7 +236,7 @@ public final class AXAgentEngine {
         if let window = object as? NSWindow {
             return window.isVisible
         }
-        if let bounds, let element = object as? NSAccessibilityProtocol {
+        if let bounds, let element = object as? (any NSAccessibilityProtocol) {
             let frame = element.accessibilityFrame()
             if frame.isEmpty {
                 return true
@@ -266,7 +266,7 @@ public final class AXAgentEngine {
         return total > visible ? L.axAgent.engineVisibleRows(total, visible) : L.axAgent.engineRows(total)
     }
 
-    private static func states(_ element: NSAccessibilityProtocol, role: String, value: Any?) -> [String] {
+    private static func states(_ element: any NSAccessibilityProtocol, role: String, value: Any?) -> [String] {
         var states: [String] = []
         if ["switch", "checkbox", "radio"].contains(role), let number = value as? NSNumber {
             states.append(number.intValue == 0 ? L.axAgent.engineOff : L.axAgent.engineOn)
@@ -350,7 +350,7 @@ public final class AXAgentEngine {
             guard !isExcluded(object, options: options), AXAgentEngine.visible(object, within: bounds) else {
                 return
             }
-            guard let element = object as? NSAccessibilityProtocol else {
+            guard let element = object as? (any NSAccessibilityProtocol) else {
                 return
             }
             var path = path
@@ -446,7 +446,7 @@ public final class AXAgentEngine {
         if let view = object as? NSView, unsafe view.window == nil || view.isHiddenOrHasHiddenAncestor {
             return .failure(.stale(L.axAgent.engineElementNoLongerVisible(id)))
         }
-        guard let element = object as? NSAccessibilityProtocol else {
+        guard let element = object as? (any NSAccessibilityProtocol) else {
             return .failure(.stale(L.axAgent.engineElementNoLongerVisible(id)))
         }
         let role = AXAgentRole.name(role: element.accessibilityRole(), subrole: element.accessibilitySubrole())
@@ -465,11 +465,11 @@ public final class AXAgentEngine {
     }
 
     static func isListItem(_ object: NSObject) -> Bool {
-        var current = (object as? NSAccessibilityProtocol)?.accessibilityParent() as? NSObject
+        var current = (object as? (any NSAccessibilityProtocol))?.accessibilityParent() as? NSObject
         var steps = 0
         while let ancestor = current, steps < 40 {
             steps += 1
-            guard let element = ancestor as? NSAccessibilityProtocol else {
+            guard let element = ancestor as? (any NSAccessibilityProtocol) else {
                 return false
             }
             let role = AXAgentRole.name(role: element.accessibilityRole(), subrole: element.accessibilitySubrole())
@@ -495,7 +495,7 @@ public final class AXAgentEngine {
     }
 
     public func perform(_ action: AXAgentAction, on target: AXAgentTarget, name: String? = nil, value: String? = nil, direction: String? = nil) -> Result<String, AXAgentError> {
-        guard let element = target.object as? NSAccessibilityProtocol else {
+        guard let element = target.object as? (any NSAccessibilityProtocol) else {
             return .failure(.stale(L.axAgent.engineElementNoLongerVisible(target.id)))
         }
         guard target.enabled || action == .scroll || action == .focus else {
@@ -543,7 +543,7 @@ public final class AXAgentEngine {
         }
     }
 
-    private func setValue(_ value: String, target: AXAgentTarget, element: NSAccessibilityProtocol) -> Result<String, AXAgentError> {
+    private func setValue(_ value: String, target: AXAgentTarget, element: any NSAccessibilityProtocol) -> Result<String, AXAgentError> {
         switch target.info.role {
         case "switch", "checkbox":
             let desired: Bool
@@ -632,9 +632,10 @@ public final class AXAgentEngine {
     private static let pageUp = NSAccessibility.Action(rawValue: "AXScrollUpByPage")
     private static let pageDown = NSAccessibility.Action(rawValue: "AXScrollDownByPage")
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "the page actions are named actions, which NSAccessibilityProtocol cannot list")
     private static func pagedScrollArea(_ object: NSObject) -> NSObject? {
         func pages(_ o: NSObject) -> Bool {
-            guard (o as? NSAccessibilityProtocol)?.accessibilityRole() == .scrollArea else { return false }
+            guard (o as? (any NSAccessibilityProtocol))?.accessibilityRole() == .scrollArea else { return false }
             // Deprecated, kept: the page actions are named actions, which the NSAccessibility protocol cannot list or perform.
             let names = o.accessibilityActionNames()
             return names.contains(pageUp) && names.contains(pageDown)
@@ -642,7 +643,7 @@ public final class AXAgentEngine {
         var current: NSObject? = object
         while let o = current {
             if pages(o) { return o }
-            current = (o as? NSAccessibilityProtocol)?.accessibilityParent() as? NSObject
+            current = (o as? (any NSAccessibilityProtocol))?.accessibilityParent() as? NSObject
         }
         if let view = object as? NSView {
             return (view.accessibilityChildren() ?? []).lazy.compactMap { $0 as? NSObject }.first(where: pages)
@@ -650,8 +651,9 @@ public final class AXAgentEngine {
         return nil
     }
 
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "the page actions are named actions, which NSAccessibilityProtocol cannot perform")
     private static func page(_ area: NSObject, direction: String) -> Result<String, AXAgentError> {
-        let position = { ((area as? NSAccessibilityProtocol)?.accessibilityValue() as? NSNumber)?.doubleValue }
+        let position = { ((area as? (any NSAccessibilityProtocol))?.accessibilityValue() as? NSNumber)?.doubleValue }
         let normalized = AXAgentSafety.normalized(direction)
         let action: NSAccessibility.Action
         let repeats: Int

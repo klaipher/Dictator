@@ -1,16 +1,16 @@
-import Foundation
+public import Foundation
 
 public final class DictationMultiLocaleRecognizer: DictationRecognizer, @unchecked Sendable {
     public let kind: DictationEngineKind
     private let relay = DictationUpdateRelay()
     private let lock = NSLock()
-    private let children: [DictationRecognizer]
+    private let children: [any DictationRecognizer]
     private let locales: [Locale]
     private let now: @Sendable () -> UInt64
     private var race: DictationLanguageRace
     public var log: ((String) -> Void)?
 
-    public init(kind: DictationEngineKind, candidates: [(locale: Locale, recognizer: DictationRecognizer)], now: @escaping @Sendable () -> UInt64 = DictationClock.now) {
+    public init(kind: DictationEngineKind, candidates: [(locale: Locale, recognizer: any DictationRecognizer)], now: @escaping @Sendable () -> UInt64 = DictationClock.now) {
         self.kind = kind
         self.children = candidates.map(\.recognizer)
         self.locales = candidates.map(\.locale)
@@ -31,8 +31,8 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
         lock.withLock { race }
     }
 
-    public func prepare(locale: Locale) async throws {
-        let tasks = children.indices.map { index -> Task<Error?, Never> in
+    @concurrent public func prepare(locale: Locale) async throws {
+        let tasks = children.indices.map { index -> Task<any Error?, Never> in
             let child = children[index]
             let locale = locales[index]
             return Task {
@@ -44,7 +44,7 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
                 }
             }
         }
-        var failures: [Int: Error] = [:]
+        var failures: [Int: any Error] = [:]
         for index in tasks.indices {
             if let error = await tasks[index].value {
                 failures[index] = error
@@ -76,16 +76,16 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
         }
     }
 
-    public func finish() async throws -> String {
+    @concurrent public func finish() async throws -> String {
         let live = lock.withLock { race.live }
-        let tasks = live.map { index -> Task<String, Error> in
+        let tasks = live.map { index -> Task<String, any Error> in
             let child = children[index]
             return Task {
                 try await child.finish()
             }
         }
         let results = await withTaskCancellationHandler {
-            var results: [Int: Result<String, Error>] = [:]
+            var results: [Int: Result<String, any Error>] = [:]
             for (index, task) in zip(live, tasks) {
                 results[index] = await task.result
             }
@@ -109,7 +109,7 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
         }
         guard let chosen, let result = results[chosen] else {
             log?("dictation language race had no result: chosen \(chosen.map(String.init) ?? "none"), finished \(results.keys.sorted()), winner \(lock.withLock { race.winner }.map(String.init) ?? "none")")
-            throw results.values.compactMap { result -> Error? in
+            throw results.values.compactMap { result -> any Error? in
                 if case .failure(let error) = result {
                     return error
                 }
@@ -119,7 +119,7 @@ public final class DictationMultiLocaleRecognizer: DictationRecognizer, @uncheck
         return try result.get()
     }
 
-    public func cancel() async {
+    @concurrent public func cancel() async {
         let live = lock.withLock { race.live }
         for index in live {
             children[index].onUpdate = nil

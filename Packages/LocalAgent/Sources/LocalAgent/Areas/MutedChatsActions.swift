@@ -2,6 +2,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentMutedChatsEnvironment: AnyObject {
     func mutedUntil(_ chats: [LocalAgentChat]) -> [String: Int32]

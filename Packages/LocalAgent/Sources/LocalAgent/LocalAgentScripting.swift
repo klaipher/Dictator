@@ -1,6 +1,6 @@
 import Foundation
 import Localization
-import TelegramContext
+public import TelegramContext
 
 public enum LocalAgentScripting {
     public static let chat: Int64 = 1
@@ -45,7 +45,7 @@ public enum LocalAgentScripting {
         perform(environment: TelegramAgentEnvironment(context: context), action: action, params: params, completion: completion)
     }
 
-    public static func perform(environment: LocalAgentEnvironment, action: String, params: [String: Any], completion: @escaping (Result<Any, LocalAgentActionError>) -> Void) {
+    public static func perform(environment: any LocalAgentEnvironment, action: String, params: [String: Any], completion: @escaping (Result<Any, LocalAgentActionError>) -> Void) {
         let dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { permissions }).authorizedDispatcher()
         let reply = LocalAgentHandOff(completion)
         let input = LocalAgentHandOff(params)

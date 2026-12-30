@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class ChatGPTSockets {
     public static let maximumAge: TimeInterval = 50 * 60
@@ -25,7 +25,7 @@ public final class ChatGPTSockets {
     private var backgroundFailures = 0
     private var lastBackgroundFailure = Date.distantPast
     public static let restAfterFailures: TimeInterval = 5 * 60
-    private var warmTimer: DispatchSourceTimer?
+    private var warmTimer: any DispatchSourceTimer?
     private let journal: Journal?
 
     public init(journal: Journal?) {

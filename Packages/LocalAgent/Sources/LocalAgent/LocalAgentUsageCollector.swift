@@ -1,5 +1,5 @@
-import AppKit
-import SwiftSignalKit
+public import AppKit
+public import SwiftSignalKit
 
 public struct LocalAgentUsageEvent: Equatable {
     public enum Kind: String {
@@ -56,7 +56,7 @@ public final class LocalAgentUsageCollector: @unchecked Sendable {
     private let passcodeGate: LocalAgentPasscodeGate
     private var buffer: [LocalAgentUsageEvent] = []
     private var timer: SwiftSignalKit.Timer?
-    private var observers: [NSObjectProtocol] = []
+    private var observers: [any NSObjectProtocol] = []
     private var flushing = false
 
     public init(isLearning: @escaping () -> Bool = { AIAssistantService.shared.currentConnection.status?.learnUsage == true }, makeClient: @escaping () -> LocalAgentClient = { LocalAgentClient() }, passcodeGate: LocalAgentPasscodeGate = .shared, enabled: @escaping () -> Bool = { LocalAgentClient.isEnabled }) {

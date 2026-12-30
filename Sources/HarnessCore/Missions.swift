@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct Mission: Codable, Equatable {
     public enum Status: String, Codable, CaseIterable {
@@ -137,7 +137,7 @@ public final class Missions {
     private var items: [Mission] = []
     private let ids: IdCounter
     private var busy = Set<Int>()
-    private var timer: DispatchSourceTimer?
+    private var timer: any DispatchSourceTimer?
     public var run: Run?
     public var deliver: ((_ chat: String, _ text: String) -> Bool)?
     public var isReady: () -> Bool = { true }

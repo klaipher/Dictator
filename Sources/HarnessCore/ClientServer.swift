@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension ClientServer {
     static let interruptedReply = CoreL10n.tr("clientServer.the.agent.couldn.t.take.this.message.just")

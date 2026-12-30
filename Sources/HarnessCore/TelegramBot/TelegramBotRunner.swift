@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public protocol TelegramBotSecrets {
     func token() throws -> String?
@@ -145,8 +145,8 @@ public final class TelegramBotRunner {
         var inlineFeedback: Bool?
     }
 
-    private let secrets: TelegramBotSecrets
-    private let transport: TelegramBotTransport
+    private let secrets: any TelegramBotSecrets
+    private let transport: any TelegramBotTransport
     private let url: URL?
     private let journal: Journal
     private let now: () -> Date
@@ -235,7 +235,7 @@ public final class TelegramBotRunner {
     public var onChange: (() -> Void)?
     private(set) var loops = 0
 
-    public init(secrets: TelegramBotSecrets, transport: TelegramBotTransport, url: URL?, journal: Journal, now: @escaping () -> Date = Date.init, backoff: TelegramBotBackoff = TelegramBotBackoff(), pollTimeout: Int = TelegramBotRunner.pollTimeout, albumWait: TimeInterval = TelegramBotRunner.albumWait) {
+    public init(secrets: any TelegramBotSecrets, transport: any TelegramBotTransport, url: URL?, journal: Journal, now: @escaping () -> Date = Date.init, backoff: TelegramBotBackoff = TelegramBotBackoff(), pollTimeout: Int = TelegramBotRunner.pollTimeout, albumWait: TimeInterval = TelegramBotRunner.albumWait) {
         self.secrets = secrets
         self.transport = transport
         self.url = url

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum VMMemoryReclaim {
     public struct Settings: Equatable, Sendable {

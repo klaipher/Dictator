@@ -16,8 +16,8 @@ public final class AIAssistantLockedInbox: @unchecked Sendable {
     private let lock = Mutex(())
     private var held: [(delivery: () -> Void, bytes: Int, account: Int64?)] = []
     private var heldBytes = 0
-    private var observer: NSObjectProtocol?
-    private var removalObserver: NSObjectProtocol?
+    private var observer: any NSObjectProtocol?
+    private var removalObserver: any NSObjectProtocol?
     private var draining = false
     private let countLimit: Int
     private let byteLimit: Int

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import struct Synchronization.Mutex
 
 public struct LocalAgentAlwaysRule: Equatable, Sendable {

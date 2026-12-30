@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentFolderLinkAndStickersEnvironment: AnyObject {
     func previewFolderLink(_ slug: String) -> (title: String, chats: [LocalAgentChat], joined: Set<String>)?

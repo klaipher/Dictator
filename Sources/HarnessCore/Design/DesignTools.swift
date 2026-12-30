@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DesignTools {
     public static let changeDesign = "change_design"

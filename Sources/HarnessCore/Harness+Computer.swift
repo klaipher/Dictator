@@ -1,5 +1,5 @@
-import Foundation
-import Virtualization
+public import Foundation
+public import Virtualization
 
 public struct VMProcess: Equatable, Identifiable {
     public let pid: Int

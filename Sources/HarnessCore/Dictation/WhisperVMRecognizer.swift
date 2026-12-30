@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable {
     public typealias Transcribe = (Data, [String], TimeInterval) -> Result<HarnessTranscript, HarnessFailure>
@@ -31,7 +31,7 @@ public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable
         max(minimumTimeout, 0.5 * Double(samples) / DictationAudioFormat.sampleRate)
     }
 
-    public func prepare(locale: Locale) async throws {
+    @concurrent public func prepare(locale: Locale) async throws {
         let code = locale.language.languageCode?.identifier
         lock.withLock { preferred = code }
     }
@@ -49,7 +49,7 @@ public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable
         }
     }
 
-    public func finish() async throws -> String {
+    @concurrent public func finish() async throws -> String {
         let clip = lock.withLock { samples }
         let wav = DictationClip.wav(clip)
         guard wav.count <= Self.maximumBytes else {
@@ -75,7 +75,7 @@ public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable
         }
     }
 
-    public func cancel() async {
+    @concurrent public func cancel() async {
         lock.withLock {
             cancelled = true
             samples = []

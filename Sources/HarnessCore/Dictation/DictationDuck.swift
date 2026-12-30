@@ -1,5 +1,5 @@
-import CoreGraphics
-import Foundation
+public import CoreGraphics
+public import Foundation
 
 public struct DictationDuckReport: Equatable, Sendable {
     public var pid: Int32

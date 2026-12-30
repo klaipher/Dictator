@@ -1,11 +1,11 @@
-import Foundation
+public import Foundation
 import Localization
-import LockdownMode
-import Postbox
-import SwiftSignalKit
-import TGUIKit
-import TelegramCore
-import TelegramContext
+public import LockdownMode
+public import Postbox
+public import SwiftSignalKit
+public import TGUIKit
+public import TelegramCore
+public import TelegramContext
 import struct Synchronization.Mutex
 
 public extension AppAction where Input == (PeerId, String?), Output == Void {
@@ -300,7 +300,7 @@ public final class LocalAgentActionService: @unchecked Sendable {
         LocalAgentPairedInlineBot.shared.start(context: context)
     }
 
-    public func start(environment: LocalAgentEnvironment, account: String? = nil, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
+    public func start(environment: any LocalAgentEnvironment, account: String? = nil, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
         guard enabled() else {
             return
         }
@@ -361,7 +361,7 @@ public final class LocalAgentActionService: @unchecked Sendable {
         attach(background: TelegramAgentEnvironment(context: context), account: String(context.peerId.toInt64()))
     }
 
-    public func attach(background environment: LocalAgentEnvironment, account: String, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
+    public func attach(background environment: any LocalAgentEnvironment, account: String, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
         lock.withLock { _ in
             background[account]?.revoke()
             background[account] = LocalAgentActionDispatcher(environment: environment, isBackground: true, permissions: permissions)

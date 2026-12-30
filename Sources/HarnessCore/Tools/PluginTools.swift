@@ -474,11 +474,11 @@ final class PluginToolHandler: ToolHandler {
 final class MacMCPToolHandler: ToolHandler {
     private let servers: MacMCPServers
 
-    private let calendar: () -> CalendarToolBackend?
+    private let calendar: () -> any CalendarToolBackend?
 
     private let apps: () -> [MacAppPlugin: MacAppTools]
 
-    init(servers: MacMCPServers, apps: @escaping () -> [MacAppPlugin: MacAppTools] = { [:] }, calendar: @escaping () -> CalendarToolBackend? = { nil }) {
+    init(servers: MacMCPServers, apps: @escaping () -> [MacAppPlugin: MacAppTools] = { [:] }, calendar: @escaping () -> any CalendarToolBackend? = { nil }) {
         self.servers = servers
         self.apps = apps
         self.calendar = calendar

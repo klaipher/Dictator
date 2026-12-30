@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum GuestGuardian {
     public static let reservedPortLimit: UInt32 = 1023

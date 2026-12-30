@@ -1,6 +1,6 @@
 import Carbon.HIToolbox
-import CoreGraphics
-import Foundation
+public import CoreGraphics
+public import Foundation
 
 public struct DictationKeySpec: Equatable, Sendable {
     public var code: UInt16

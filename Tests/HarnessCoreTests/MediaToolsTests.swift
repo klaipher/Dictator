@@ -86,7 +86,7 @@ final class MediaToolsTests: XCTestCase {
 
     func offMain<T>(_ work: @escaping () throws -> T) throws -> T {
         let done = expectation(description: "off main")
-        var outcome: Result<T, Error>?
+        var outcome: Result<T, any Error>?
         DispatchQueue.global().async {
             outcome = Result { try work() }
             done.fulfill()

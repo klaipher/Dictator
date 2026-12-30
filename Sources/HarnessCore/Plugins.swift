@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct HarnessPlugin {
     public let id: String
@@ -749,7 +749,7 @@ public struct HarnessFailure: Error, Equatable, CustomStringConvertible, Localiz
         self.retryable = retryable
     }
 
-    public init(_ error: Error, retryable: Bool = false) {
+    public init(_ error: any Error, retryable: Bool = false) {
         if let failure = error as? HarnessFailure {
             self.init(failure.localizedText, retryable: retryable)
         } else {

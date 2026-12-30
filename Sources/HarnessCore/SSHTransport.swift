@@ -324,7 +324,7 @@ struct SSHTunnelReport: Error, CustomStringConvertible {
 
     var message: CoreL10n.Message {
         let key: String
-        let arguments: [CVarArg]
+        let arguments: [any CVarArg]
         switch kind {
         case .auth:
             key = "tunnel.authFailed"

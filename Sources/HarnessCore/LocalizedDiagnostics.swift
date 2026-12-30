@@ -64,7 +64,7 @@ extension CoreL10n {
         let source = value as NSString
         for template in diagnosticTemplates {
             guard let match = template.expression.firstMatch(in: value, range: NSRange(location: 0, length: source.length)) else { continue }
-            var arguments = [CVarArg](repeating: "", count: (template.positions.max() ?? -1) + 1)
+            var arguments = [any CVarArg](repeating: "", count: (template.positions.max() ?? -1) + 1)
             for (capture, position) in template.positions.enumerated() {
                 let raw = source.substring(with: match.range(at: capture + 1))
                 if let number = Int64(raw), String(number) == raw {

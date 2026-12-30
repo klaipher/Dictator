@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationTone: String, CaseIterable, Equatable {
     case start

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension TelegramPermissions {
     public func loosenings(to new: TelegramPermissions) -> [String] {

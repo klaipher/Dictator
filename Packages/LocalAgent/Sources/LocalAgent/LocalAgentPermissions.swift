@@ -1,5 +1,5 @@
-import Foundation
-import LockdownMode
+public import Foundation
+public import LockdownMode
 
 public enum LocalAgentRule: String, Codable, CaseIterable, Sendable {
     case allow
@@ -77,7 +77,7 @@ public struct LocalAgentPermissions: Codable, Equatable, Sendable {
         self.maxMessages = maxMessages
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         let version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
@@ -97,7 +97,7 @@ public struct LocalAgentPermissions: Codable, Equatable, Sendable {
         self.reset = (try? container.decodeIfPresent(LocalAgentPermissionsReset.self, forKey: .reset)) ?? nil
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(LocalAgentPermissions.version, forKey: .version)
         try container.encode(enabled, forKey: .enabled)

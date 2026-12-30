@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public enum MacRuntime: String, CaseIterable {
     case node
@@ -142,7 +142,7 @@ public final class MacRuntimes {
     }
 
     private static func download(_ url: URL) throws -> Data {
-        var result: Result<Data, Error> = .failure(HarnessFailure("no response"))
+        var result: Result<Data, any Error> = .failure(HarnessFailure("no response"))
         let done = DispatchSemaphore(value: 0)
         var request = URLRequest(url: url, timeoutInterval: 300)
         request.setValue("Dictator", forHTTPHeaderField: "User-Agent")

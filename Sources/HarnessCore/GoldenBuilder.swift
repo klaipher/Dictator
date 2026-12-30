@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum GoldenBuilder {
     static let commit = "a6d60eda2aa6d0bf59189a79647ca8e35600a141"
@@ -9,7 +9,7 @@ public enum GoldenBuilder {
     sed -Ei 's!^URIs: .*debian-security.*!URIs: https://snapshot.debian.org/archive/debian-security/20261201T000000Z!; t pinned; s!^URIs: .*!URIs: https://snapshot.debian.org/archive/debian/20261201T000000Z!; :pinned; s/^Suites: trixie .*/Suites: trixie/; /^Types:/a Check-Valid-Until: no' /etc/apt/sources.list.d/debian.sources
     """
 
-    public static func build(_ step: String, output: URL, completion: @escaping (Result<URL, Error>) -> Void) throws {
+    public static func build(_ step: String, output: URL, completion: @escaping (Result<URL, any Error>) -> Void) throws {
         let seed = GuestScripts.userData(config: .default, hermes: release, golden: true)
         if step == "recipes" {
             let recipes = [

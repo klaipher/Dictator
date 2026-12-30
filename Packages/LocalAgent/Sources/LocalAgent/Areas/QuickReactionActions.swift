@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentQuickReactionEnvironment: AnyObject {
     func quickReaction() -> (current: String?, available: [String])?

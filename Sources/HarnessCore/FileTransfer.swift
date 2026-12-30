@@ -1,6 +1,6 @@
 import CommonCrypto
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct TransferRef: Equatable {
     static let keys: Set<String> = ["file", "bytes", "sha256", "key", "iv"]
@@ -176,7 +176,7 @@ public final class FileTransfer {
 
     public let directory: URL
     private let lock = NSLock()
-    private var sweeper: DispatchSourceTimer?
+    private var sweeper: any DispatchSourceTimer?
     private var excluded = false
     private static let reliefLock = NSLock()
     private static var reliefPending = false

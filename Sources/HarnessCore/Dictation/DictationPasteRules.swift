@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationChromium {
     public static let clipboardRace: ClosedRange<UInt32> = 155 ... 156

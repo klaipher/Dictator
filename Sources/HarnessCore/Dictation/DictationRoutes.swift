@@ -1,5 +1,5 @@
 import AVFoundation
-import Foundation
+public import Foundation
 
 public enum DictationRoute: Equatable, Sendable {
     case status

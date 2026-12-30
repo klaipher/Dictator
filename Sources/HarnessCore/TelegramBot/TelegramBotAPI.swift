@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum TelegramBotAPIError: Error, Equatable, CustomStringConvertible {
     case unauthorized
@@ -303,10 +303,10 @@ public struct TelegramBotTopics: Equatable, Codable, Sendable {
 
 public struct TelegramBotAPI {
     public static let allowedUpdates = ["message", "callback_query", "inline_query", "chosen_inline_result", "guest_message"]
-    public let transport: TelegramBotTransport
+    public let transport: any TelegramBotTransport
     public let token: String
 
-    public init(transport: TelegramBotTransport, token: String) {
+    public init(transport: any TelegramBotTransport, token: String) {
         self.transport = transport
         self.token = token
     }

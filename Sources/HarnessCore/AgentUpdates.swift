@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct AgentVersion: Comparable, Equatable, CustomStringConvertible, Codable {
     public let major: Int
@@ -408,10 +408,10 @@ public final class AgentUpdater {
     static let logFile = "$HOME/.harness/agent-update.log"
     static let codeFile = "$HOME/.harness/agent-update.code"
 
-    private let driver: AgentUpdateDriver
+    private let driver: any AgentUpdateDriver
     private var presentationValue: String?
 
-    public init(driver: AgentUpdateDriver) {
+    public init(driver: any AgentUpdateDriver) {
         self.driver = driver
     }
 

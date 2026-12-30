@@ -1,5 +1,5 @@
 import ApplicationServices
-import Foundation
+public import Foundation
 
 public enum MacAccess {
     public static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!

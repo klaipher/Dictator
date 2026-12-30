@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DesignModel {
     public static let maxTokens = 2048

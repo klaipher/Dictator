@@ -3,6 +3,7 @@ import LoomCore
 import XCTest
 @testable import AgentHarnessApp
 @testable import HarnessCore
+import LoomUI
 
 @MainActor
 final class SecretsLoomPageTests: XCTestCase {

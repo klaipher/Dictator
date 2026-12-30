@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Localization
 
 public protocol AIShortcutHost: AnyObject {
@@ -20,7 +20,7 @@ public final class AIShortcutRunner {
     public static let resultLimit = 30_000
 
     public let shortcut: AIShortcut
-    private let host: AIShortcutHost
+    private let host: any AIShortcutHost
     private var values: [String: String]
     private var lines: [AIShortcutLine] = []
     private var completion: ((AIShortcutOutcome) -> Void)?
@@ -29,7 +29,7 @@ public final class AIShortcutRunner {
 
     private let focus: AIAssistantRecord.Quote?
 
-    public init(shortcut: AIShortcut, chat: (title: String, id: Int64)?, host: AIShortcutHost, focus: AIAssistantRecord.Quote? = nil, now: Date = Date()) {
+    public init(shortcut: AIShortcut, chat: (title: String, id: Int64)?, host: any AIShortcutHost, focus: AIAssistantRecord.Quote? = nil, now: Date = Date()) {
         self.shortcut = shortcut
         self.host = host
         self.focus = focus

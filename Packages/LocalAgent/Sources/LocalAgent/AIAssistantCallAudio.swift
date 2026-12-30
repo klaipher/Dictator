@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Darwin
 import struct Synchronization.Mutex
 
@@ -25,8 +25,8 @@ public enum AIAssistantCallAudio {
         _read { yield inUseBox.value }
         _modify { yield &inUseBox.value }
     }
-    private static let observerBox = LocalAgentGuarded<NSObjectProtocol?>(nil) // guarded by `lock`
-    private static var observer: NSObjectProtocol? {
+    private static let observerBox = LocalAgentGuarded<any NSObjectProtocol?>(nil) // guarded by `lock`
+    private static var observer: any NSObjectProtocol? {
         _read { yield observerBox.value }
         _modify { yield &observerBox.value }
     }

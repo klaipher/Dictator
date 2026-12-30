@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension Harness {
     public static let lockdownChanged = Notification.Name("HarnessLockdownChanged")

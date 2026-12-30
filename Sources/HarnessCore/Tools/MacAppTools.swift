@@ -30,7 +30,7 @@ public enum MacAppStatus {
 
 protocol MacAppPermission {
     var access: MacAppAccess { get }
-    func requestAccess(_ completion: @escaping (Error?) -> Void)
+    func requestAccess(_ completion: @escaping (any Error?) -> Void)
     func prepareForUse() throws
 }
 
@@ -124,17 +124,17 @@ struct MacAppOperation {
 
 protocol MacAppService {
     var plugin: MacAppPlugin { get }
-    var permission: MacAppPermission { get }
+    var permission: any MacAppPermission { get }
     var tools: [MacAppTool] { get }
     func prepare(_ tool: String, _ arguments: ToolArguments) throws -> MacAppOperation
 }
 
 final class MacAppTools {
-    let service: MacAppService
+    let service: any MacAppService
     let connection: () -> Date?
     let confirm: (MacConfirmation) -> Bool
 
-    init(service: MacAppService, connection: @escaping () -> Date?, confirm: @escaping (MacConfirmation) -> Bool) {
+    init(service: any MacAppService, connection: @escaping () -> Date?, confirm: @escaping (MacConfirmation) -> Bool) {
         self.service = service
         self.connection = connection
         self.confirm = confirm

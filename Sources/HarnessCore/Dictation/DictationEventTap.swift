@@ -1,9 +1,9 @@
-import ApplicationServices
+public import ApplicationServices
 import Carbon.HIToolbox
-import CoreGraphics
+public import CoreGraphics
 import Darwin
 import Foundation
-import os
+public import os
 
 public enum DictationTapKind: String, CaseIterable, Sendable {
     case key
@@ -146,7 +146,7 @@ public final class DictationEventTap {
         var failing = Set<DictationTapKind>()
         var healthTimer: CFRunLoopTimer?
         var trustTimer: CFRunLoopTimer?
-        var activity: NSObjectProtocol?
+        var activity: any NSObjectProtocol?
 
         init(tap: DictationEventTap) {
             var contexts: [DictationTapKind: Context] = [:]

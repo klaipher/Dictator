@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentSavedSticker: Equatable {
     public let id: String

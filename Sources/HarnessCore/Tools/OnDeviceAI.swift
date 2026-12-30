@@ -1,5 +1,5 @@
-import AVFoundation
-import Foundation
+public import AVFoundation
+public import Foundation
 import FoundationModels
 import NaturalLanguage
 import Speech
@@ -216,7 +216,7 @@ public enum OnDeviceAI {
         }
     }
 
-    static func audioFile(for url: URL) async throws -> URL {
+    @concurrent static func audioFile(for url: URL) async throws -> URL {
         if (try? AVAudioFile(forReading: url)) != nil {
             return url
         }

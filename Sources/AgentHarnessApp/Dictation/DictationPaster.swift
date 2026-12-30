@@ -81,7 +81,7 @@ final class DictationKeyLayoutCache: @unchecked Sendable {
     static let shared = DictationKeyLayoutCache()
 
     private let commandV = OSAllocatedUnfairLock<UInt16>(initialState: DictationKeystrokes.defaultVKeyCode)
-    @MainActor private var observer: NSObjectProtocol?
+    @MainActor private var observer: any NSObjectProtocol?
 
     var commandVKeyCode: UInt16 {
         commandV.withLock { $0 }

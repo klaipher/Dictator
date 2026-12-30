@@ -1,5 +1,5 @@
 import Localization
-import Foundation
+public import Foundation
 import LockdownMode
 
 public extension LocalAgentEnvironment {
@@ -306,7 +306,7 @@ public final class LocalAgentActionDispatcher: @unchecked Sendable {
 
     public static let foregroundActions: Set<String> = ["select_messages", "export_chat_html", "app_icon", "open_media", "open_qr_studio", "open_chat", "open_profile", "open_setting", "show_search", "show_folder", "show_chat_search", "open_invoice_checkout", "draft_message", "call", "open_in_app", "join_voice_chat", "current_screen", "widgets_list", "widget_read", "widget_click", "widget_keys", "widget_script", "ui_snapshot", "ui_press", "ui_action", "ui_set_value", "ui_scroll", "ui_focus", "loom_demo"]
 
-    let environment: LocalAgentEnvironment
+    let environment: any LocalAgentEnvironment
     let isBackground: Bool
     let approval: LocalAgentDraftApproval?
     var searchContextTime: TimeInterval = 20
@@ -321,7 +321,7 @@ public final class LocalAgentActionDispatcher: @unchecked Sendable {
     var callerAgent: Int?
     var fromHook = false
 
-    public init(environment: LocalAgentEnvironment, isBackground: Bool = false, permissions: @escaping () -> LocalAgentPermissions) {
+    public init(environment: any LocalAgentEnvironment, isBackground: Bool = false, permissions: @escaping () -> LocalAgentPermissions) {
         self.environment = environment
         self.isBackground = isBackground
         self.approval = nil
@@ -330,7 +330,7 @@ public final class LocalAgentActionDispatcher: @unchecked Sendable {
         self.operationAccess = nil
     }
 
-    init(environment: LocalAgentEnvironment, approval: LocalAgentDraftApproval, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
+    init(environment: any LocalAgentEnvironment, approval: LocalAgentDraftApproval, permissions: @escaping () -> LocalAgentPermissions = { LocalAgentPolicySource.shared.current() }) {
         self.environment = environment
         self.isBackground = false
         self.approval = approval

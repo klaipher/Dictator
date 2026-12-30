@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct TelegramActivityEntry: Decodable, Equatable, Sendable {
     public enum Outcome: String, Sendable {
@@ -34,7 +34,7 @@ public struct TelegramActivityEntry: Decodable, Equatable, Sendable {
         case date, action, chat, detail, chatKey, agent, source, outcome, error
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         date = try container.decode(Date.self, forKey: .date)
         action = try container.decode(String.self, forKey: .action)

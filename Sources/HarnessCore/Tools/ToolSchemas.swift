@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum ToolSchemas {
     static let bounds = ["minimum", "maximum", "maxItems"]

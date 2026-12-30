@@ -34,7 +34,7 @@ final class LocalAgentSocketWatcher: @unchecked Sendable {
     private let retryDelay: TimeInterval
     private let queue: DispatchQueue
     private let changed: () -> Void
-    private var source: DispatchSourceFileSystemObject?
+    private var source: any DispatchSourceFileSystemObject?
     private var watched: (path: String, device: dev_t, inode: ino_t)?
     private var cancelled = false
     private var denied = false

@@ -397,9 +397,9 @@ final class SettingsGrainRenderer {
         return built
     }
 
-    let device: MTLDevice
-    private let queue: MTLCommandQueue
-    private let pipeline: MTLRenderPipelineState
+    let device: any MTLDevice
+    private let queue: any MTLCommandQueue
+    private let pipeline: any MTLRenderPipelineState
 
     static func warm() {
         lock.lock()

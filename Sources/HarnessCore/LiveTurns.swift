@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 struct QueuedTurnReceipt: Codable {
     let id: String

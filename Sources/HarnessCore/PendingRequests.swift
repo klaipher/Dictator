@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class PendingRequests {
     public struct Entry: Codable, Equatable {
@@ -121,7 +121,7 @@ public final class PendingRequests {
         return [summary].compactMap { $0 } + tail.reversed()
     }
 
-    static func isInterruption(_ error: Error) -> Bool {
+    static func isInterruption(_ error: any Error) -> Bool {
         guard let error = error as? AgentLinkError else {
             return false
         }
@@ -218,7 +218,7 @@ public final class PendingRequests {
         lock.unlock()
     }
 
-    static func countsAsAttempt(_ error: Error) -> Bool {
+    static func countsAsAttempt(_ error: any Error) -> Bool {
         switch error as? AgentLinkError {
         case .notConnected?, .agentNotReady?:
             return false

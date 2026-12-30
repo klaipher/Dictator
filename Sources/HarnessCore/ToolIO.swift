@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct ToolIO: Equatable {
     public let id: String

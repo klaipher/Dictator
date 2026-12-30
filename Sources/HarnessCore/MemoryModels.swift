@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct MemoryModelFile: Equatable {
     public let model: String
@@ -91,7 +91,7 @@ public final class MemoryModelStore {
     var stallTimeout: TimeInterval = 30
     public var fetchFromTelegram: ((_ progress: @escaping (Int64, Int64) -> Void) -> TelegramAssets.Outcome)?
     var attemptsWithProgress = 4
-    var makeSession: (URLSessionConfiguration, URLSessionDelegate) -> URLSession = { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
+    var makeSession: (URLSessionConfiguration, any URLSessionDelegate) -> URLSession = { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
     public var onChange: ((State) -> Void)?
 
     public init(directory: URL, shared: URL? = nil, journal: Journal) {
@@ -364,7 +364,7 @@ public final class MemoryModelStore {
         return outcome
     }
 
-    static func describe(_ error: Error?) -> String {
+    static func describe(_ error: any Error?) -> String {
         guard let error = error as NSError? else {
             return "no answer"
         }
@@ -409,12 +409,12 @@ extension MemoryModelStore.State {
 
 private final class ModelDownloadDelegate: NSObject, URLSessionDownloadDelegate {
     private let progress: (Int64) -> Void
-    private let completion: (URL?, Int, Error?, Data?, Int64) -> Void
+    private let completion: (URL?, Int, any Error?, Data?, Int64) -> Void
     private var received: Int64 = 0
     private var finished = false
     private var lastReport = Date.distantPast
 
-    init(progress: @escaping (Int64) -> Void, completion: @escaping (URL?, Int, Error?, Data?, Int64) -> Void) {
+    init(progress: @escaping (Int64) -> Void, completion: @escaping (URL?, Int, any Error?, Data?, Int64) -> Void) {
         self.progress = progress
         self.completion = completion
     }
@@ -438,7 +438,7 @@ private final class ModelDownloadDelegate: NSObject, URLSessionDownloadDelegate 
         completion(location, (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200, nil, nil, received)
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
         guard !finished else { return }
         let data = (error as NSError?)?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         completion(nil, (task.response as? HTTPURLResponse)?.statusCode ?? 0, error, data, received)

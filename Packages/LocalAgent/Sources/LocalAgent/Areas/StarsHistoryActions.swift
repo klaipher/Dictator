@@ -1,8 +1,9 @@
-import Foundation
+public import Foundation
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentStarsTransaction: Equatable {
     public var id: String

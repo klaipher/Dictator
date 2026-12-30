@@ -1,9 +1,10 @@
-import Foundation
-import IdentifiedEquatable
+public import Foundation
+public import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public enum LocalAgentReportSubject: Equatable {
     case chat(LocalAgentChat)

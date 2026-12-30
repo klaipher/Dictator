@@ -1,5 +1,7 @@
 import XCTest
 @testable import LocalAgent
+import Postbox
+import TelegramCore
 
 final class LocalAgentBackgroundAccountTests: LocalAgentTestCase {
     private func allow() -> LocalAgentPermissions {

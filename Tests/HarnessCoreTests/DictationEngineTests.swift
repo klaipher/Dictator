@@ -63,7 +63,7 @@ final class DictationEngineTests: XCTestCase {
 
     func testARealEngineHearsSynthesizedSpeech() async throws {
         let samples = try synthesizedSpeech()
-        let recognizer: DictationRecognizer
+        let recognizer: any DictationRecognizer
         let locale: Locale
         if #available(macOS 26.0, *) {
             let kind: DictationEngineKind = SpeechTranscriber.isAvailable ? .speechTranscriber : .dictationTranscriber

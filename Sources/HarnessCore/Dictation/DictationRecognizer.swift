@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationEngineKind: String, Codable, CaseIterable, Sendable {
     case speechTranscriber
@@ -139,11 +139,11 @@ public protocol DictationRecognizer: AnyObject {
     var kind: DictationEngineKind { get }
     var onUpdate: DictationUpdateHandler? { get set }
     var detectedLanguage: String? { get }
-    func prepare(locale: Locale) async throws
+    @concurrent func prepare(locale: Locale) async throws
     func begin()
     func append(_ samples: [Float])
-    func finish() async throws -> String
-    func cancel() async
+    @concurrent func finish() async throws -> String
+    @concurrent func cancel() async
 }
 
 extension DictationRecognizer {

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct DictationSilence: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {

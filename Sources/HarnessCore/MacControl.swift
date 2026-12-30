@@ -18,7 +18,7 @@ public enum MacControl {
     private static var session: String?
     private static var sessionAttempt: Date?
     private static var cursorAgents = CursorAgents()
-    private static var termination: DispatchSourceSignal?
+    private static var termination: any DispatchSourceSignal?
 
     public static func cursorEnabled(_ environment: [String: String]) -> Bool {
         return environment[cursorEnvironment] != "0"

@@ -4,7 +4,7 @@ import LockdownMode
 import Postbox
 import SwiftSignalKit
 import TelegramCore
-import TelegramContext
+public import TelegramContext
 import HiddenChats
 import struct Synchronization.Mutex
 
@@ -36,8 +36,8 @@ public final class LocalAgentMessageHooks: @unchecked Sendable {
     private var scheduled: Set<PeerId> = []
     private var watchedTops: [PeerId: Int32] = [:]
     private var watchedPeers: Set<PeerId> = []
-    private var wakeObserver: NSObjectProtocol?
-    private var passcodeObserver: NSObjectProtocol?
+    private var wakeObserver: any NSObjectProtocol?
+    private var passcodeObserver: any NSObjectProtocol?
     private var sweepTimer: SwiftSignalKit.Timer?
     private var draining = false
     private var retryScheduled = false
@@ -538,7 +538,7 @@ public final class LocalAgentMessageHooks: @unchecked Sendable {
         }
     }
 
-    static func kind(of peer: Peer) -> String {
+    static func kind(of peer: any Peer) -> String {
         if let user = peer as? TelegramUser {
             return user.botInfo != nil ? "bot" : "private"
         }
@@ -584,7 +584,7 @@ public final class LocalAgentMessageHooks: @unchecked Sendable {
         return false
     }
 
-    static func candidate(_ message: Message, peer: Peer, kind: String, accountPeerId: PeerId) -> LocalAgentHookCandidate {
+    static func candidate(_ message: Message, peer: any Peer, kind: String, accountPeerId: PeerId) -> LocalAgentHookCandidate {
         guard message.flags.contains(.Incoming), message.author?.id != accountPeerId else {
             return LocalAgentHookCandidate(id: message.id.id, date: message.timestamp, events: [], payload: [:])
         }
@@ -658,11 +658,11 @@ public final class LocalAgentMessageHooks: @unchecked Sendable {
         }
     }
 
-    static func reactionPayload(author: Peer, reaction: MessageReaction.Reaction, message: Message) -> [String: Any] {
+    static func reactionPayload(author: any Peer, reaction: MessageReaction.Reaction, message: Message) -> [String: Any] {
         return ["id": Int(message.id.id), "from": author.debugDisplayTitle, "text": "\(describe(reaction)) on: \(String(TelegramAgentEnvironment.describe(message).prefix(300)))"]
     }
 
-    private func forwardReaction(author: Peer, reaction: MessageReaction.Reaction, message: Message, accountPeerId: PeerId) {
+    private func forwardReaction(author: any Peer, reaction: MessageReaction.Reaction, message: Message, accountPeerId: PeerId) {
         let peerId = message.id.peerId
         guard author.id != accountPeerId, peerId.namespace != Namespaces.Peer.SecretChat, !(peerId.namespace == Namespaces.Peer.CloudUser && peerId.id._internalGetInt64Value() == TelegramAgentEnvironment.serviceUserId), let peer = message.peers[peerId] else {
             return

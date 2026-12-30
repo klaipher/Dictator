@@ -1,6 +1,7 @@
 import AppKit
 import HarnessCore
 import SwiftUI
+import Combine
 
 @MainActor
 final class ShortcutRecorderModel: ObservableObject {

@@ -7,7 +7,7 @@ final class MacReminderTests: XCTestCase {
         var access = MacAppAccess.granted
         var records: [MacReminder] = []
         var schedule: EventKitSchedule?
-        func requestAccess(_ completion: @escaping (Error?) -> Void) { access = .granted; completion(nil) }
+        func requestAccess(_ completion: @escaping (any Error?) -> Void) { access = .granted; completion(nil) }
         func lists() -> [ReminderList] {
             ["home", "work", "shared"].map { ReminderList(id: $0, name: $0, writable: $0 != "shared", primary: $0 == "home") }
         }

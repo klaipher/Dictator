@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import AVFoundation
 import Speech
 import struct Synchronization.Mutex
@@ -57,7 +57,7 @@ public enum AIAssistantNativeTranscriber {
     }
 
     @available(macOS 26, *)
-    private static func run(url: URL, language: String) async -> String? {
+    @concurrent private static func run(url: URL, language: String) async -> String? {
         let requested = Locale(identifier: language)
         if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requested) {
             let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
@@ -78,7 +78,7 @@ public enum AIAssistantNativeTranscriber {
     }
 
     @available(macOS 26, *)
-    private static func ready(_ module: any SpeechModule, language: String, key: String) async -> Bool {
+    @concurrent private static func ready(_ module: any SpeechModule, language: String, key: String) async -> Bool {
         switch await AssetInventory.status(forModules: [module]) {
         case .installed:
             return true
@@ -94,7 +94,7 @@ public enum AIAssistantNativeTranscriber {
     }
 
     @available(macOS 26, *)
-    private static func analyze<Results: AsyncSequence>(url: URL, module: any SpeechModule, results: Results) async -> String? where Results.Element == (Bool, String), Results: Sendable {
+    @concurrent private static func analyze<Results: AsyncSequence>(url: URL, module: any SpeechModule, results: Results) async -> String? where Results.Element == (Bool, String), Results: Sendable {
         do {
             let file = try AVAudioFile(forReading: url)
             let analyzer = SpeechAnalyzer(modules: [module])

@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentChatImportEnvironment: AnyObject {
     func checkChatImport(_ header: String, into chat: LocalAgentChat) -> Result<(kind: String, title: String?, warning: String?), LocalAgentActionError>

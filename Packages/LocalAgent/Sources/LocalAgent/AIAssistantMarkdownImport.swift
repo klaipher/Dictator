@@ -1,8 +1,8 @@
 import Foundation
-import DocumentXPC
+public import DocumentXPC
 import Postbox
-import TelegramCore
-import SwiftSignalKit
+public import TelegramCore
+public import SwiftSignalKit
 
 extension AIAssistantMarkdown {
     public static func filteredDisplay(_ value: DocumentInlineMarkdown) -> DocumentInlineMarkdown {

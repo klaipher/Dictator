@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct AppHook: Codable, Equatable {
     public enum Event: String, Codable, CaseIterable {

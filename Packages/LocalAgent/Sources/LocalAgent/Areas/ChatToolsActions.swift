@@ -441,7 +441,7 @@ extension TelegramAgentEnvironment {
     }
 
     func chatBusinessBot(_ chat: LocalAgentChat) -> (bot: LocalAgentChat, paused: Bool)? {
-        guard let peerId = peerId(chat), let found = wait(context.account.postbox.transaction { transaction -> (Peer, Bool)? in
+        guard let peerId = peerId(chat), let found = wait(context.account.postbox.transaction { transaction -> (any Peer, Bool)? in
             guard let bot = (transaction.getPeerCachedData(peerId: peerId) as? CachedUserData)?.peerStatusSettings?.managingBot, let peer = transaction.getPeer(bot.id) else {
                 return nil
             }

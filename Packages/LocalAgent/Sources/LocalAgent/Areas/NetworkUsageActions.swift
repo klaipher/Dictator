@@ -1,9 +1,10 @@
 import Foundation
-import IdentifiedEquatable
+public import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentNetworkUsage: ValueEquatable {
     public let categories: [String: (received: Int64, sent: Int64)]

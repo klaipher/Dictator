@@ -1,6 +1,7 @@
 import XCTest
 import CommonCrypto
 @testable import LocalAgent
+import SwiftSignalKit
 
 final class AIAssistantLockReviewTests: LocalAgentTestCase {
     private var directory: URL!

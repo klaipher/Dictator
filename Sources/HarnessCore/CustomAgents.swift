@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct CustomAgent: Codable, Equatable {
     public let id: Int

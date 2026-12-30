@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct LocalModelHealth: Equatable {
     public enum Kind: String {

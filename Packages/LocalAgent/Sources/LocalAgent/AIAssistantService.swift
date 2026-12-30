@@ -1,5 +1,5 @@
-import Foundation
-import SwiftSignalKit
+public import Foundation
+public import SwiftSignalKit
 import TelegramCore
 import LockdownMode
 import Localization
@@ -126,7 +126,7 @@ public final class AIAssistantService: @unchecked Sendable {
     private var lastRelaunch: Date?
     private var lastHealthy: Date?
     private var lockdownUnsupportedSince: Date?
-    private var lockdownObserver: NSObjectProtocol?
+    private var lockdownObserver: any NSObjectProtocol?
 
     public init(defaults: UserDefaults = .standard, passcodeGate: LocalAgentPasscodeGate = .shared, makeClient: @escaping () -> LocalAgentClient = { LocalAgentClient() }) {
         self.defaults = defaults

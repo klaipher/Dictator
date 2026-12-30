@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum GoalCommand: Equatable {
     case status
@@ -215,7 +215,7 @@ public enum GoalFailure: Equatable {
     case stop
     case clear(String)
 
-    public static func classify(_ error: Error) -> GoalFailure {
+    public static func classify(_ error: any Error) -> GoalFailure {
         if let error = error as? AgentLinkError {
             switch error {
             case .cancelled:
@@ -293,7 +293,7 @@ public final class ChatGoals {
     public static let maxCheckIns = 3
     public static let progressEvent = "goal_progress"
 
-    public var runTurn: (ChatGoal, String) -> Result<TurnResult, Error> = { _, _ in .failure(HarnessFailure("the agent isn't running")) }
+    public var runTurn: (ChatGoal, String) -> Result<TurnResult, any Error> = { _, _ in .failure(HarnessFailure("the agent isn't running")) }
     public var evaluate: (String, String) -> Result<String, HarnessFailure> = { _, _ in .failure(HarnessFailure("the model is not available")) }
     public var post: (String, String) -> Void = { _, _ in }
     public var report: ([String: Any]) -> Void = { _ in }
@@ -477,7 +477,7 @@ public final class ChatGoals {
         kick(chat)
     }
 
-    public func turnFailed(chat: String, error: Error) {
+    public func turnFailed(chat: String, error: any Error) {
         guard goal(chat: chat)?.status == .active else {
             return
         }

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum StrictJSON {
     public struct Failure: Error, Equatable {

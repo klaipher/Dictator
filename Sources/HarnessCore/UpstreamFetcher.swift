@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
     public enum Mode {
@@ -11,12 +11,12 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
 
     private let writer: SocketWriter
     private let mode: Mode
-    private var transportFailure: ((Error) -> (status: Int, body: [String: Any]))?
+    private var transportFailure: ((any Error) -> (status: Int, body: [String: Any]))?
     private let done = DispatchSemaphore(value: 0)
     private var status = 0
     private var buffer = Data()
     private var bytes = 0
-    private var failure: Error?
+    private var failure: any Error?
     private var errorBody = Data()
     private var headers: [(String, String)] = []
     private let started = Date()
@@ -36,7 +36,7 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
     public struct Result {
         public let status: Int
         public let bytes: Int
-        public let error: Error?
+        public let error: any Error?
         public var errorText: String? = nil
         public var firstByte: TimeInterval? = nil
         public var stalled = false
@@ -45,7 +45,7 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
         public var turnState: String? = nil
     }
 
-    public static func fetch(_ request: URLRequest, writer: SocketWriter, mode: Mode, firstByteTimeout: TimeInterval? = nil, idleTimeout: TimeInterval? = nil, transportFailure: ((Error) -> (status: Int, body: [String: Any]))? = nil) -> Result {
+    public static func fetch(_ request: URLRequest, writer: SocketWriter, mode: Mode, firstByteTimeout: TimeInterval? = nil, idleTimeout: TimeInterval? = nil, transportFailure: ((any Error) -> (status: Int, body: [String: Any]))? = nil) -> Result {
         let fetcher = UpstreamFetcher(writer: writer, mode: mode)
         fetcher.transportFailure = transportFailure
         var request = request
@@ -217,7 +217,7 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
         }
     }
 
-    static func cutOffEvent(headers: [(String, String)], error: Error) -> Data? {
+    static func cutOffEvent(headers: [(String, String)], error: any Error) -> Data? {
         guard headers.contains(where: { $0.0.lowercased() == "content-type" && $0.1.lowercased().contains("text/event-stream") }) else {
             return nil
         }
@@ -228,7 +228,7 @@ public final class UpstreamFetcher: NSObject, URLSessionDataDelegate {
         return Data("data: ".utf8) + json + Data("\n\n".utf8)
     }
 
-    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
         failure = error
         lock.lock()
         let stalled = self.stalled || hungUp

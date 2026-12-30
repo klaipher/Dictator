@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentArchiveSettings: Equatable {
     public var autoArchiveNonContacts: Bool

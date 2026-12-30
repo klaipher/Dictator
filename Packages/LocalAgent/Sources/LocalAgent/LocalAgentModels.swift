@@ -1,5 +1,5 @@
 import Foundation
-import LockdownMode
+public import LockdownMode
 
 public struct LocalAgentChat: Equatable, Sendable {
     public enum Kind: String, Sendable {

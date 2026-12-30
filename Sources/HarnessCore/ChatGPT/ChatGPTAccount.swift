@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import CryptoKit
 import Security
 
@@ -202,7 +202,7 @@ public final class ChatGPTAccount {
     public static let callbackPath = "/auth/callback"
     public static let terminalRefreshErrors: Set<String> = ["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]
 
-    private let store: ChatGPTCredentialStore
+    private let store: any ChatGPTCredentialStore
     private let fetch: Fetch
     private let journal: Journal?
     private let lock = NSLock()
@@ -216,7 +216,7 @@ public final class ChatGPTAccount {
 
     public static let renewalBackoff: TimeInterval = 60
 
-    public init(store: ChatGPTCredentialStore, journal: Journal? = nil, fetch: Fetch? = nil, now: @escaping () -> Date = Date.init) {
+    public init(store: any ChatGPTCredentialStore, journal: Journal? = nil, fetch: Fetch? = nil, now: @escaping () -> Date = Date.init) {
         self.store = store
         self.journal = journal
         self.fetch = fetch ?? LLMKeyValidator.urlSessionFetch

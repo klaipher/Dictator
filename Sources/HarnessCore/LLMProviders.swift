@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct LLMProvider: Equatable, Sendable {
     public let id: String
@@ -88,7 +88,7 @@ public struct CustomLLMEndpoint: Codable, Equatable, Sendable {
         self.sendsEffort = sendsEffort
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
         name = try values.decode(String.self, forKey: .name)

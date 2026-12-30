@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Darwin
 
 public struct VMStorageInfo: Equatable {

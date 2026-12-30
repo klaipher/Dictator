@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct HTTPRequest {
     public var method: String
@@ -100,13 +100,13 @@ public final class DataSource: ByteSource {
 }
 
 public final class HTTPRequestReader {
-    private let source: ByteSource
+    private let source: any ByteSource
     private var buffer: [UInt8] = []
     private var scratch: [UInt8] = []
     private let maxHeaderBytes = 64 * 1024
     private let maxBodyBytes = 64 * 1024 * 1024
 
-    public init(source: ByteSource) {
+    public init(source: any ByteSource) {
         self.source = source
     }
 

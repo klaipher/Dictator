@@ -69,7 +69,7 @@ final class EventKitReminderStore: MacReminderStore {
         }
     }
 
-    func requestAccess(_ completion: @escaping (Error?) -> Void) {
+    func requestAccess(_ completion: @escaping (any Error?) -> Void) {
         queue.async { self.store.requestFullAccessToReminders { _, error in completion(error) } }
     }
 

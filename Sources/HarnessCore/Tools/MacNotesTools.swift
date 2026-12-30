@@ -2,8 +2,8 @@ import Foundation
 
 struct MacNotesTools: MacAppService {
     let plugin = MacAppPlugin.notes
-    let store: MacNoteStore
-    var permission: MacAppPermission { store }
+    let store: any MacNoteStore
+    var permission: any MacAppPermission { store }
     let tools: [MacAppTool] = [
         MacAppTool("notes_list_folders", "List Notes folders and IDs. Continue with nextPageToken.", .read, ["page_token": .text(12)]),
         MacAppTool("notes_search", "Search titles and plain text. Protected notes are unavailable. Continue with nextPageToken even when a page has no matches.", .read, ["text": .text(512), "page_token": .text(12)], required: ["text"]),

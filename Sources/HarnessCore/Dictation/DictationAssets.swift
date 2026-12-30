@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Speech
 
 @available(macOS 26.0, *)
@@ -7,7 +7,7 @@ public actor DictationAssets {
     public static let progressInterval: UInt64 = 1_000_000_000
 
     private enum State {
-        case acquiring(Int, Task<Void, Error>, Int)
+        case acquiring(Int, Task<Void, any Error>, Int)
         case reserved(Int)
         case releasing(Int, Task<Void, Never>)
     }
@@ -18,7 +18,7 @@ public actor DictationAssets {
     public init() {
     }
 
-    public static func readiness(_ kind: DictationEngineKind, locale: Locale) async -> DictationEngineReadiness {
+    @concurrent public static func readiness(_ kind: DictationEngineKind, locale: Locale) async -> DictationEngineReadiness {
         guard AppleAnalyzerRecognizer.isAvailable(kind) else {
             return .unsupported(DictationEnginePlan.appleUnavailable)
         }
@@ -110,7 +110,7 @@ public actor DictationAssets {
         }
     }
 
-    private func finishAcquisition(_ acquisition: Task<Void, Error>, generation current: Int, key: String) async throws {
+    private func finishAcquisition(_ acquisition: Task<Void, any Error>, generation current: Int, key: String) async throws {
         do {
             try await acquisition.value
             if case .acquiring(let generation, _, let references) = states[key], generation == current {

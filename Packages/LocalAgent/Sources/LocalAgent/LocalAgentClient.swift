@@ -1,6 +1,7 @@
-import Foundation
-import IdentifiedEquatable
+public import Foundation
+public import IdentifiedEquatable
 import Localization
+import CoreGraphics
 
 public enum LocalAgentError: Error, Equatable {
     case unavailable

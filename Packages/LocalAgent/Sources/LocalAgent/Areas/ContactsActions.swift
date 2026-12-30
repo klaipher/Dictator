@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentContactsEnvironment: AnyObject {
     func addContact(_ user: LocalAgentChat, firstName: String, lastName: String, phone: String?) -> String?

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import LoomWidgetKit
 
 public struct BackgroundTask: Equatable, Codable {
@@ -1122,7 +1122,7 @@ public final class BackgroundTasks {
         return ["type": "status", "text": CoreL10n.tr("backgroundTasks.resumed.after.a.restart.attempt", CoreL10n.argument(task.attempts)), "reset": true]
     }
 
-    private func work(_ task: BackgroundTask, link: AgentLink, text: String) -> Result<String, Error> {
+    private func work(_ task: BackgroundTask, link: AgentLink, text: String) -> Result<String, any Error> {
         let report = self.report
         return Result {
             try link.runDetached(key: BackgroundTasks.runKey(task), text: text, timeout: BackgroundTasks.timeout, cancelKey: BackgroundTasks.runKey(task), lane: task.lane.flatMap(AgentLane.init), onText: { [weak self] chunk in

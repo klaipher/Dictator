@@ -1,5 +1,5 @@
 import Foundation
-import Postbox
+public import Postbox
 import TelegramCore
 
 public extension AIAssistantProtectedChat {

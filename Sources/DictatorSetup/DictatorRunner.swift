@@ -1,7 +1,7 @@
-import Foundation
+public import Foundation
 
 public struct DictatorRunner {
-    public var transport: DictatorTransport
+    public var transport: any DictatorTransport
     public var print: (String) -> Void
     public var printError: (String) -> Void
     public var readInput: () -> String
@@ -10,7 +10,7 @@ public struct DictatorRunner {
     public var serveMCP: () -> Void
     public var executable: String
 
-    public init(transport: DictatorTransport, print: @escaping (String) -> Void, printError: @escaping (String) -> Void, readInput: @escaping () -> String, environment: [String: String], launch: @escaping (Int) -> Bool, serveMCP: @escaping () -> Void, executable: String) {
+    public init(transport: any DictatorTransport, print: @escaping (String) -> Void, printError: @escaping (String) -> Void, readInput: @escaping () -> String, environment: [String: String], launch: @escaping (Int) -> Bool, serveMCP: @escaping () -> Void, executable: String) {
         self.transport = transport
         self.print = print
         self.printError = printError
@@ -101,7 +101,7 @@ public struct DictatorRunner {
         return String(decoding: data, as: UTF8.self)
     }
 
-    public static func waitForDictator(_ transport: DictatorTransport, timeout: Int, open: () -> Bool) -> Bool {
+    public static func waitForDictator(_ transport: any DictatorTransport, timeout: Int, open: () -> Bool) -> Bool {
         if (try? transport.send(method: "GET", path: "/v1/status", json: nil))?.status == 200 {
             return true
         }

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum TelegramIntent: Equatable {
     case lastMessages(chat: String, count: Int)

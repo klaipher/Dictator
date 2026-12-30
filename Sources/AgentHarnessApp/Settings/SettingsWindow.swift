@@ -4,6 +4,7 @@ import Combine
 import HarnessCore
 import Observation
 import QuartzCore
+import LoomUI
 
 private final class SettingsToastCloseButton: NSButton {
     private var tracking: NSTrackingArea?

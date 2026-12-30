@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct HarnessIntegration: Codable, Equatable, Sendable {
     public struct Secret: Codable, Equatable, Sendable {

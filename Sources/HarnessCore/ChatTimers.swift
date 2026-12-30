@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct ChatTimer: Codable, Equatable {
     public let id: Int
@@ -57,7 +57,7 @@ public final class ChatTimers {
     private let queue = DispatchQueue(label: "harness.timers")
     private var items: [ChatTimer] = []
     private let ids: IdCounter
-    private var sources: [Int: DispatchSourceTimer] = [:]
+    private var sources: [Int: any DispatchSourceTimer] = [:]
     private var firstTry: [Int: Date] = [:]
     private var started = false
     public var postLater: ((_ chat: String, _ text: String) -> Void)?

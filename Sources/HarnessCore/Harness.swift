@@ -1,5 +1,6 @@
-import Foundation
+public import Foundation
 import Security
+import EventKit
 
 public enum HarnessPhase: String {
     case notProvisioned
@@ -65,7 +66,7 @@ public final class Harness {
     var remoteListener: RemoteProxyListener?
     var remoteTunnel: SSHTunnelSupervisor?
     var remoteAgentSocketOverride: String?
-    var remoteStopCompletion: ((Result<Void, Error>) -> Void)?
+    var remoteStopCompletion: ((Result<Void, any Error>) -> Void)?
     var remoteBooted = false
     var phaseValue: HarnessPhase
     private var detailValue = ""
@@ -86,7 +87,7 @@ public final class Harness {
     private var sharedControlStarted = false
     private var sharedControlDesired = false
     private var sharedControlFailed = false
-    private var signalSources: [DispatchSourceSignal] = []
+    private var signalSources: [any DispatchSourceSignal] = []
     public var handlesSignals = true
     public var confirmMacScript: (MacConfirmation) -> Bool = { _ in false }
     public let injectionGuard = InjectionGuard()
@@ -114,7 +115,7 @@ public final class Harness {
 
     public func macAppStatus(_ plugin: MacAppPlugin) -> MacAppStatus { macApps[plugin]?.status ?? .disconnected }
 
-    public func connectMacApp(_ plugin: MacAppPlugin, completion: @escaping (Error?) -> Void) {
+    public func connectMacApp(_ plugin: MacAppPlugin, completion: @escaping (any Error?) -> Void) {
         guard let service = macApps[plugin]?.service else { completion(HarnessFailure(plugin.connectMessage)); return }
         if plugin == .notes {
             service.permission.requestAccess { error in
@@ -308,7 +309,7 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore()), MacNotesTools(store: AppleEventNoteStore())]
+        let nativeServices: [any MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore()), MacNotesTools(store: AppleEventNoteStore())]
         let calendarStore = EventKitCalendarStore()
         integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in
             guard let permission = nativeServices.first(where: { $0.plugin == plugin })?.permission else { return false }
@@ -1350,11 +1351,11 @@ public final class Harness {
         }
     }
 
-    static func runFailure(_ error: Error, link: AgentLink?) -> HarnessFailure {
+    static func runFailure(_ error: any Error, link: AgentLink?) -> HarnessFailure {
         return HarnessFailure((error as? AgentLinkError)?.description ?? "\(error)", retryable: agentWasDown(error, link: link))
     }
 
-    static func agentWasDown(_ error: Error, link: AgentLink?, updatesReadiness: Bool = true) -> Bool {
+    static func agentWasDown(_ error: any Error, link: AgentLink?, updatesReadiness: Bool = true) -> Bool {
         switch error as? AgentLinkError {
         case .notConnected?, .agentNotReady?:
             return true

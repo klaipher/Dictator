@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct ReasoningLevel: Codable, Equatable {
     public let id: String

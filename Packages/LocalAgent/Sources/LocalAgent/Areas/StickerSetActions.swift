@@ -5,6 +5,7 @@ import ImageIO
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentOwnStickerSet: Equatable {
     public let title: String

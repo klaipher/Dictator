@@ -1,4 +1,4 @@
-import CoreGraphics
+public import CoreGraphics
 import Foundation
 
 public struct DictationRGB: Equatable, Sendable {

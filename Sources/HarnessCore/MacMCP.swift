@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct MacMCPServer: Codable, Equatable, Sendable {
     public var id: String
@@ -420,7 +420,7 @@ public final class MacMCPServers {
     public var caller: () -> (id: String, title: String?)? = { nil }
     public var requestAccessibility: () -> Bool = { false }
     private var stored = Stored()
-    private var clients: [String: MCPConnection] = [:]
+    private var clients: [String: any MCPConnection] = [:]
     private var startFailures: [String: (count: Int, at: Date, error: String)] = [:]
     private var generations: [String: Int] = [:]
     private var epoch = 0
@@ -661,7 +661,7 @@ public final class MacMCPServers {
         return min(600, 15 * pow(2, Double(max(0, failures - 1))))
     }
 
-    private func client(for requested: MacMCPServer) throws -> MCPConnection {
+    private func client(for requested: MacMCPServer) throws -> any MCPConnection {
         lock.lock()
         if let existing = clients[requested.id], existing.isRunning {
             lock.unlock()
@@ -680,7 +680,7 @@ public final class MacMCPServers {
             }
         }
         lock.unlock()
-        let client: MCPConnection
+        let client: any MCPConnection
         if server.isRemote, let link = server.url.flatMap(URL.init(string:)) {
             if let issue = server.environmentIssue {
                 journal.log("mcp", "\(server.id) refused to start: \(issue.message)")
@@ -710,7 +710,7 @@ public final class MacMCPServers {
             let detail = client.lastError
             client.stop()
             journal.log("mcp", "\(server.id) failed to start: \(error)")
-            let failure: Error
+            let failure: any Error
             if !detail.isEmpty, "\(error)".range(of: detail.suffix(60)) == nil {
                 failure = HarnessFailure("\(error) (\(detail.suffix(300)))")
             } else {
@@ -1011,7 +1011,7 @@ public final class MacMCPServers {
         }
     }
 
-    private func callApproving(_ client: MCPConnection, server: MacMCPServer, tool: String, arguments: [String: Any]) throws -> (text: String, isError: Bool) {
+    private func callApproving(_ client: any MCPConnection, server: MacMCPServer, tool: String, arguments: [String: Any]) throws -> (text: String, isError: Bool) {
         guard XcodeAutopilot.handles(server), tool != XcodeAutopilot.openTool else {
             return try client.call(tool: tool, arguments: arguments)
         }

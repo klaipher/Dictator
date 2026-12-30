@@ -47,7 +47,7 @@ public final class DuckRenderHost {
     private static var current: DuckRenderHost?
     private static let currentLock = NSLock()
 
-    private let load: () -> DuckFrameDrawing?
+    private let load: () -> any DuckFrameDrawing?
     private let modelStamp: () -> String?
     private let now: () -> TimeInterval
     private let refusal: (Int32) -> String?
@@ -58,16 +58,16 @@ public final class DuckRenderHost {
     private var clients: Set<Int32> = []
     private var stopped = false
     private let renderLock = NSLock()
-    private var engine: DuckFrameDrawing?
+    private var engine: any DuckFrameDrawing?
     private var lastUse: TimeInterval = 0
-    private var releaseTimer: DispatchSourceTimer?
+    private var releaseTimer: any DispatchSourceTimer?
     private let timerQueue = DispatchQueue(label: "duck-render-host.idle", qos: .utility)
     private var loadCount = 0
     private var releaseCount = 0
     private var renderStopped = false
     private var loadFailure: (stamp: String, failures: Int, retryAt: TimeInterval)?
 
-    init(load: @escaping () -> DuckFrameDrawing?, modelStamp: @escaping () -> String?, refusal: @escaping (Int32) -> String? = { _ in nil }, log: @escaping (String) -> Void = { _ in }, idleRelease: TimeInterval = DuckRenderHost.idleRelease, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    init(load: @escaping () -> any DuckFrameDrawing?, modelStamp: @escaping () -> String?, refusal: @escaping (Int32) -> String? = { _ in nil }, log: @escaping (String) -> Void = { _ in }, idleRelease: TimeInterval = DuckRenderHost.idleRelease, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.load = load
         self.modelStamp = modelStamp
         self.now = now

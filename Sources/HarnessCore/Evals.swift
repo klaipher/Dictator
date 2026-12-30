@@ -1,7 +1,7 @@
 import CoreGraphics
 import CoreText
 import Darwin
-import Foundation
+public import Foundation
 import ImageIO
 
 public enum EvalChats {

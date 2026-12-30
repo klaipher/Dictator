@@ -17,7 +17,7 @@ public struct AgentAvatar: Codable, Equatable {
         case shape
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try? decoder.container(keyedBy: CodingKeys.self)
         emoji = (try? container?.decodeIfPresent(String.self, forKey: .emoji)).flatMap { $0 } ?? ""
         palette = min(max((try? container?.decodeIfPresent(Int.self, forKey: .palette)).flatMap { $0 } ?? 0, 0), AgentAvatar.palettes - 1)

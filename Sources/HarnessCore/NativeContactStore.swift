@@ -78,8 +78,8 @@ protocol MacContactStore: MacAppPermission {
 final class NativeContactStore: MacContactStore {
     private let queue = DispatchQueue(label: "Dictator.Contacts", qos: .userInitiated)
     private lazy var store = CNContactStore()
-    private let searchKeys = [CNContactIdentifierKey, CNContactGivenNameKey, CNContactMiddleNameKey, CNContactFamilyNameKey, CNContactNamePrefixKey, CNContactNameSuffixKey, CNContactNicknameKey, CNContactOrganizationNameKey, CNContactJobTitleKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey] as [CNKeyDescriptor]
-    private var keys: [CNKeyDescriptor] { searchKeys + ([CNContactPostalAddressesKey, CNContactBirthdayKey] as [CNKeyDescriptor]) }
+    private let searchKeys = [CNContactIdentifierKey, CNContactGivenNameKey, CNContactMiddleNameKey, CNContactFamilyNameKey, CNContactNamePrefixKey, CNContactNameSuffixKey, CNContactNicknameKey, CNContactOrganizationNameKey, CNContactJobTitleKey, CNContactPhoneNumbersKey, CNContactEmailAddressesKey] as [any CNKeyDescriptor]
+    private var keys: [any CNKeyDescriptor] { searchKeys + ([CNContactPostalAddressesKey, CNContactBirthdayKey] as [any CNKeyDescriptor]) }
 
     var access: MacAppAccess {
         switch CNContactStore.authorizationStatus(for: .contacts) {
@@ -89,7 +89,7 @@ final class NativeContactStore: MacContactStore {
         }
     }
 
-    func requestAccess(_ completion: @escaping (Error?) -> Void) {
+    func requestAccess(_ completion: @escaping (any Error?) -> Void) {
         queue.async { self.store.requestAccess(for: .contacts) { _, error in completion(error) } }
     }
 

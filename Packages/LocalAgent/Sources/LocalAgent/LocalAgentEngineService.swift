@@ -395,7 +395,7 @@ extension TelegramAgentEnvironment {
         return wait(signal, timeout: 30).flatMap { $0 }
     }
 
-    func enqueue(_ media: Media, text: String = "", to chat: LocalAgentChat, topic: Int64?) -> Bool {
+    func enqueue(_ media: any Media, text: String = "", to chat: LocalAgentChat, topic: Int64?) -> Bool {
         guard let peerId = peerId(chat) else {
             return false
         }
@@ -472,7 +472,7 @@ extension TelegramAgentEnvironment {
         guard let message = loadMessage(id, in: chat) else {
             return .failure(.failed(L.localAgent.engineServiceMessageNotFound))
         }
-        var target: (media: Media, resource: MediaResource, name: String, kind: LocalAgentFile.Kind, mime: String?, size: Int64?)?
+        var target: (media: any Media, resource: any MediaResource, name: String, kind: LocalAgentFile.Kind, mime: String?, size: Int64?)?
         for media in message.media {
             if let image = media as? TelegramMediaImage, let representation = largestImageRepresentation(image.representations) {
                 target = (image, representation.resource, "photo-\(id).jpg", .photo, "image/jpeg", representation.resource.size)

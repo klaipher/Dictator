@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class Journal {
     public static let maxBytes: UInt64 = 5 * 1024 * 1024

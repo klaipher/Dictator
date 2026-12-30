@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct TelegramBotAsk: Equatable {
     public var kind: String

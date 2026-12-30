@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct MacRenderOptions: Equatable {
     public var engine = "cycles"

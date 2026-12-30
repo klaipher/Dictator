@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct DiagnosticsBundle {
     public static let maximumReports = 10

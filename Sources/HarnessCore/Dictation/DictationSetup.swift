@@ -1,7 +1,7 @@
 import ApplicationServices
-import AVFoundation
+public import AVFoundation
 import Foundation
-import Speech
+public import Speech
 
 extension DictationPermissionState {
     public static func microphone(_ status: AVAuthorizationStatus) -> DictationPermissionState {

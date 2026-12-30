@@ -2,7 +2,7 @@ import Foundation
 import Localization
 import Postbox
 import SwiftSignalKit
-import TelegramCore
+public import TelegramCore
 import HiddenChats
 import TelegramContext
 import struct Synchronization.Mutex
@@ -337,7 +337,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         return LocalAgentMessage(id: message.id.id, date: message.timestamp, from: outgoing ? "me" : (message.author?.debugDisplayTitle ?? chatTitle), outgoing: outgoing, text: TelegramAgentEnvironment.describe(message), details: TelegramAgentEnvironment.details(message))
     }
 
-    func chat(from peer: Peer, unread: Int32?) -> LocalAgentChat {
+    func chat(from peer: any Peer, unread: Int32?) -> LocalAgentChat {
         let kind: LocalAgentChat.Kind
         if peer.id == context.peerId {
             kind = .saved
@@ -356,11 +356,11 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         return LocalAgentChat(id: String(peer.id.toInt64()), title: title, kind: kind, username: peer.addressName, unread: unread)
     }
 
-    func chat(from peer: Peer) -> LocalAgentChat {
+    func chat(from peer: any Peer) -> LocalAgentChat {
         return chat(from: peer, unread: unreadCounts([peer.id])[peer.id] ?? 0)
     }
 
-    func chats(from peers: [Peer]) -> [LocalAgentChat] {
+    func chats(from peers: [any Peer]) -> [LocalAgentChat] {
         let peers = peers.filter { agentCanSee($0.id) }
         let unread = unreadCounts(peers.map { $0.id })
         return peers.map { chat(from: $0, unread: unread[$0.id] ?? 0) }
@@ -414,7 +414,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
                 return nil
             }
             let postbox = context.account.postbox
-            let peer = wait(postbox.transaction { transaction -> Peer? in
+            let peer = wait(postbox.transaction { transaction -> any Peer? in
                 return transaction.getPeer(peerId)
             })
             return peer.flatMap { $0 }.map { chat(from: $0) }
@@ -977,7 +977,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
                 return LocalAgentPerson(chat: self.chat(from: item.peer._asPeer(), unread: nil), lastSeen: TelegramAgentEnvironment.lastSeen(item.presences[item.peer.id].map(EnginePeer.Presence.init)), role: role)
             }
         }
-        let members = wait(context.account.postbox.transaction { transaction -> [(Peer, String?, PeerPresence?)] in
+        let members = wait(context.account.postbox.transaction { transaction -> [(any Peer, String?, any PeerPresence?)] in
             guard let data = transaction.getPeerCachedData(peerId: peerId) as? CachedGroupData, let participants = data.participants else {
                 return []
             }
@@ -1137,7 +1137,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
     }
 
     private func posts(_ entries: [EngineFeedEntry]) -> [LocalAgentPost] {
-        let resolved = wait(context.account.postbox.transaction { transaction -> [(Peer, [Message])] in
+        let resolved = wait(context.account.postbox.transaction { transaction -> [(any Peer, [Message])] in
             return entries.compactMap { entry in
                 guard let peer = transaction.getPeer(entry.peerId) else {
                     return nil
@@ -1264,7 +1264,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         }
         let replyTo = (options.replyTo ?? options.topic.flatMap { $0 > 1 ? Int32(clamping: $0) : nil }).map { EngineMessageReplySubject(messageId: messageId($0, in: peerId), quote: quote, innerSubject: nil) }
         if options.effect != nil || options.noLinkPreview {
-            var attributes: [MessageAttribute] = []
+            var attributes: [any MessageAttribute] = []
             if let effect = options.effect {
                 guard let id = availableEffects()?.first(where: { LocalAgentActionDispatcher.sameEmoji($0.emoticon, effect) })?.id else {
                     return false
@@ -1321,7 +1321,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         guard let sourceId = peerId(source), let targetId = peerId(target) else {
             return false
         }
-        var attributes: [MessageAttribute] = []
+        var attributes: [any MessageAttribute] = []
         if hideNames || hideCaptions {
             attributes.append(ForwardOptionsMessageAttribute(hideNames: hideNames, hideCaptions: hideCaptions))
         }

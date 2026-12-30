@@ -2,8 +2,8 @@ import Foundation
 
 struct MacReminderTools: MacAppService {
     let plugin = MacAppPlugin.reminders
-    let store: MacReminderStore
-    var permission: MacAppPermission { store }
+    let store: any MacReminderStore
+    var permission: any MacAppPermission { store }
 
     let tools: [MacAppTool] = {
         let id = MacToolField.text(1024)

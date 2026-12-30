@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import HarnessCore
+import os
 
 enum DictationRouteHandler {
     static let feedLock = NSLock()

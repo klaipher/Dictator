@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 @testable import AgentHarnessApp
+import LoomUI
 
 @MainActor
 final class SettingsScaleTests: XCTestCase {

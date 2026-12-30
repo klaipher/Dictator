@@ -421,7 +421,7 @@ final class AgentBridgeTests: XCTestCase {
         hermes.hang = true
         let progressed = expectation(description: "progress")
         let finished = expectation(description: "finished")
-        var outcome: Error?
+        var outcome: any Error?
         DispatchQueue.global().async {
             do {
                 _ = try link.message(chat: "42", text: "long job", onDelta: { _ in }, onProgress: { _ in progressed.fulfill() })

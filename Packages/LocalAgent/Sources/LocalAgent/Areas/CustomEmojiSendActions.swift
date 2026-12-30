@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentCustomEmoji: Equatable {
     public let fileId: Int64
@@ -143,7 +144,7 @@ extension TelegramAgentEnvironment {
         let reference = StickerPackReference.id(id: info.id.id, accessHash: info.accessHash)
         var message = text.isEmpty ? "" : text + " "
         var entities: [MessageTextEntity] = []
-        var inlineStickers: [MediaId: Media] = [:]
+        var inlineStickers: [MediaId: any Media] = [:]
         for item in emoji {
             let start = message.utf16.count
             message += item.alt

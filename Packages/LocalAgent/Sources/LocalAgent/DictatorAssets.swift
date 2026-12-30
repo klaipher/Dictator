@@ -1,9 +1,9 @@
 import CryptoKit
-import Foundation
+public import Foundation
 import Network
-import Postbox
-import SwiftSignalKit
-import TelegramCore
+public import Postbox
+public import SwiftSignalKit
+public import TelegramCore
 import struct Synchronization.Mutex
 
 public struct DictatorAssetFile: Equatable {

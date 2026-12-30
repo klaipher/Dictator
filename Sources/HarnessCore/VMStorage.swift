@@ -1,5 +1,5 @@
 import Darwin
-import Foundation
+public import Foundation
 
 public final class HarnessStorageLocation: @unchecked Sendable {
     private let lock = NSLock()

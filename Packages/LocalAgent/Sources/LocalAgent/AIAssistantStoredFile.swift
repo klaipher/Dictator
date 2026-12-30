@@ -21,7 +21,7 @@ struct AIAssistantLossyArray<Element: Decodable>: Decodable {
     let elements: [Element]
     let dropped: Int
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         var container = try decoder.unkeyedContainer()
         var elements: [Element] = []
         var dropped = 0

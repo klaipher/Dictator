@@ -2,6 +2,7 @@ import XCTest
 import Postbox
 import TelegramCore
 @testable import LocalAgent
+import SwiftSignalKit
 
 final class AIAssistantMarkdownTests: LocalAgentTestCase {
     func testLongChatsOpenWithTheLatestPageAndLoadOlderPages() {

@@ -551,7 +551,7 @@ final class PairingTests: XCTestCase {
         harness.storageVolume = { _ in
             VMStorage.Volume(format: "apfs", sparse: true, maximumFileSize: .max, caseSensitive: false, writable: true, freeBytes: 3 << 30)
         }
-        var result: Result<Void, Error>?
+        var result: Result<Void, any Error>?
         harness.provision(force: false) { result = $0 }
         XCTAssertThrowsError(try XCTUnwrap(result).get()) { error in
             XCTAssertTrue(HarnessMessage.diagnostic(error).contains("free"))
@@ -1242,7 +1242,7 @@ final class VMServerTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion]).write(to: harness.paths.imageInfo)
         try FileManager.default.createDirectory(at: harness.paths.machineIdentifier, withIntermediateDirectories: true)
         let done = expectation(description: "install ends")
-        var result: Result<Void, Error>?
+        var result: Result<Void, any Error>?
         harness.installPlugin(id: HarnessPlugins.toolboxId) {
             result = $0
             done.fulfill()
@@ -1271,7 +1271,7 @@ final class VMServerTests: XCTestCase {
         try Data(crashed.utf8).write(to: harness.paths.runningMarker)
         for attempt in 1 ... 3 {
             let done = expectation(description: "start \(attempt) ends")
-            var result: Result<Void, Error>?
+            var result: Result<Void, any Error>?
             harness.run(fresh: false) {
                 result = $0
                 done.fulfill()

@@ -38,11 +38,11 @@ protocol CalendarToolBackend {
 }
 
 public final class MacCalendarTools: CalendarToolBackend {
-    private let store: MacCalendarStore
+    private let store: any MacCalendarStore
     private let enabledAt: () -> Date?
     private let confirm: (MacConfirmation) -> Bool
 
-    init(store: MacCalendarStore, enabledAt: @escaping () -> Date?, confirm: @escaping (MacConfirmation) -> Bool) {
+    init(store: any MacCalendarStore, enabledAt: @escaping () -> Date?, confirm: @escaping (MacConfirmation) -> Bool) {
         self.store = store
         self.enabledAt = enabledAt
         self.confirm = confirm
@@ -64,7 +64,7 @@ public final class MacCalendarTools: CalendarToolBackend {
 
     var connected: Bool { enabledAt() != nil && store.access == .fullAccess }
 
-    func requestAccess(_ completion: @escaping (Error?) -> Void) {
+    func requestAccess(_ completion: @escaping (any Error?) -> Void) {
         if store.access == .fullAccess { completion(nil) } else { store.requestFullAccess(completion) }
     }
 

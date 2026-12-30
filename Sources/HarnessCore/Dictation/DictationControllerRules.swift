@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct DictationSettingsDelta: Equatable, Sendable {
     public var enabled = false

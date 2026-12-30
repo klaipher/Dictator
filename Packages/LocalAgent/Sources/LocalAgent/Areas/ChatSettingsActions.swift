@@ -256,7 +256,7 @@ extension TelegramAgentEnvironment {
         guard let peerId = peerId(chat) else {
             return nil
         }
-        guard let loaded = wait(context.account.postbox.transaction { transaction -> (Peer?, CachedPeerData?, TelegramPeerNotificationSettings?) in
+        guard let loaded = wait(context.account.postbox.transaction { transaction -> (any Peer?, any CachedPeerData?, TelegramPeerNotificationSettings?) in
             (transaction.getPeer(peerId), transaction.getPeerCachedData(peerId: peerId), transaction.getPeerNotificationSettings(id: peerId) as? TelegramPeerNotificationSettings)
         }), let peer = loaded.0 else {
             return nil

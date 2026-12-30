@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum UnixSocketClient {
     public static func connect(path: String) throws -> Int32 {

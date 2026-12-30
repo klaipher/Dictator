@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentFolderOrderEnvironment: AnyObject {
     func reorderFolders(_ ids: [Int32]) -> Bool

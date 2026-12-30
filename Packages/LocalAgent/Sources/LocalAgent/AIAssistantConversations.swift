@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Localization
 
 public struct AIAssistantConversation: Codable, Equatable {
@@ -44,7 +44,7 @@ public struct AIAssistantConversation: Codable, Equatable {
         case id, title, project, pinned, created, updated, agent, unread, peer, group, chatList, preview, groupCreated, chatListPinned
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(Int32.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
@@ -149,7 +149,7 @@ public final class AIAssistantConversations {
             case reserved
         }
 
-        init(from decoder: Decoder) throws {
+        init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let list = try container.decode(AIAssistantLossyArray<AIAssistantConversation>.self, forKey: .conversations)
             var dropped = list.dropped

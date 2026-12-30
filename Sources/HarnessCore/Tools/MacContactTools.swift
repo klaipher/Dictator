@@ -2,8 +2,8 @@ import Foundation
 
 struct MacContactTools: MacAppService {
     let plugin = MacAppPlugin.contacts
-    let store: MacContactStore
-    var permission: MacAppPermission { store }
+    let store: any MacContactStore
+    var permission: any MacAppPermission { store }
 
     let tools: [MacAppTool] = {
         let id = MacToolField.text(1024)

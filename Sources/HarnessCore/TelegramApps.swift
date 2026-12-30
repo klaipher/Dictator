@@ -1,5 +1,5 @@
 import CoreServices
-import Foundation
+public import Foundation
 
 public struct TelegramApp: Equatable {
     public let url: URL

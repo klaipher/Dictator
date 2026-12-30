@@ -1576,7 +1576,7 @@ private final class HomeHeroBrainView: NSView {
     private var busy = false
     private var ready = false
     private var working = false
-    private var occlusionObserver: NSObjectProtocol?
+    private var occlusionObserver: any NSObjectProtocol?
 
     init(onBurst: @escaping () -> Void) {
         self.onBurst = onBurst

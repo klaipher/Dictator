@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Localization
 import TelegramContext
 import struct Synchronization.Mutex

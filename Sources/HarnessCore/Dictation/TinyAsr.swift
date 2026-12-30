@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct TinyAsrInfo: Equatable, Sendable {
     public var commit: String
@@ -395,7 +395,7 @@ public final class TinyAsrRecognizer: DictationRecognizer, @unchecked Sendable {
         min(maximumTimeout, max(minimumTimeout, seconds * 0.5))
     }
 
-    public func prepare(locale: Locale) async throws {
+    @concurrent public func prepare(locale: Locale) async throws {
         guard let code = TinyAsrRecognizer.language(for: locale, among: languages) else {
             throw DictationRecognitionError.unavailable(TinyAsrRecognizer.noModel)
         }
@@ -458,7 +458,7 @@ public final class TinyAsrRecognizer: DictationRecognizer, @unchecked Sendable {
         }
     }
 
-    public func finish() async throws -> String {
+    @concurrent public func finish() async throws -> String {
         let answer: (result: Result<String, HarnessFailure>, cut: String?)? = await withCheckedContinuation { continuation in
             work.async { [self] in
                 let (stream, seconds) = lock.withLock { (self.stream, self.seconds) }
@@ -487,7 +487,7 @@ public final class TinyAsrRecognizer: DictationRecognizer, @unchecked Sendable {
         }
     }
 
-    public func cancel() async {
+    @concurrent public func cancel() async {
         let stream = lock.withLock { () -> TinyAsrStream? in
             generation += 1
             defer { self.stream = nil }

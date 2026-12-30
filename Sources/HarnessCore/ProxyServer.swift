@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public final class ProxyServer {
     private let config: HarnessConfig
@@ -97,7 +97,7 @@ public final class ProxyServer {
     var macApps: [MacAppPlugin: MacAppTools] = [:]
     var macCalendar: MacCalendarTools?
 
-    var activeCalendar: CalendarToolBackend? {
+    var activeCalendar: any CalendarToolBackend? {
         if let macCalendar, macCalendar.connected, integrations?.preferGoogleCalendar != true { return macCalendar }
         if let calendarTools, calendarTools.connected { return calendarTools }
         return macCalendar

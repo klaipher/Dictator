@@ -22,8 +22,8 @@ final class StopBeforeSendTests: XCTestCase {
         let holderDone = DispatchSemaphore(value: 0)
         let queuedDone = DispatchSemaphore(value: 0)
         let queued = DispatchSemaphore(value: 0)
-        var holder: Result<AgentReply, Error>?
-        var user: Result<AgentReply, Error>?
+        var holder: Result<AgentReply, any Error>?
+        var user: Result<AgentReply, any Error>?
         Thread {
             holder = Result { try link.message(chat: "7", text: "goal step", onDelta: { _ in }) }
             holderDone.signal()
@@ -56,7 +56,7 @@ final class StopBeforeSendTests: XCTestCase {
         let holderDone = DispatchSemaphore(value: 0)
         let queuedDone = DispatchSemaphore(value: 0)
         let queued = DispatchSemaphore(value: 0)
-        var user: Result<AgentReply, Error>?
+        var user: Result<AgentReply, any Error>?
         Thread {
             _ = try? link.message(chat: "7", text: "goal step", onDelta: { _ in })
             holderDone.signal()
@@ -88,7 +88,7 @@ final class StopBeforeSendTests: XCTestCase {
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
         let done = DispatchSemaphore(value: 0)
-        var outcome: Result<AgentReply, Error>?
+        var outcome: Result<AgentReply, any Error>?
         Thread {
             outcome = Result { try link.message(chat: "7", text: "draw me a picture") }
             done.signal()
@@ -115,7 +115,7 @@ final class StopBeforeSendTests: XCTestCase {
         }
         XCTAssertFalse(link.cancel(chat: "42"), "nothing to stop yet")
         let finished = expectation(description: "turn ended")
-        var outcome: Error?
+        var outcome: any Error?
         DispatchQueue.global().async {
             do {
                 _ = try link.message(chat: "42", text: "write the report")

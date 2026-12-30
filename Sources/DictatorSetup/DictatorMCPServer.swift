@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class DictatorMCPServer {
     public static let protocolVersions = ["2024-11-05", "2025-03-26", "2025-06-18"]
@@ -15,13 +15,13 @@ public final class DictatorMCPServer {
         let body: ([String: Any]) -> [String: Any]
     }
 
-    private let transport: DictatorTransport
+    private let transport: any DictatorTransport
     private let launch: (Int) -> Bool
     private let guide: String
     private let version: String
     private let writeLock = NSLock()
 
-    public init(transport: DictatorTransport, guide: String, version: String = "1", launch: @escaping (Int) -> Bool) {
+    public init(transport: any DictatorTransport, guide: String, version: String = "1", launch: @escaping (Int) -> Bool) {
         self.transport = transport
         self.guide = guide
         self.version = version

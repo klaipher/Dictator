@@ -1,5 +1,5 @@
 import Localization
-import Foundation
+public import Foundation
 import TelegramContext
 import struct Synchronization.Mutex
 

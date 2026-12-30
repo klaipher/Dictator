@@ -1,5 +1,5 @@
 import Foundation
-import NaturalLanguage
+public import NaturalLanguage
 
 public enum TextLanguage {
     public static let minimumConfidence = 0.5

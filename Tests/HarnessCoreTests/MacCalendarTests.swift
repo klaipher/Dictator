@@ -16,7 +16,7 @@ final class MacCalendarTests: XCTestCase {
         var writes: [EKSpan] = []
         var schedules: [EventKitSchedule] = []
 
-        func requestFullAccess(_ completion: @escaping (Error?) -> Void) {
+        func requestFullAccess(_ completion: @escaping (any Error?) -> Void) {
             requests += 1
             access = requestedAccess
             completion(nil)

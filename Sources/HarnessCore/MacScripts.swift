@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct MacScriptParameter {
     public enum Kind {
@@ -370,11 +370,11 @@ public final class MacScriptBroker {
     private let permissions: () -> MacPermissions?
     private let calendar: MacCalendarTools?
     private let createNote: ((String, String) -> ToolReply)?
-    private let executor: MacScriptExecutor
+    private let executor: any MacScriptExecutor
     private let confirm: (MacConfirmation) -> Bool
     private let journal: Journal
 
-    public init(permissions: @escaping () -> MacPermissions?, executor: MacScriptExecutor = OsascriptExecutor(), journal: Journal, calendar: MacCalendarTools? = nil, createNote: ((String, String) -> ToolReply)? = nil, confirm: @escaping (MacConfirmation) -> Bool) {
+    public init(permissions: @escaping () -> MacPermissions?, executor: any MacScriptExecutor = OsascriptExecutor(), journal: Journal, calendar: MacCalendarTools? = nil, createNote: ((String, String) -> ToolReply)? = nil, confirm: @escaping (MacConfirmation) -> Bool) {
         self.permissions = permissions
         self.calendar = calendar
         self.createNote = createNote

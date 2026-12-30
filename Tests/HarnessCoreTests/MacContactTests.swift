@@ -8,7 +8,7 @@ final class MacContactTests: XCTestCase {
         var saves = 0
         var deletions = 0
 
-        func requestAccess(_ completion: @escaping (Error?) -> Void) { completion(nil) }
+        func requestAccess(_ completion: @escaping (any Error?) -> Void) { completion(nil) }
         func search(_ query: String) -> [MacContact] { records.filter { $0.matches(query) } }
         func get(_ id: String) throws -> MacContact { try XCTUnwrap(records.first { $0.id == id }) }
         func groups() -> [(id: String, name: String)] { [("g", "Work")] }

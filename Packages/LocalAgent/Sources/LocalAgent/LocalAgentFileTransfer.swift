@@ -1,7 +1,7 @@
 import CryptoKit
-import Foundation
+public import Foundation
 import CommonCrypto
-import IdentifiedEquatable
+public import IdentifiedEquatable
 import struct Synchronization.Mutex
 
 @safe public final class LocalAgentPayload: ValueEquatable {
@@ -505,8 +505,8 @@ public enum LocalAgentFileTransfer {
         _read { yield configuredFolderBox.value }
         _modify { yield &configuredFolderBox.value }
     }
-    private static let sweeperBox = LocalAgentGuarded<DispatchSourceTimer?>(nil) // guarded by `lock`
-    private static var sweeper: DispatchSourceTimer? {
+    private static let sweeperBox = LocalAgentGuarded<any DispatchSourceTimer?>(nil) // guarded by `lock`
+    private static var sweeper: any DispatchSourceTimer? {
         _read { yield sweeperBox.value }
         _modify { yield &sweeperBox.value }
     }
@@ -567,7 +567,7 @@ public enum LocalAgentFileTransfer {
     }
 
     public static func startSweeping() {
-        let started = lock.withLock { _ -> DispatchSourceTimer? in
+        let started = lock.withLock { _ -> any DispatchSourceTimer? in
             guard sweeper == nil else {
                 return nil
             }

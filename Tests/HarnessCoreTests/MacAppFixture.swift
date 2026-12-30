@@ -10,7 +10,7 @@ final class MacAppFixture {
     var approve = true
     var duringApproval: (() -> Void)?
 
-    init(_ service: MacAppService) {
+    init(_ service: any MacAppService) {
         let journal = Journal(url: nil)
         app = service.plugin
         integrations = Integrations(url: nil, journal: journal, macAppAuthorized: { $0 == service.plugin && service.permission.access == .granted })

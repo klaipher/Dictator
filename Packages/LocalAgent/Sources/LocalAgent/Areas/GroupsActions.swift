@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentGroupsEnvironment: AnyObject {
     func createGroup(title: String, users: [LocalAgentChat], about: String?, forum: Bool) -> Result<LocalAgentChat, LocalAgentActionError>

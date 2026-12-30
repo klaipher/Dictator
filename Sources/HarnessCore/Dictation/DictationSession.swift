@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct DictationSessionTiming: Equatable, Sendable {
     public var revealGrace = 40 * DictationClock.millisecond
@@ -597,7 +597,7 @@ public struct DictationSessionDependencies {
     public var now: () -> UInt64
     public var schedule: (UInt64, @escaping () -> Void) -> Void
     public var locale: () -> Locale
-    public var makeRecognizer: (DictationEngineKind) -> DictationRecognizer?
+    public var makeRecognizer: (DictationEngineKind) -> any DictationRecognizer?
     public var openMicrophone: () -> Void
     public var closeMicrophone: () -> Void
     public var tone: (DictationTone) -> Void
@@ -613,7 +613,7 @@ public struct DictationSessionDependencies {
     public var log: (String) -> Void = { _ in }
     public var captured: (UInt64, [Float]) -> Void = { _, _ in }
 
-    public init(now: @escaping () -> UInt64 = DictationClock.now, schedule: ((UInt64, @escaping () -> Void) -> Void)? = nil, locale: @escaping () -> Locale, makeRecognizer: @escaping (DictationEngineKind) -> DictationRecognizer?, openMicrophone: @escaping () -> Void = {}, closeMicrophone: @escaping () -> Void = {}, tone: @escaping (DictationTone) -> Void = { _ in }, retractStartTone: @escaping () -> Void = {}, indicator: @escaping (DictationIndicatorEvent) -> Void = { _ in }, snapshotTarget: @escaping (UInt64) -> Void = { _ in }, insert: @escaping (UInt64, String, @escaping (DictationInsertOutcome, UInt64) -> Void) -> Void, unavailable: @escaping (String) -> Void = { _ in }, requestSpeechPermission: @escaping () -> Void = {}, releaseGesture: @escaping () -> Void = {}, report: @escaping (UInt64, DictationSessionOutcome) -> Void = { _, _ in }) {
+    public init(now: @escaping () -> UInt64 = DictationClock.now, schedule: ((UInt64, @escaping () -> Void) -> Void)? = nil, locale: @escaping () -> Locale, makeRecognizer: @escaping (DictationEngineKind) -> any DictationRecognizer?, openMicrophone: @escaping () -> Void = {}, closeMicrophone: @escaping () -> Void = {}, tone: @escaping (DictationTone) -> Void = { _ in }, retractStartTone: @escaping () -> Void = {}, indicator: @escaping (DictationIndicatorEvent) -> Void = { _ in }, snapshotTarget: @escaping (UInt64) -> Void = { _ in }, insert: @escaping (UInt64, String, @escaping (DictationInsertOutcome, UInt64) -> Void) -> Void, unavailable: @escaping (String) -> Void = { _ in }, requestSpeechPermission: @escaping () -> Void = {}, releaseGesture: @escaping () -> Void = {}, report: @escaping (UInt64, DictationSessionOutcome) -> Void = { _, _ in }) {
         self.now = now
         self.schedule = schedule ?? { _, _ in }
         self.locale = locale
@@ -637,9 +637,9 @@ public final class DictationSessionDriver: @unchecked Sendable {
         let engine: DictationEngineKind
         let feed: AsyncStream<[Float]>.Continuation
         let task: Task<Result<String, DictationRecognitionError>, Never>
-        let recognizer: DictationRecognizer
+        let recognizer: any DictationRecognizer
 
-        init(engine: DictationEngineKind, recognizer: DictationRecognizer, locale: Locale, onUpdate: DictationUpdateHandler? = nil) {
+        init(engine: DictationEngineKind, recognizer: any DictationRecognizer, locale: Locale, onUpdate: DictationUpdateHandler? = nil) {
             self.engine = engine
             self.recognizer = recognizer
             recognizer.onUpdate = onUpdate
@@ -669,7 +669,7 @@ public final class DictationSessionDriver: @unchecked Sendable {
     private var recorder = DictationClipRecorder()
     private var streams: [UInt64: Stream] = [:]
     private var clips: [UInt64: [Float]] = [:]
-    private var activities: [UInt64: NSObjectProtocol] = [:]
+    private var activities: [UInt64: any NSObjectProtocol] = [:]
     private var awaitingAudio = Set<UInt64>()
     private var openRequestedAt: UInt64?
     private var stoppedAtLimit = Set<UInt64>()

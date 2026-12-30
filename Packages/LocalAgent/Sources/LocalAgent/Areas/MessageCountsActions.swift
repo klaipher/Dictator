@@ -1,7 +1,8 @@
-import Foundation
+public import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentSenderScan {
     public var senders: [LocalAgentChat?]

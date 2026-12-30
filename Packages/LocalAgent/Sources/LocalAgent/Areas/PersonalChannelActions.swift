@@ -1,9 +1,10 @@
 import Foundation
-import IdentifiedEquatable
+public import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentPersonalChannels: ValueEquatable {
     public let current: String?

@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public enum ResponsesBridge {
     public static let toolNamespace = "harness"

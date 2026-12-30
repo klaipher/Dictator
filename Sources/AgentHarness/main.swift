@@ -74,7 +74,7 @@ func runVirtualMachineLoop() -> Never {
     fail("the VM event loop ended unexpectedly")
 }
 
-func finish(_ harness: Harness) -> (Result<Void, Error>) -> Void {
+func finish(_ harness: Harness) -> (Result<Void, any Error>) -> Void {
     return { result in
         harness.journal.flush()
         switch result {

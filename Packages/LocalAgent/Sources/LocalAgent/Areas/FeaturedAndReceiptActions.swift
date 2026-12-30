@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentFeaturedAndReceiptEnvironment: AnyObject {
     func featuredStickerSets(emoji: Bool, limit: Int) -> [[String: Any]]?

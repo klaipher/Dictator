@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentAdminEnvironment: AnyObject {
     func adminLog(_ chat: LocalAgentChat, query: String?, limit: Int) -> [[String: Any]]?

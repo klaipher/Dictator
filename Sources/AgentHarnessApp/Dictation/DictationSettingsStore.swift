@@ -6,6 +6,7 @@ import QuartzCore
 import Security
 import Speech
 import SwiftUI
+import Combine
 
 enum DictationPageEngineStatus: Equatable {
     case checking
@@ -87,7 +88,7 @@ final class DictationSettingsStore: ObservableObject {
     private var resetting = false
     private var timer: Timer?
     private var watchers = 0
-    private var observer: NSObjectProtocol?
+    private var observer: any NSObjectProtocol?
 
     init(url: URL = HarnessPaths().dictation) {
         self.url = url

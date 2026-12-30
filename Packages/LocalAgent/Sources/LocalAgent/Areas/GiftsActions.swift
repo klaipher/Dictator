@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentGiftsEnvironment: AnyObject {
     func profileGifts(_ chat: LocalAgentChat, limit: Int) -> (total: Int, gifts: [[String: Any]])?

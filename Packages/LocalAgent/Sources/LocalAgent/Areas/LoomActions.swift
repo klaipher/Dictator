@@ -1,7 +1,7 @@
 import Foundation
 import Localization
 import SwiftSignalKit
-import TelegramContext
+public import TelegramContext
 import struct Synchronization.Mutex
 
 public protocol LocalAgentLoomEnvironment: AnyObject {

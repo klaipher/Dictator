@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 package struct LocalizationBundles {
     private let bundle: Bundle

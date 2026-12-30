@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct PluginFailures {
     public struct Entry: Codable, Equatable {

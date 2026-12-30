@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DotScopeProcessing: String, Codable, CaseIterable, Equatable {
     case sweep
@@ -82,7 +82,7 @@ public struct DotScopeTuning: Codable, Equatable {
         case islandSpread = "island_spread"
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = DotScopeTuning()
         func f(_ key: CodingKeys, _ fallback: Float) -> Float {

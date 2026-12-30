@@ -1,4 +1,4 @@
-// swift-tools-version:5.10
+// swift-tools-version:6.2
 import Foundation
 import PackageDescription
 
@@ -88,3 +88,25 @@ let package = Package(
         )
     ]
 )
+
+// The targets of this package stay in the Swift 5 mode (tools 6.2 would make Swift 6 the default).
+package.swiftLanguageModes = [.v5]
+
+// The language features Swift 7 turns on by default, and the warnings that are errors, tests included.
+for target in package.targets where [.regular, .executable, .test].contains(target.type) {
+    var settings = target.swiftSettings ?? []
+    settings += [
+        "ExistentialAny", "InternalImportsByDefault", "MemberImportVisibility", "NonisolatedNonsendingByDefault",
+        "InferIsolatedConformances", "ImmutableWeakCaptures",
+    ].map { .enableUpcomingFeature($0) }
+    // A new use of one of these is an error. A deprecated call that stays says why at its declaration (@diagnose).
+    settings += [
+        "DeprecatedDeclaration", "ExistentialAny", "ImplicitStrongCapture", "NoUsage", "SendableClosureCaptures",
+        "UnnecessaryEffectMarker", "VariableNeverMutated",
+    ].map { .treatWarning($0, as: .error) }
+    target.swiftSettings = settings
+}
+
+for target in package.targets where target.name == "HarnessObjC" {
+    target.cSettings = (target.cSettings ?? []) + [.unsafeFlags(["-Werror=deprecated-declarations"])]
+}

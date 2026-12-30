@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension HarnessPlugins {
     public static let memoryId = "memory"

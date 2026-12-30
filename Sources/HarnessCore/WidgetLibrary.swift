@@ -1,5 +1,5 @@
 import CoreServices
-import Foundation
+public import Foundation
 
 public final class WidgetLibrary {
     public static let maxBundleBytes = 4 * 1024 * 1024

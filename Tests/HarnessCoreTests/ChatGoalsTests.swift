@@ -20,7 +20,7 @@ final class ChatGoalsTests: XCTestCase {
     private final class Fake {
         let lock = NSLock()
         var verdicts: [String] = []
-        var turns: [Result<ChatGoals.TurnResult, Error>] = []
+        var turns: [Result<ChatGoals.TurnResult, any Error>] = []
         var prompts: [String] = []
         var evaluations: [String] = []
         var posts: [String] = []

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct UsageEvent: Codable, Equatable {
     public enum Kind: String, Codable {

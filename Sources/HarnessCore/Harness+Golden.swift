@@ -1,13 +1,13 @@
 import Foundation
 
 extension Harness {
-    func prepareGolden(config: HarnessConfig, completion: @escaping (Result<Void, Error>) -> Void, fallback: @escaping () -> Void) {
+    func prepareGolden(config: HarnessConfig, completion: @escaping (Result<Void, any Error>) -> Void, fallback: @escaping () -> Void) {
         setDetail(CoreL10n.tr("golden.check"))
         updateSetup {
             $0.beginGolden()
             $0.begin(.download, CoreL10n.tr("golden.check"))
         }
-        func failed(_ error: Error) {
+        func failed(_ error: any Error) {
             if error is VMStopRequested {
                 setPhase(idlePhase)
                 completion(.failure(error))
@@ -103,7 +103,7 @@ extension Harness {
         liftGatewayBlockAfterRebuild(from: "the verified prebuilt base")
     }
 
-    func goldenBoot(disk: URL, script: String, network: Bool = false, seed: Bool = false, directory: URL? = nil, timeout: TimeInterval, completion: @escaping (Result<[String], Error>) -> Void) {
+    func goldenBoot(disk: URL, script: String, network: Bool = false, seed: Bool = false, directory: URL? = nil, timeout: TimeInterval, completion: @escaping (Result<[String], any Error>) -> Void) {
         do {
             var config = try loadConfig()
             config.internet = network

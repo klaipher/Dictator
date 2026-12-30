@@ -56,3 +56,18 @@ for target in package.targets where [.regular, .executable].contains(target.type
     ]
 }
 package.swiftLanguageModes = [.v5]
+
+// The language features Swift 7 turns on by default, and the warnings that are errors, tests included.
+for target in package.targets where [.regular, .executable, .test].contains(target.type) {
+    var settings = target.swiftSettings ?? []
+    settings += [
+        "ExistentialAny", "InternalImportsByDefault", "MemberImportVisibility", "NonisolatedNonsendingByDefault",
+        "InferIsolatedConformances", "ImmutableWeakCaptures",
+    ].map { .enableUpcomingFeature($0) }
+    // A new use of one of these is an error. A deprecated call that stays says why at its declaration (@diagnose).
+    settings += [
+        "DeprecatedDeclaration", "ExistentialAny", "ImplicitStrongCapture", "NoUsage", "SendableClosureCaptures",
+        "UnnecessaryEffectMarker", "VariableNeverMutated",
+    ].map { .treatWarning($0, as: .error) }
+    target.swiftSettings = settings
+}

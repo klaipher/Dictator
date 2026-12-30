@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension ProxyServer {
     public func modelProbe(system: String, user: String, model: String, repeats: Int) -> [String: Any] {

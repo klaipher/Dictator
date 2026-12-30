@@ -37,11 +37,11 @@ internal enum L10n {
         return Locale(identifier: language + (region.map { "_" + $0 } ?? ""))
     }
 
-    static func tr(_ key: String, _ arguments: CVarArg...) -> String {
+    static func tr(_ key: String, _ arguments: any CVarArg...) -> String {
         string(key, arguments: arguments)
     }
 
-    static func string(_ key: String, language: String? = nil, arguments: [CVarArg] = [], resourceBundle: Bundle = bundle) -> String {
+    static func string(_ key: String, language: String? = nil, arguments: [any CVarArg] = [], resourceBundle: Bundle = bundle) -> String {
         let preferred = language ?? resourceBundle.preferredLocalizations.first ?? "en"
         let selected = tables.selectedLanguage(for: preferred)
         let format = tables.string(key, language: selected, in: resourceBundle)

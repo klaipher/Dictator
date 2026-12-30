@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class RememberedAnswers: @unchecked Sendable {
     public struct Entry: Codable, Equatable, Sendable {

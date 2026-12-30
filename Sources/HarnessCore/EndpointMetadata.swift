@@ -77,7 +77,7 @@ final class EndpointMetadata: NSObject, URLSessionDataDelegate {
         }
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
         if error != nil && !oversized { status = nil }
         finished.signal()
     }

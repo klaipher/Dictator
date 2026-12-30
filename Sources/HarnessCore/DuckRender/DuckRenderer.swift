@@ -111,24 +111,24 @@ final class DuckRenderer {
     static let sampleCount = 4
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
 
-    let device: MTLDevice
+    let device: any MTLDevice
     let rig: DuckRig
-    private let queue: MTLCommandQueue
-    private let solid: MTLRenderPipelineState
-    private let clear: MTLRenderPipelineState
-    private let writes: MTLDepthStencilState
-    private let reads: MTLDepthStencilState
-    private let empty: MTLBuffer
+    private let queue: any MTLCommandQueue
+    private let solid: any MTLRenderPipelineState
+    private let clear: any MTLRenderPipelineState
+    private let writes: any MTLDepthStencilState
+    private let reads: any MTLDepthStencilState
+    private let empty: any MTLBuffer
     private var meshes: [Mesh] = []
     private var centers: [SIMD3<Float>] = []
-    private var targets: (size: SIMD2<Int>, color: MTLTexture, depth: MTLTexture)?
+    private var targets: (size: SIMD2<Int>, color: any MTLTexture, depth: any MTLTexture)?
 
     private struct Mesh {
-        let positions: MTLBuffer
-        let normals: MTLBuffer
-        let deltas: MTLBuffer?
-        let normalDeltas: MTLBuffer?
-        let index: MTLBuffer
+        let positions: any MTLBuffer
+        let normals: any MTLBuffer
+        let deltas: any MTLBuffer?
+        let normalDeltas: any MTLBuffer?
+        let index: any MTLBuffer
         let source: DuckRigMesh
     }
 
@@ -153,11 +153,11 @@ final class DuckRenderer {
         var extra: SIMD4<Float>
     }
 
-    init?(rig: DuckRig, device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
+    init?(rig: DuckRig, device: any MTLDevice? = MTLCreateSystemDefaultDevice()) {
         guard let device, let queue = device.makeCommandQueue(), let library = try? device.makeLibrary(source: DuckRenderer.shader, options: nil), let vertex = library.makeFunction(name: "duckVertex"), let fragment = library.makeFunction(name: "duckFragment") else {
             return nil
         }
-        func pipeline(blending: Bool) -> MTLRenderPipelineState? {
+        func pipeline(blending: Bool) -> any MTLRenderPipelineState? {
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = vertex
             descriptor.fragmentFunction = fragment
@@ -193,7 +193,7 @@ final class DuckRenderer {
         self.reads = reads
         self.empty = empty
         for source in rig.meshes {
-            let make: (Int, Int) -> MTLBuffer? = { offset, count in
+            let make: (Int, Int) -> any MTLBuffer? = { offset, count in
                 rig.bytes(offset, count) { raw in
                     raw.baseAddress.flatMap { device.makeBuffer(bytes: $0, length: max(count, 16), options: .storageModeShared) }
                 }
@@ -228,11 +228,11 @@ final class DuckRenderer {
         return SIMD2<Float>(clip.x, clip.y) + shift
     }
 
-    func makeCommandBuffer() -> MTLCommandBuffer? {
+    func makeCommandBuffer() -> any MTLCommandBuffer? {
         return queue.makeCommandBuffer()
     }
 
-    private func attachments(_ width: Int, _ height: Int) -> (color: MTLTexture, depth: MTLTexture)? {
+    private func attachments(_ width: Int, _ height: Int) -> (color: any MTLTexture, depth: any MTLTexture)? {
         let size = SIMD2<Int>(width, height)
         if let targets, targets.size == size {
             return (targets.color, targets.depth)
@@ -254,7 +254,7 @@ final class DuckRenderer {
         return (colorTexture, depthTexture)
     }
 
-    func encode(_ frame: DuckFrame, into target: MTLTexture, commandBuffer: MTLCommandBuffer) {
+    func encode(_ frame: DuckFrame, into target: any MTLTexture, commandBuffer: any MTLCommandBuffer) {
         guard rig.poses.indices.contains(frame.pose), let (color, depth) = attachments(target.width, target.height) else {
             return
         }
@@ -332,7 +332,7 @@ final class DuckRenderer {
         encoder.endEncoding()
     }
 
-    private var readback: MTLTexture?
+    private var readback: any MTLTexture?
 
     func render(_ frame: DuckFrame, width: Int, height: Int, into pixels: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool {
         guard width > 0, height > 0, bytesPerRow >= width * 4, let target = readbackTexture(width, height), let buffer = queue.makeCommandBuffer() else {
@@ -352,7 +352,7 @@ final class DuckRenderer {
         return true
     }
 
-    private func readbackTexture(_ width: Int, _ height: Int) -> MTLTexture? {
+    private func readbackTexture(_ width: Int, _ height: Int) -> any MTLTexture? {
         if let readback, readback.width == width, readback.height == height {
             return readback
         }

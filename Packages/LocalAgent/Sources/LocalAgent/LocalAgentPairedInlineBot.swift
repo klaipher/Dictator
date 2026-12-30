@@ -1,8 +1,8 @@
-import Foundation
-import Postbox
-import SwiftSignalKit
+public import Foundation
+public import Postbox
+public import SwiftSignalKit
 import TelegramCore
-import TelegramContext
+public import TelegramContext
 import struct Synchronization.Mutex
 
 extension LocalAgentTelegramBotSource {
@@ -60,7 +60,7 @@ public final class LocalAgentPairedInlineBot: @unchecked Sendable {
         }
     }
 
-    public func peer(context: any AccountContextProtocol) -> Signal<Peer?, NoError> {
+    public func peer(context: any AccountContextProtocol) -> Signal<any Peer?, NoError> {
         let started = lock.withLock { _ in self.context === context }
         if !started {
             start(context: context)
@@ -72,10 +72,10 @@ public final class LocalAgentPairedInlineBot: @unchecked Sendable {
             prepare(context: context, bot: bot)
             return .single(nil)
         }
-        return context.account.postbox.transaction { transaction -> Peer? in
+        return context.account.postbox.transaction { transaction -> any Peer? in
             return transaction.getPeer(peerId)
         }
-        |> map { [weak self] peer -> Peer? in
+        |> map { [weak self] peer -> any Peer? in
             if let peer, LocalAgentPairedInlineBot.accepts(peer, bot: bot) {
                 return peer
             }
@@ -84,7 +84,7 @@ public final class LocalAgentPairedInlineBot: @unchecked Sendable {
         }
     }
 
-    public static func accepts(_ peer: Peer, bot: LocalAgentTelegramBot) -> Bool {
+    public static func accepts(_ peer: any Peer, bot: LocalAgentTelegramBot) -> Bool {
         guard let user = peer as? TelegramUser, user.id.namespace == Namespaces.Peer.CloudUser, let botInfo = user.botInfo else {
             return false
         }

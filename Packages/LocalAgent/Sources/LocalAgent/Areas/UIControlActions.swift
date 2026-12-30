@@ -1,5 +1,5 @@
 import Localization
-import AppKit
+public import AppKit
 import AgentAccessibility
 import TelegramContext
 import struct Synchronization.Mutex

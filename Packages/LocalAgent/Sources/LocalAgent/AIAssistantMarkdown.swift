@@ -1,6 +1,6 @@
 import Foundation
 import Postbox
-import TelegramCore
+public import TelegramCore
 
 public enum AIAssistantMarkdown {
     public static func parse(_ input: String, display: Bool = false, arriving: Bool = true) -> (text: String, entities: [MessageTextEntity]) {

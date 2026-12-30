@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum AppTranslocation {
     public static func isTranslocated(_ url: URL) -> Bool {

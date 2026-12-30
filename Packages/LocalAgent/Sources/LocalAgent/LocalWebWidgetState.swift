@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import LoomAssetWire
 import struct Synchronization.Mutex
 
@@ -211,7 +211,7 @@ public final class LocalWebWidgetStateStore: @unchecked Sendable {
     private var unavailable: Set<String> = []
     private var scheduled = false
     private let delay: TimeInterval
-    private var terminateObserver: NSObjectProtocol?
+    private var terminateObserver: any NSObjectProtocol?
 
     public init(directory: URL?, delay: TimeInterval = LocalWebWidgetState.debounce) {
         self.directory = directory

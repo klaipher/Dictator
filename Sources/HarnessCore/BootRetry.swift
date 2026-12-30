@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct BootRetry {
     public static let delays: [TimeInterval] = [10, 30, 90]

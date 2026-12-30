@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public final class SentFiles {
     public struct Entry: Equatable {

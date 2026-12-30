@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 extension Harness {
     public var setupNetworkProblem: String? {

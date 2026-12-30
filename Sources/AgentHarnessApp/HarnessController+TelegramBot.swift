@@ -1,5 +1,5 @@
 import AppKit
-import HarnessCore
+@preconcurrency import HarnessCore
 
 @MainActor
 extension HarnessController {

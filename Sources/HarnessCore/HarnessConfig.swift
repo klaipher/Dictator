@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct HarnessConfig: Codable, Equatable {
     public var model: String
@@ -159,7 +159,7 @@ public struct HarnessConfig: Codable, Equatable {
         self.hermesChannel = hermesChannel
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let fallback = HarnessConfig.default
         model = try container.decodeIfPresent(String.self, forKey: .model) ?? fallback.model

@@ -5,7 +5,7 @@ import struct Synchronization.Mutex
 public final class AIAssistantRestoreTracker: @unchecked Sendable {
     private let lock = Mutex(())
     private var names = Set<String>()
-    private var observers: [NSObjectProtocol] = []
+    private var observers: [any NSObjectProtocol] = []
 
     public init() {
         let center = NotificationCenter.default

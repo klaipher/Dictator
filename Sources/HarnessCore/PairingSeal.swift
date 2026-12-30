@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 import Security
 
 public enum PairingSeal {

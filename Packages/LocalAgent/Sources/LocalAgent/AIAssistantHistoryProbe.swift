@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct AIAssistantHistoryProbe: Equatable {
     public let blank: Bool

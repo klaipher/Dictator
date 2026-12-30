@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 enum LLMRequestJSON {
     static func project(_ request: inout [String: Any]) {

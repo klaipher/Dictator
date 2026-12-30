@@ -2,6 +2,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentPeopleFacts {
     public var fields: [String: Any]
@@ -276,7 +277,7 @@ extension TelegramAgentEnvironment {
             return .failure(.chatNotFound(target.title))
         }
         _ = wait(context.engine.peers.fetchAndUpdateCachedPeerData(peerId: peerId) |> take(1), timeout: 10)
-        let loaded = wait(context.account.postbox.transaction { transaction -> (Peer?, CachedPeerData?, Bool) in
+        let loaded = wait(context.account.postbox.transaction { transaction -> (any Peer?, any CachedPeerData?, Bool) in
             (transaction.getPeer(peerId), transaction.getPeerCachedData(peerId: peerId), transaction.isPeerContact(peerId: peerId))
         })
         guard let (found, cached, isContact) = loaded, let peer = found else {

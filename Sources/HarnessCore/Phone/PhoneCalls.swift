@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct PhoneCallRecord: Codable, Equatable {
     public var id: String
@@ -32,7 +32,7 @@ public final class PhoneCalls {
     public static let keptRecords = 200
     public static let maximumGoal = 4000
 
-    public let providers: [PhoneCallProvider]
+    public let providers: [any PhoneCallProvider]
     private let readKey: (String) -> String?
     private let writeKey: (String, String?) throws -> Void
     private let url: URL?
@@ -44,7 +44,7 @@ public final class PhoneCalls {
     private var placing = 0
     private var connectionRevision = 0
 
-    public init(providers: [PhoneCallProvider], readKey: @escaping (String) -> String?, writeKey: @escaping (String, String?) throws -> Void, url: URL?, journal: Journal?, now: @escaping () -> Date = Date.init) {
+    public init(providers: [any PhoneCallProvider], readKey: @escaping (String) -> String?, writeKey: @escaping (String, String?) throws -> Void, url: URL?, journal: Journal?, now: @escaping () -> Date = Date.init) {
         self.providers = providers
         self.readKey = readKey
         self.writeKey = writeKey
@@ -54,11 +54,11 @@ public final class PhoneCalls {
         settings = StateFile.load(PhoneCallSettings.self, from: url, dates: true, journal: journal) ?? PhoneCallSettings()
     }
 
-    public convenience init(provider: PhoneCallProvider, readKey: @escaping () -> String?, writeKey: @escaping (String?) throws -> Void, url: URL?, journal: Journal?, now: @escaping () -> Date = Date.init) {
+    public convenience init(provider: any PhoneCallProvider, readKey: @escaping () -> String?, writeKey: @escaping (String?) throws -> Void, url: URL?, journal: Journal?, now: @escaping () -> Date = Date.init) {
         self.init(providers: [provider], readKey: { _ in readKey() }, writeKey: { _, value in try writeKey(value) }, url: url, journal: journal, now: now)
     }
 
-    public convenience init(providers: [PhoneCallProvider], secrets: SecretStore, url: URL?, journal: Journal?) {
+    public convenience init(providers: [any PhoneCallProvider], secrets: SecretStore, url: URL?, journal: Journal?) {
         self.init(providers: providers, readKey: { id in (try? secrets.get(account: "phone-" + id)) ?? nil }, writeKey: { id, value in
             let account = "phone-" + id
             if let value {
@@ -69,13 +69,13 @@ public final class PhoneCalls {
         }, url: url, journal: journal)
     }
 
-    public var provider: PhoneCallProvider {
+    public var provider: any PhoneCallProvider {
         lock.lock()
         defer { lock.unlock() }
         return providerLocked
     }
 
-    private var providerLocked: PhoneCallProvider {
+    private var providerLocked: any PhoneCallProvider {
         return providers.first { $0.id == settings.provider } ?? providers[0]
     }
 
@@ -83,7 +83,7 @@ public final class PhoneCalls {
         return !(readKey(provider.id) ?? "").isEmpty
     }
 
-    public func choose(provider id: String) -> Result<PhoneCallProvider, HarnessFailure> {
+    public func choose(provider id: String) -> Result<any PhoneCallProvider, HarnessFailure> {
         guard let chosen = providers.first(where: { $0.id == id }) else {
             return .failure(HarnessFailure("unknown phone-call provider \(id)"))
         }
@@ -101,7 +101,7 @@ public final class PhoneCalls {
         return .success(chosen)
     }
 
-    private func placedWith(_ id: String) -> PhoneCallProvider {
+    private func placedWith(_ id: String) -> any PhoneCallProvider {
         lock.lock()
         defer { lock.unlock() }
         let placed = settings.calls.first { $0.id == id }?.provider
@@ -202,7 +202,7 @@ public final class PhoneCalls {
         return .success(())
     }
 
-    private func storeKey(_ key: String?, for provider: PhoneCallProvider) throws {
+    private func storeKey(_ key: String?, for provider: any PhoneCallProvider) throws {
         try lock.withLock {
             try writeKey(provider.id, key)
             connectionRevision &+= 1
@@ -273,7 +273,7 @@ public final class PhoneCalls {
     }
 
     public func place(to raw: String, goal rawGoal: String, caller rawCaller: String?, firstSentence: String?, language: String?, voice: String?, maxMinutes: Int?, confirm: (MacConfirmation) -> Bool) -> Result<PhoneCallRecord, HarnessFailure> {
-        let (provider, storedKey, revision) = lock.withLock { () -> (PhoneCallProvider, String?, Int) in
+        let (provider, storedKey, revision) = lock.withLock { () -> (any PhoneCallProvider, String?, Int) in
             let provider = providerLocked
             return (provider, readKey(provider.id), connectionRevision)
         }

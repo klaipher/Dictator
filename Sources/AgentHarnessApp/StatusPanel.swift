@@ -109,7 +109,7 @@ final class StatusPanel: NSObject, NSWindowDelegate {
     private var view: StatusPanelLoomView?
     private var timer: Timer?
     private var monitors: [Any] = []
-    private var watchers: [NSObjectProtocol] = []
+    private var watchers: [any NSObjectProtocol] = []
     private var appearance: NSKeyValueObservation?
     private var generation = 0
     private var top: CGFloat = 0

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum SetupNetwork {
     public struct Host: Equatable, Sendable {

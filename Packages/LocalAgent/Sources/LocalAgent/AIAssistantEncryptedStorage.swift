@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import CommonCrypto
 import Security
 import Darwin
@@ -52,8 +52,8 @@ public enum AIAssistantEncryptedStorage {
         _read { yield cacheBox.value }
         _modify { yield &cacheBox.value }
     }
-    private static let terminationObserverBox = LocalAgentGuarded<NSObjectProtocol?>(nil) // guarded by `lock`
-    private static var terminationObserver: NSObjectProtocol? {
+    private static let terminationObserverBox = LocalAgentGuarded<any NSObjectProtocol?>(nil) // guarded by `lock`
+    private static var terminationObserver: any NSObjectProtocol? {
         _read { yield terminationObserverBox.value }
         _modify { yield &terminationObserverBox.value }
     }
@@ -325,7 +325,7 @@ public enum AIAssistantEncryptedStorage {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private static func isMissing(_ error: Error) -> Bool {
+    private static func isMissing(_ error: any Error) -> Bool {
         let error = error as NSError
         return error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError
     }

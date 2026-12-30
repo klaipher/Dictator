@@ -1,5 +1,5 @@
-import ApplicationServices
-import Foundation
+public import ApplicationServices
+public import Foundation
 
 public struct DictationClipboardFlavor: Equatable, Sendable {
     public var type: String

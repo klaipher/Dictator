@@ -1,5 +1,5 @@
-import Foundation
-import Security
+public import Foundation
+public import Security
 
 public enum ClientScope: Equatable {
     case full

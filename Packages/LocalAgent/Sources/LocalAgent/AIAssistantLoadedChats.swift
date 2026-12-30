@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct AIAssistantChatHolds: OptionSet, Sendable {
     public let rawValue: Int

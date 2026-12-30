@@ -1,4 +1,5 @@
-import Foundation
+public import Foundation
+import Synchronization
 
 extension ToolCatalog {
     public static let web = ToolService(id: "web", instructions: "Search the web and read pages through the user's Mac in one step: faster than writing scripts. Prefer web_search then web_fetch over curl or Python for any lookup. generate_image draws or edits pictures.", unavailable: "web access is off in Dictator", timeout: 200, parallel: true, tools: [
@@ -193,8 +194,7 @@ final class WebToolHandler: ToolHandler {
     private let images: (() -> Result<(url: URL, token: String, model: String), HarnessFailure>)?
     private let session: URLSession
     private let redirects = PublicRedirects()
-    private let searchLock = NSLock()
-    private var lastDuckDuckGo = Date.distantPast
+    private let lastDuckDuckGo = Mutex(Date.distantPast)
 
     init(journal: Journal, images: (() -> Result<(url: URL, token: String, model: String), HarnessFailure>)?) {
         self.journal = journal
@@ -204,6 +204,11 @@ final class WebToolHandler: ToolHandler {
         configuration.timeoutIntervalForResource = 120
         configuration.httpAdditionalHeaders = ["User-Agent": WebText.userAgent, "Accept-Language": "en-US,en;q=0.9"]
         self.session = URLSession(configuration: configuration, delegate: redirects, delegateQueue: nil)
+    }
+
+    // The session keeps its delegate until it is invalidated.
+    deinit {
+        session.finishTasksAndInvalidate()
     }
 
     static func normalizedHost(_ raw: String) -> String {
@@ -520,12 +525,13 @@ final class WebToolHandler: ToolHandler {
     }
 
     private func duckDuckGo(_ form: String, limit: Int, timeout: TimeInterval = 20) -> [[String: String]]? {
-        searchLock.lock()
-        let busy = lastDuckDuckGo.addingTimeInterval(0.8).timeIntervalSinceNow > 0
-        if !busy {
-            lastDuckDuckGo = Date()
+        let busy = lastDuckDuckGo.withLock { last in
+            let busy = last.addingTimeInterval(0.8).timeIntervalSinceNow > 0
+            if !busy {
+                last = Date()
+            }
+            return busy
         }
-        searchLock.unlock()
         if busy {
             return nil
         }

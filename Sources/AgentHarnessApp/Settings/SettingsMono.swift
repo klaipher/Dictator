@@ -1,5 +1,6 @@
 import AppKit
 import ColorPalette
+import Colors
 
 enum SettingsMono {
     static let darkName = "Dictator Mono Dark"

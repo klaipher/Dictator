@@ -5,14 +5,14 @@ final class LocalizationErrorTests: XCTestCase {
     func testWrappingKeepsEnglishDiagnosticsAndLocalizedPresentation() {
         let text = CoreL10n.message("agentLink.notConnected", language: "ru")
         let original = HarnessFailure(text, retryable: true)
-        let wrapped = HarnessFailure(original as Error, retryable: original.retryable)
+        let wrapped = HarnessFailure(original as (any Error), retryable: original.retryable)
         XCTAssertEqual(wrapped.message, "the VM is not running")
         XCTAssertEqual(wrapped.description, original.description)
         XCTAssertEqual(wrapped.localizedMessage, "ВМ не запущена")
         XCTAssertEqual(HarnessMessage.text(wrapped), "ВМ не запущена")
         XCTAssertEqual(HarnessMessage.diagnostic(wrapped), "the VM is not running")
         XCTAssertTrue(wrapped.retryable)
-        XCTAssertFalse(HarnessFailure(original as Error).retryable)
+        XCTAssertFalse(HarnessFailure(original as (any Error)).retryable)
     }
 
     func testClipboardDiagnosticsKeepTheOriginalActionAndStatus() {

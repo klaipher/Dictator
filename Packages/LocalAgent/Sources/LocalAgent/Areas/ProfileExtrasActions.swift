@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentProfileExtrasEnvironment: AnyObject {
     func mainProfileTab(of chat: LocalAgentChat?) -> String??
@@ -272,7 +273,7 @@ extension TelegramAgentEnvironment {
         guard let birthdays = wait(context.account.stateManager.contactBirthdays |> take(1), timeout: 10) else {
             return nil
         }
-        let peers = wait(context.account.postbox.transaction { transaction -> [(Peer, TelegramBirthday)] in
+        let peers = wait(context.account.postbox.transaction { transaction -> [(any Peer, TelegramBirthday)] in
             birthdays.compactMap { id, birthday in self.agentCanSee(id) ? transaction.getPeer(id).map { ($0, birthday) } : nil }
         }) ?? []
         let unread = unreadCounts(peers.map { $0.0.id })

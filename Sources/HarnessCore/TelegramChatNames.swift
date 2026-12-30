@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class TelegramChatNames {
     public typealias Call = (_ action: String, _ params: [String: Any], _ account: String) -> ActionOutcome

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class MediaWorker: @unchecked Sendable {
     public static let serveArgument = "media-worker"

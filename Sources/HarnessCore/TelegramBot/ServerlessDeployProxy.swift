@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public enum MiniAppTemplate {
     public static let staticFiles = ["index.html", "loader.js"]

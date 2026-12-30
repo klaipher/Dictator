@@ -11,7 +11,7 @@ final class LocalAgentMessageFilterTests: LocalAgentTestCase {
                               previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil,
                               mimeType: mime, size: 10, attributes: attributes, alternativeRepresentations: [])
         }
-        func types(_ text: String, _ media: [Media], _ tags: MessageTags = []) -> Set<LocalAgentContentType> {
+        func types(_ text: String, _ media: [any Media], _ tags: MessageTags = []) -> Set<LocalAgentContentType> {
             let peer = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(1))
             let message = Message(stableId: 1, stableVersion: 0, id: MessageId(peerId: peer, namespace: Namespaces.Message.Cloud, id: 1),
                                   globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 0,
@@ -50,7 +50,7 @@ final class LocalAgentMessageFilterTests: LocalAgentTestCase {
                            associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:],
                            associatedThreadInfo: nil, associatedStories: [:])
         }
-        func forward(author: Peer?, source: Peer?, signature: String? = nil) -> MessageForwardInfo {
+        func forward(author: any Peer?, source: any Peer?, signature: String? = nil) -> MessageForwardInfo {
             MessageForwardInfo(author: author, source: source, sourceMessageId: nil, date: 0, authorSignature: signature, psaType: nil, flags: [])
         }
         XCTAssertNil(TelegramAgentEnvironment.details(message(nil)).forwardOrigins)

@@ -1,6 +1,7 @@
 import AppKit
 import LoomCore
 import LoomUI
+import ColorPalette
 
 private final class SettingsAlertHostView: NSView {
     private(set) var loomView: LoomView?

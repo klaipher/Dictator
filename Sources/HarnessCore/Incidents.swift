@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct HarnessIncident: Codable, Identifiable, Equatable {
     public let id: UUID

@@ -1,7 +1,7 @@
 import Foundation
 
 extension Harness {
-    public func connectMacCalendar(_ completion: @escaping (Error?) -> Void) {
+    public func connectMacCalendar(_ completion: @escaping (any Error?) -> Void) {
         integrations.setMacCalendarEnabled(true)
         macCalendar.requestAccess(completion)
     }

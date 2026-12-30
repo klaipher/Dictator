@@ -9,7 +9,7 @@ final class MacNotesTests: XCTestCase {
         var body = "Body"
         var attachments = 0
 
-        func requestAccess(_ completion: @escaping (Error?) -> Void) { completion(nil) }
+        func requestAccess(_ completion: @escaping (any Error?) -> Void) { completion(nil) }
         func run(_ command: NotesCommand, arguments: [String]) throws -> [String: Any] {
             calls.append((command, arguments))
             switch command {

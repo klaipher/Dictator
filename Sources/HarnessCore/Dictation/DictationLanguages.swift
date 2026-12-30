@@ -1,5 +1,5 @@
 import Carbon
-import Foundation
+public import Foundation
 import NaturalLanguage
 
 public enum DictationLanguageText {

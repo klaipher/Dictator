@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct TelegramBotMiniAppAccess {
     public let api: TelegramBotAPI

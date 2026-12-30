@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Localization
 
 public enum AIAssistantPastedText {
@@ -37,8 +37,14 @@ public enum AIAssistantPastedText {
 
     public static let space = "\u{00A0}"
 
+    // The variable part of the pattern is escaped, so it always compiles.
     public static let tokenPattern: NSRegularExpression = {
-        return try! NSRegularExpression(pattern: "\\[" + NSRegularExpression.escapedPattern(for: word) + space + "#([0-9]{1,6})" + space + "·" + space + "([^\\]\\s]{1,12}(?:" + space + "[^\\]\\s]{1,12}){0,2})\\]")
+        let pattern = "\\[" + NSRegularExpression.escapedPattern(for: word) + space + "#([0-9]{1,6})" + space + "·" + space + "([^\\]\\s]{1,12}(?:" + space + "[^\\]\\s]{1,12}){0,2})\\]"
+        do {
+            return try NSRegularExpression(pattern: pattern)
+        } catch {
+            preconditionFailure("The pasted text pattern does not compile: \(error)")
+        }
     }()
 
     public static func token(id: Int, text: String) -> String {

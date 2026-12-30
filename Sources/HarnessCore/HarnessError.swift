@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum HarnessError: Error, CustomStringConvertible, LocalizedError {
     case invalidArgument(String)
@@ -84,7 +84,7 @@ public enum RemoteOperation: Equatable {
 }
 
 public enum HarnessMessage {
-    public static func diagnostic(_ error: Error) -> String {
+    public static func diagnostic(_ error: any Error) -> String {
         if let failure = error as? HarnessFailure { return failure.message }
         if let clipboard = error as? DictationPasteError { return clipboard.englishDescription ?? "\(clipboard)" }
         if let harness = error as? HarnessError { return harness.description }
@@ -93,7 +93,7 @@ public enum HarnessMessage {
         return (error as NSError).localizedDescription
     }
 
-    public static func text(_ error: Error) -> String {
+    public static func text(_ error: any Error) -> String {
         if let failure = error as? HarnessFailure {
             return failure.localizedMessage
         }
@@ -103,7 +103,7 @@ public enum HarnessMessage {
         if let linkError = error as? AgentLinkError {
             return linkError.localizedDescription
         }
-        if let localized = error as? LocalizedError, let description = localized.errorDescription {
+        if let localized = error as? (any LocalizedError), let description = localized.errorDescription {
             return description
         }
         let bridged = error as NSError

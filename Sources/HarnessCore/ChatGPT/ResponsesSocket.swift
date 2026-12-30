@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class ResponsesSocket: NSObject, URLSessionWebSocketDelegate {
     public static let betaHeader = "responses_websockets=2026-02-06"
@@ -79,7 +79,7 @@ public final class ResponsesSocket: NSObject, URLSessionWebSocketDelegate {
         openSignal.signal()
     }
 
-    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: any Error?) {
         if let error {
             openError = error.localizedDescription
             if let response = task.response as? HTTPURLResponse {

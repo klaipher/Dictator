@@ -1,5 +1,5 @@
-import Foundation
-import Virtualization
+public import Foundation
+public import Virtualization
 
 public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZVirtioSocketListenerDelegate {
     public enum Mode {
@@ -21,7 +21,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
     public private(set) var machine: VZVirtualMachine?
     private let listener = VZVirtioSocketListener()
     private var consoleHandle: FileHandle?
-    public var onStop: ((Error?) -> Void)?
+    public var onStop: ((any Error?) -> Void)?
     public var stopRequested = false
     public var stopFailure: String?
     public private(set) var neverStarted = false
@@ -75,7 +75,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
 
     public func connectToGuest(port: UInt32) throws -> Int32 {
         let semaphore = DispatchSemaphore(value: 0)
-        var result: Result<Int32, Error> = .failure(AgentLinkError.notConnected)
+        var result: Result<Int32, any Error> = .failure(AgentLinkError.notConnected)
         DispatchQueue.main.async { [weak self] in
             guard let device = self?.machine?.socketDevices.first as? VZVirtioSocketDevice else {
                 semaphore.signal()
@@ -141,7 +141,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
         onStop?(nil)
     }
 
-    public func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) {
+    public func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: any Error) {
         journal.log("vm", "stopped with error: \(HarnessMessage.diagnostic(error))")
         onStop?(error)
     }

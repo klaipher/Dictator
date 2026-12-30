@@ -102,7 +102,7 @@ struct CalendarEventTime: Equatable {
 
 protocol MacCalendarStore {
     var access: EKAuthorizationStatus { get }
-    func requestFullAccess(_ completion: @escaping (Error?) -> Void)
+    func requestFullAccess(_ completion: @escaping (any Error?) -> Void)
     func calendars() -> [MacEventCalendar]
     func events(in range: DateInterval, calendars: [String]) throws -> [MacCalendarEvent]
     func event(_ id: String, calendar: String) throws -> MacCalendarEvent
@@ -116,7 +116,7 @@ final class EventKitCalendarStore: MacCalendarStore {
 
     var access: EKAuthorizationStatus { EKEventStore.authorizationStatus(for: .event) }
 
-    func requestFullAccess(_ completion: @escaping (Error?) -> Void) {
+    func requestFullAccess(_ completion: @escaping (any Error?) -> Void) {
         queue.async {
             self.store.requestFullAccessToEvents { _, error in completion(error) }
         }

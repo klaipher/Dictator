@@ -1,7 +1,7 @@
 import AgentAccessibility
 import Localization
 import Foundation
-import Postbox
+public import Postbox
 import SwiftSignalKit
 import TelegramCore
 import TelegramContext

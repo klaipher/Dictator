@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationPermissionState: String, Equatable, Sendable {
     case ready

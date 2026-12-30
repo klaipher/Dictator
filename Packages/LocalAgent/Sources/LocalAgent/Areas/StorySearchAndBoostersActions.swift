@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentStorySearchEnvironment: AnyObject {
     func searchStories(hashtag: String, in chat: LocalAgentChat?, limit: Int) -> (stories: [[String: Any]], total: Int)?

@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentReactionNotificationsEnvironment: AnyObject {
     func setReactionNotifications(messages: String?, stories: String?) -> String?

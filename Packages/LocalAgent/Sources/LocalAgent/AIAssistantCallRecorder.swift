@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import CoreAudio
 import AudioToolbox
 import AVFoundation

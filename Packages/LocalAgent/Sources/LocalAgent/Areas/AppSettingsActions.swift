@@ -1,9 +1,9 @@
 import Foundation
 import Localization
 import Postbox
-import SwiftSignalKit
+public import SwiftSignalKit
 import TelegramCore
-import TelegramContext
+public import TelegramContext
 
 public struct LocalAgentAppSetting {
     public let key: String

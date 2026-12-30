@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public protocol MCPConnection: AnyObject {
     var isRunning: Bool { get }
@@ -92,7 +92,7 @@ public struct MCPHTTPResponse {
 public enum MCPHTTP {
     public static var send: (URLRequest) throws -> MCPHTTPResponse = { request in
         let semaphore = DispatchSemaphore(value: 0)
-        var outcome: Result<MCPHTTPResponse, Error> = .failure(HarnessFailure("no response"))
+        var outcome: Result<MCPHTTPResponse, any Error> = .failure(HarnessFailure("no response"))
         let task = URLSession.shared.dataTask(with: request) { data, response, error in
             if let error {
                 outcome = .failure(HarnessFailure(error.localizedDescription))

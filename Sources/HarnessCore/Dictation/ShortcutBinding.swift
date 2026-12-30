@@ -285,7 +285,7 @@ extension ShortcutBinding: Codable {
         case keyLabel
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func side(_ key: CodingKeys) -> ModifierSide? {
             if let flag = try? container.decodeIfPresent(Bool.self, forKey: key) {
@@ -307,7 +307,7 @@ extension ShortcutBinding: Codable {
         keyLabel = ((try? container.decodeIfPresent(String.self, forKey: .keyLabel)) ?? nil) ?? ""
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(modifiers.control, forKey: .control)
         try container.encode(modifiers.option, forKey: .option)

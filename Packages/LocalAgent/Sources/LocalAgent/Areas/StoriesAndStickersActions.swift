@@ -6,6 +6,7 @@ import AVFoundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentStoriesEnvironment: AnyObject {
     func storyPeers(limit: Int) -> [[String: Any]]?

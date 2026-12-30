@@ -169,7 +169,7 @@ final class DotScopeMetalView: NSView, CAMetalDisplayLinkDelegate {
         return true
     }
 
-    private func present(_ drawable: CAMetalDrawable, _ commandBuffer: MTLCommandBuffer) {
+    private func present(_ drawable: any CAMetalDrawable, _ commandBuffer: any MTLCommandBuffer) {
         inFlight.withLock { $0 += 1 }
         drawable.addPresentedHandler { [weak self] _ in
             self?.inFlight.withLock { $0 = max(0, $0 - 1) }
@@ -178,7 +178,7 @@ final class DotScopeMetalView: NSView, CAMetalDisplayLinkDelegate {
         commandBuffer.commit()
     }
 
-    private func render(_ draw: DotScopeDraw, into drawable: CAMetalDrawable) {
+    private func render(_ draw: DotScopeDraw, into drawable: any CAMetalDrawable) {
         guard let renderer, let metalLayer, let commandBuffer = renderer.queue.makeCommandBuffer() else {
             counters.withLock { $0.skipped += 1 }
             return
@@ -196,7 +196,7 @@ final class DotScopeMetalView: NSView, CAMetalDisplayLinkDelegate {
         counters.withLock { $0.drawn += 1 }
     }
 
-    private func clear(_ drawable: CAMetalDrawable) {
+    private func clear(_ drawable: any CAMetalDrawable) {
         guard let renderer, let commandBuffer = renderer.queue.makeCommandBuffer() else { return }
         renderer.encodeClear(into: drawable.texture, commandBuffer: commandBuffer)
         present(drawable, commandBuffer)

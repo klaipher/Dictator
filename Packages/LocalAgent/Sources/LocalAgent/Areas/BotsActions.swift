@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentBotsEnvironment: AnyObject {
     func pressButton(_ messageId: Int32, in chat: LocalAgentChat, button: String) -> Result<[String: Any], LocalAgentActionError>

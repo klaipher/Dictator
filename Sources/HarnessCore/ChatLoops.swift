@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct ChatLoop: Codable, Equatable {
     public enum Pace: String, Codable {

@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentHousekeepingEnvironment: AnyObject {
     func scheduledMessages(in chat: LocalAgentChat) -> [LocalAgentMessage]?

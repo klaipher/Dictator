@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct ToolService {
     public let id: String
@@ -158,7 +158,7 @@ public enum ToolCatalog {
 
 public final class ToolRouter {
     private let lock = NSLock()
-    private var handlers: [String: ToolHandler] = [:]
+    private var handlers: [String: any ToolHandler] = [:]
     public var onCall: ((String, String, TimeInterval, ToolReply) -> Void)?
     public var lockdown: () -> Bool = { false }
     public var appTools: () -> Set<String>? = { nil }
@@ -198,13 +198,13 @@ public final class ToolRouter {
 
     public init() {}
 
-    public func register(_ service: String, _ handler: ToolHandler?) {
+    public func register(_ service: String, _ handler: any ToolHandler?) {
         lock.lock()
         handlers[service] = handler
         lock.unlock()
     }
 
-    public func handler(_ service: String) -> ToolHandler? {
+    public func handler(_ service: String) -> any ToolHandler? {
         lock.lock()
         defer { lock.unlock() }
         return handlers[service]

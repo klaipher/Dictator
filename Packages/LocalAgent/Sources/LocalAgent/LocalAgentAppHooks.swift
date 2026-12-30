@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct LocalAgentAppHook: Equatable, Sendable {
     public enum Event: String, Sendable {

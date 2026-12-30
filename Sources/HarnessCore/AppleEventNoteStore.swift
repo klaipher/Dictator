@@ -84,7 +84,7 @@ final class AppleEventNoteStore: MacNoteStore {
         _ = try launch()
     }
 
-    func requestAccess(_ completion: @escaping (Error?) -> Void) {
+    func requestAccess(_ completion: @escaping (any Error?) -> Void) {
         queue.async {
             do {
                 guard self.probe(try self.launch(), ask: true) == .granted else { throw HarnessFailure(CoreL10n.message("macApp.denied", MacAppPlugin.notes.name)) }

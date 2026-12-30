@@ -79,7 +79,7 @@ final class SocketResilienceTests: XCTestCase {
 }
 
 final class HostileChunkTests: XCTestCase {
-    private func read(_ raw: String) -> Result<HTTPRequest?, Error> {
+    private func read(_ raw: String) -> Result<HTTPRequest?, any Error> {
         Result { try HTTPRequestReader(source: DataSource(Data(raw.utf8))).readRequest() }
     }
 

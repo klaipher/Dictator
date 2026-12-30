@@ -1,5 +1,5 @@
 import Foundation
-import HarnessCore
+@preconcurrency import HarnessCore
 
 @MainActor
 extension HarnessController {

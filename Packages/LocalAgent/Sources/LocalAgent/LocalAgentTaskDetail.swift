@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct LocalAgentTaskDetail: Equatable {
     public struct Entry: Equatable {

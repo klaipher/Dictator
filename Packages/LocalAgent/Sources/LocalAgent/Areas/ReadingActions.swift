@@ -1,8 +1,9 @@
-import Foundation
+public import Foundation
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentReadingEnvironment: AnyObject {
     func transcribe(_ messageId: Int32, in chat: LocalAgentChat) -> Result<String, LocalAgentActionError>

@@ -1,5 +1,5 @@
 import Darwin
-import Dispatch
+public import Dispatch
 
 public enum DictationHIDClock: String, Sendable {
     case machTicks = "mach"

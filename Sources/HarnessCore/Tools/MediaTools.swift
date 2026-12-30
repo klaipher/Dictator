@@ -1,7 +1,7 @@
-import AVFoundation
+public import AVFoundation
 import CoreImage
-import Foundation
-import ImageIO
+public import Foundation
+public import ImageIO
 import Vision
 
 extension ToolCatalog {
@@ -526,7 +526,7 @@ final class MediaToolHandler: ToolHandler {
     private let directory: URL
     private let lock = NSLock()
     private let sweepInterval: TimeInterval
-    private var sweepTimer: DispatchSourceTimer?
+    private var sweepTimer: any DispatchSourceTimer?
 
     init(journal: Journal, directory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("harness-media", isDirectory: true), sweepInterval: TimeInterval = 15 * 60) {
         self.journal = journal

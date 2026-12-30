@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum CoreL10n {
     public struct Message: Equatable {
@@ -8,8 +8,8 @@ public enum CoreL10n {
 
     public static func message(_ key: String, language: String? = nil, _ arguments: Any...) -> Message {
         let locale = formatLocale(language: language)
-        let english: [CVarArg] = arguments.map { ($0 as? Message)?.english ?? String(describing: $0) }
-        let localized: [CVarArg] = arguments.map { ($0 as? Message)?.localized ?? argument($0, locale: locale) }
+        let english: [any CVarArg] = arguments.map { ($0 as? Message)?.english ?? String(describing: $0) }
+        let localized: [any CVarArg] = arguments.map { ($0 as? Message)?.localized ?? argument($0, locale: locale) }
         return Message(english: string(key, language: "en", arguments: english), localized: string(key, language: language, arguments: localized))
     }
 
@@ -34,11 +34,11 @@ public enum CoreL10n {
         formatLocale().language.characterDirection == .rightToLeft
     }
 
-    public static func tr(_ key: String, _ arguments: CVarArg...) -> String {
+    public static func tr(_ key: String, _ arguments: any CVarArg...) -> String {
         string(key, arguments: arguments)
     }
 
-    public static func string(_ key: String, language: String? = nil, arguments: [CVarArg] = [], resourceBundle: Bundle = bundle) -> String {
+    public static func string(_ key: String, language: String? = nil, arguments: [any CVarArg] = [], resourceBundle: Bundle = bundle) -> String {
         let preferred = language ?? resourceBundle.preferredLocalizations.first ?? "en"
         let selected = tables.selectedLanguage(for: preferred)
         let format = tables.string(key, language: selected, in: resourceBundle)

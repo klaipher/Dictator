@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct TelegramAlwaysRule: Equatable {
     public static let limit = 200

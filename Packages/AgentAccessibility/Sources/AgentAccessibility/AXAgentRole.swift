@@ -1,4 +1,4 @@
-import AppKit
+public import AppKit
 
 public enum AXAgentRole {
     public static let actionable: Set<String> = ["button", "switch", "checkbox", "radio", "tab", "link", "text_field", "search_field", "slider", "stepper", "popup", "menu_item", "row", "cell", "disclosure", "segment"]

@@ -1,4 +1,5 @@
 import XCTest
+import TelegramLinks
 @testable import LocalAgent
 
 final class LocalAgentOutboundTextTests: LocalAgentTestCase {

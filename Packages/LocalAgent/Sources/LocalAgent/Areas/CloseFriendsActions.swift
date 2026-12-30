@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentCloseFriendsEnvironment: AnyObject {
     func closeFriends() -> [LocalAgentChat]?

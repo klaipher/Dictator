@@ -1,6 +1,6 @@
-import Foundation
-import TelegramCore
-import SwiftSignalKit
+public import Foundation
+public import TelegramCore
+public import SwiftSignalKit
 
 public struct AIAssistantForwardStep: Equatable {
     public enum Content: Equatable {

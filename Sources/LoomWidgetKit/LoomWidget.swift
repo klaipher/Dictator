@@ -1,8 +1,8 @@
 import AppKit
-import Foundation
-import LoomCompiler
+public import Foundation
+public import LoomCompiler
 import LoomCompilerXPC
-import LoomCore
+public import LoomCore
 import LoomWidgets
 @_spi(LoomTools) import Loom3D
 @_spi(LoomTools) import LoomUI

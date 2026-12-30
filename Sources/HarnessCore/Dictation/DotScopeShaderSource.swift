@@ -1,5 +1,5 @@
 import Foundation
-import Metal
+public import Metal
 
 public enum DotScopeShaderSource {
     public static let vertexFunction = "indicator_vertex"
@@ -268,13 +268,13 @@ public enum DotScopeRendererError: Error {
 }
 
 public final class DotScopeRenderer {
-    public let device: MTLDevice
-    public let pipeline: MTLRenderPipelineState
-    public let queue: MTLCommandQueue
-    let dotBuffers: [MTLBuffer]
+    public let device: any MTLDevice
+    public let pipeline: any MTLRenderPipelineState
+    public let queue: any MTLCommandQueue
+    let dotBuffers: [any MTLBuffer]
     var next = 0
 
-    public init(device: MTLDevice, pixelFormat: MTLPixelFormat = .bgra8Unorm) throws {
+    public init(device: any MTLDevice, pixelFormat: MTLPixelFormat = .bgra8Unorm) throws {
         self.device = device
         let library = try device.makeLibrary(source: DotScopeShaderSource.metal, options: nil)
         guard let vertex = library.makeFunction(name: DotScopeShaderSource.vertexFunction),
@@ -289,7 +289,7 @@ public final class DotScopeRenderer {
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         guard let queue = device.makeCommandQueue() else { throw DotScopeRendererError.noCommandBuffer }
         self.queue = queue
-        var buffers: [MTLBuffer] = []
+        var buffers: [any MTLBuffer] = []
         for _ in 0..<3 {
             guard let buffer = device.makeBuffer(length: DotScopeTuning.maxDots * 4, options: .storageModeShared) else {
                 throw DotScopeRendererError.noBuffer
@@ -299,7 +299,7 @@ public final class DotScopeRenderer {
         dotBuffers = buffers
     }
 
-    public func encode(_ uniforms: DotScopeUniforms, dots: [SIMD2<UInt16>], into texture: MTLTexture, commandBuffer: MTLCommandBuffer) {
+    public func encode(_ uniforms: DotScopeUniforms, dots: [SIMD2<UInt16>], into texture: any MTLTexture, commandBuffer: any MTLCommandBuffer) {
         let buffer = dotBuffers[next]
         next = (next + 1) % dotBuffers.count
         let packed = DotScopeUniforms.packedDots(dots)
@@ -322,7 +322,7 @@ public final class DotScopeRenderer {
         encoder.endEncoding()
     }
 
-    public func encodeClear(into texture: MTLTexture, commandBuffer: MTLCommandBuffer) {
+    public func encodeClear(into texture: any MTLTexture, commandBuffer: any MTLCommandBuffer) {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].loadAction = .clear
@@ -331,14 +331,14 @@ public final class DotScopeRenderer {
         commandBuffer.makeRenderCommandEncoder(descriptor: pass)?.endEncoding()
     }
 
-    public func makeTexture(width: Int, height: Int, pixelFormat: MTLPixelFormat = .bgra8Unorm) -> MTLTexture? {
+    public func makeTexture(width: Int, height: Int, pixelFormat: MTLPixelFormat = .bgra8Unorm) -> any MTLTexture? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
         descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
         return device.makeTexture(descriptor: descriptor)
     }
 
-    public func renderBGRA(_ uniforms: DotScopeUniforms, dots: [SIMD2<UInt16>], into texture: MTLTexture) throws -> [UInt8] {
+    public func renderBGRA(_ uniforms: DotScopeUniforms, dots: [SIMD2<UInt16>], into texture: any MTLTexture) throws -> [UInt8] {
         guard let commandBuffer = queue.makeCommandBuffer() else { throw DotScopeRendererError.noCommandBuffer }
         encode(uniforms, dots: dots, into: texture, commandBuffer: commandBuffer)
         if texture.storageMode == .managed, let blit = commandBuffer.makeBlitCommandEncoder() {

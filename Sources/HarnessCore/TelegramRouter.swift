@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum TelegramRouter {
     public static let maximumText = 200

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public struct AgentGroup: Codable, Equatable {
     public let id: Int
@@ -283,7 +283,7 @@ struct StoredGroups: Codable {
     private struct Lossy: Decodable {
         let group: AgentGroup?
 
-        init(from decoder: Decoder) throws {
+        init(from decoder: any Decoder) throws {
             group = try? AgentGroup(from: decoder)
         }
     }
@@ -298,7 +298,7 @@ struct StoredGroups: Codable {
         self.groups = groups
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         if let list = try? decoder.singleValueContainer().decode([Lossy].self) {
             next = nil
             groups = list.compactMap(\.group)
@@ -309,7 +309,7 @@ struct StoredGroups: Codable {
         groups = ((try? container.decodeIfPresent([Lossy].self, forKey: .groups)) ?? nil)?.compactMap(\.group)
     }
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(next, forKey: .next)
         try container.encodeIfPresent(groups, forKey: .groups)

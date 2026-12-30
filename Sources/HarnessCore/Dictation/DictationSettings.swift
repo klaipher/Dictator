@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public enum DictationShortcutMode: String, Codable, CaseIterable, Sendable {
     case holdOrDoubleTap
@@ -110,7 +110,7 @@ public struct DictationOnboarding: Equatable, Codable, Sendable {
         case designatedRequirement
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = DictationOnboarding()
         complete = container.lenient(Bool.self, .complete) ?? defaults.complete
@@ -183,7 +183,7 @@ public struct DictationSettings: Equatable, Codable, Sendable {
         case muteOtherAudio
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = DictationSettings()
         enabled = container.lenient(Bool.self, .enabled) ?? defaults.enabled

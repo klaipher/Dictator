@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 public final class SetupRouteHook {
     private let lock = NSLock()

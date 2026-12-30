@@ -1,7 +1,7 @@
 @preconcurrency import AVFoundation
-import Foundation
+public import Foundation
 import CoreMedia
-import Speech
+public import Speech
 
 @available(macOS 26.0, *)
 public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Sendable {
@@ -25,8 +25,8 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
     private var spare: Prepared?
     private var current: Prepared?
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
-    private var results: Task<String, Error>?
-    private var started: Task<Void, Error>?
+    private var results: Task<String, any Error>?
+    private var started: Task<Void, any Error>?
     private var converter: AVAudioConverter?
     private var pending: [Float] = []
     private var clip: [Float] = []
@@ -44,11 +44,11 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         kind == .dictationTranscriber ? true : SpeechTranscriber.isAvailable
     }
 
-    public static func supportedLocales(_ kind: DictationEngineKind) async -> [Locale] {
+    @concurrent public static func supportedLocales(_ kind: DictationEngineKind) async -> [Locale] {
         kind == .dictationTranscriber ? await DictationTranscriber.supportedLocales : await SpeechTranscriber.supportedLocales
     }
 
-    public static func equivalentLocale(_ kind: DictationEngineKind, to locale: Locale) async -> Locale? {
+    @concurrent public static func equivalentLocale(_ kind: DictationEngineKind, to locale: Locale) async -> Locale? {
         kind == .dictationTranscriber ? await DictationTranscriber.supportedLocale(equivalentTo: locale) : await SpeechTranscriber.supportedLocale(equivalentTo: locale)
     }
 
@@ -59,7 +59,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         return SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
     }
 
-    public static func pickLocale(_ kind: DictationEngineKind, preferred: String?) async -> Locale? {
+    @concurrent public static func pickLocale(_ kind: DictationEngineKind, preferred: String?) async -> Locale? {
         guard isAvailable(kind) else {
             return nil
         }
@@ -67,7 +67,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         return DictationLocalePicker.pick(preferred: preferred, supported: supported, equivalent: await equivalentLocale(kind, to: .current))
     }
 
-    public func prepare(locale: Locale) async throws {
+    @concurrent public func prepare(locale: Locale) async throws {
         guard Self.isAvailable(kind) else {
             throw DictationRecognitionError.unavailable(DictationEnginePlan.appleUnavailable)
         }
@@ -87,7 +87,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         }
     }
 
-    func makePrepared(locale: Locale) async throws -> Prepared {
+    @concurrent func makePrepared(locale: Locale) async throws -> Prepared {
         let module = Self.module(kind, locale: locale)
         guard await AssetInventory.status(forModules: [module]) == .installed else {
             throw DictationRecognitionError.unavailable("The speech model isn't downloaded yet.")
@@ -104,7 +104,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         return Prepared(module: module, analyzer: analyzer, format: format)
     }
 
-    static func collect(_ module: any SpeechModule, relay: DictationUpdateRelay? = nil) async throws -> String {
+    @concurrent static func collect(_ module: any SpeechModule, relay: DictationUpdateRelay? = nil) async throws -> String {
         var transcript = DictationRangeTranscript()
         if let transcriber = module as? SpeechTranscriber {
             for try await result in transcriber.results {
@@ -211,7 +211,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         return buffer
     }
 
-    public func finish() async throws -> String {
+    @concurrent public func finish() async throws -> String {
         let rest: [Float] = lock.withLock {
             let rest = pending
             pending = []
@@ -259,7 +259,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         }
     }
 
-    static func bounded<T: Sendable>(_ seconds: TimeInterval, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+    @concurrent static func bounded<T: Sendable>(_ seconds: TimeInterval, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         switch await withDeadline(seconds, operation, onTimeout: {}) {
         case .success(let value)?:
             return value
@@ -270,7 +270,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         }
     }
 
-    func transcribeWhole(_ samples: [Float], locale: Locale) async throws -> String {
+    @concurrent func transcribeWhole(_ samples: [Float], locale: Locale) async throws -> String {
         let prepared = try await makePrepared(locale: locale)
         let canonical = Self.buffer(samples, format: DictationResampler.canonical)
         guard let canonical else {
@@ -316,7 +316,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         }
     }
 
-    public func cancel() async {
+    @concurrent public func cancel() async {
         let (prepared, continuation, results) = lock.withLock { (current, self.continuation, self.results) }
         continuation?.finish()
         if let prepared {
@@ -355,7 +355,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
         }
     }
 
-    static func withDeadline<T: Sendable>(_ seconds: TimeInterval, _ operation: @escaping @Sendable () async throws -> T, onTimeout: @escaping @Sendable () async -> Void) async -> Result<T, Error>? {
+    @concurrent static func withDeadline<T: Sendable>(_ seconds: TimeInterval, _ operation: @escaping @Sendable () async throws -> T, onTimeout: @escaping @Sendable () async -> Void) async -> Result<T, any Error>? {
         let box = DeadlineBox<T>()
         return await withCheckedContinuation { continuation in
             box.install(continuation)
@@ -378,15 +378,15 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
 
 final class DeadlineBox<T>: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<Result<T, Error>?, Never>?
+    private var continuation: CheckedContinuation<Result<T, any Error>?, Never>?
 
-    func install(_ continuation: CheckedContinuation<Result<T, Error>?, Never>) {
+    func install(_ continuation: CheckedContinuation<Result<T, any Error>?, Never>) {
         lock.withLock { self.continuation = continuation }
     }
 
     @discardableResult
-    func resolve(_ value: Result<T, Error>?) -> Bool {
-        let continuation: CheckedContinuation<Result<T, Error>?, Never>? = lock.withLock {
+    func resolve(_ value: Result<T, any Error>?) -> Bool {
+        let continuation: CheckedContinuation<Result<T, any Error>?, Never>? = lock.withLock {
             let continuation = self.continuation
             self.continuation = nil
             return continuation

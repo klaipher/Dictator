@@ -137,9 +137,9 @@ final class SettingsDustRenderer {
     }
     """
 
-    let device: MTLDevice
-    private let queue: MTLCommandQueue
-    private let pipeline: MTLRenderPipelineState
+    let device: any MTLDevice
+    private let queue: any MTLCommandQueue
+    private let pipeline: any MTLRenderPipelineState
 
     private init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(), let library = try? device.makeLibrary(source: SettingsDustRenderer.source, options: nil) else {
@@ -173,7 +173,7 @@ final class SettingsDustRenderer {
         return layer
     }
 
-    func texture(_ context: CGContext) -> MTLTexture? {
+    func texture(_ context: CGContext) -> any MTLTexture? {
         guard let data = context.data else { return nil }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: context.width, height: context.height, mipmapped: false)
         descriptor.usage = .shaderRead
@@ -209,7 +209,7 @@ struct SettingsDustPiece {
     let size: SIMD2<Float>
     let cells: SIMD2<UInt32>
     let seed: UInt32
-    let texture: MTLTexture
+    let texture: any MTLTexture
 }
 
 final class SettingsDustView: NSView {

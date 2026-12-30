@@ -6,7 +6,7 @@ final class RemoteProxyListener {
     private let token: String
     private let lock = NSLock()
     private var fd: Int32 = -1
-    private var source: DispatchSourceRead?
+    private var source: any DispatchSourceRead?
 
     init(proxy: ProxyServer, token: String, path: String) throws {
         self.proxy = proxy

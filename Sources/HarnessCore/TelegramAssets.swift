@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+public import Foundation
 
 public struct TelegramAssetProgress: Equatable {
     public enum State: String {
@@ -105,7 +105,7 @@ public final class TelegramAssets {
 
     static func readChunks(_ handle: FileHandle, size: Int, _ body: (Data) -> Bool) throws {
         var more = true
-        var failure: Error?
+        var failure: any Error?
         while more {
             autoreleasepool {
                 do {

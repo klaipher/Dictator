@@ -3,6 +3,7 @@ import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public struct LocalAgentPrivacyExceptions: Equatable {
     public var audience: String
@@ -132,8 +133,8 @@ extension TelegramAgentEnvironment {
             return L.privacyExceptionsActions.privacyUnavailable
         }
         let ids = (exceptions.allow + exceptions.deny).compactMap { peerId($0) }
-        let peers = wait(context.account.postbox.transaction { transaction -> [PeerId: Peer] in
-            var found: [PeerId: Peer] = [:]
+        let peers = wait(context.account.postbox.transaction { transaction -> [PeerId: any Peer] in
+            var found: [PeerId: any Peer] = [:]
             for id in ids {
                 if let peer = transaction.getPeer(id) {
                     found[id] = peer

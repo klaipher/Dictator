@@ -3,7 +3,7 @@ import HarnessCore
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var terminationSources: [DispatchSourceSignal] = []
+    private var terminationSources: [any DispatchSourceSignal] = []
     static let forcedQuitDelay: TimeInterval = 45
 
     static func terminateFromRunLoop() {

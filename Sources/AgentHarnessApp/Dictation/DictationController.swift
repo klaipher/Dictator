@@ -1,8 +1,10 @@
 import AppKit
 import AVFoundation
-import HarnessCore
+@preconcurrency import HarnessCore
 import Speech
 import Virtualization
+import Combine
+import os
 
 final class DictationDesktopFocus: @unchecked Sendable {
     static let shared = DictationDesktopFocus()
@@ -48,7 +50,7 @@ final class DictationLink: @unchecked Sendable {
     private var localeValue = Locale(identifier: DictationLocalePicker.fallbackIdentifier)
     private var localesValue: [String] = []
     private var tinyLanguagesValue: [String] = []
-    private var recognizers: [UInt64: DictationRecognizer] = [:]
+    private var recognizers: [UInt64: any DictationRecognizer] = [:]
     private var targets: [UInt64: DictationPressTarget] = [:]
     private var latestTarget: DictationPressTarget?
     private var releasedAt: UInt64?
@@ -218,7 +220,7 @@ final class DictationLink: @unchecked Sendable {
         }
     }
 
-    func makeRecognizer(_ kind: DictationEngineKind) -> DictationRecognizer? {
+    func makeRecognizer(_ kind: DictationEngineKind) -> any DictationRecognizer? {
         observe()
         switch kind {
         case .speechTranscriber, .dictationTranscriber:
@@ -249,7 +251,7 @@ final class DictationLink: @unchecked Sendable {
         }
     }
 
-    func racing(_ kind: DictationEngineKind, make: () -> DictationRecognizer) -> DictationRecognizer {
+    func racing(_ kind: DictationEngineKind, make: () -> any DictationRecognizer) -> any DictationRecognizer {
         let ordered = DictationLanguageCandidates.ordered(locales, last: settings.lastDetectedLanguage)
         let identifiers = ordered.isEmpty ? [locale.identifier(.bcp47)] : ordered
         let recognizer = DictationMultiLocaleRecognizer(kind: kind, candidates: identifiers.map { (locale: Locale(identifier: $0), recognizer: make()) })
@@ -497,8 +499,8 @@ final class DictationController: ObservableObject {
     private var pastes: [UInt64: DictationPasteOutcome] = [:]
     private var timer: Timer?
     private var timerInterval: TimeInterval = 0
-    private var observers: [NSObjectProtocol] = []
-    private var workspaceObservers: [NSObjectProtocol] = []
+    private var observers: [any NSObjectProtocol] = []
+    private var workspaceObservers: [any NSObjectProtocol] = []
 
     private init() {
     }
@@ -1031,7 +1033,7 @@ final class DictationController: ObservableObject {
         link.send(.options(sessionOptions(store.settings)))
     }
 
-    nonisolated static func warmStartFailed(_ error: Error, link: DictationLink) {
+    nonisolated static func warmStartFailed(_ error: any Error, link: DictationLink) {
         let message = (error as? HarnessFailure)?.message ?? error.localizedDescription
         link.log("dictation microphone didn't start: \(message)")
         DispatchQueue.main.async {
@@ -1191,7 +1193,7 @@ final class DictationController: ObservableObject {
         }
     }
 
-    nonisolated static func survey(preferred: String?, last: String?, system: [String], keyboards: [String]) async -> (probes: [DictationEngineProbe], languages: [DictationChoice], note: String) {
+    @concurrent static func survey(preferred: String?, last: String?, system: [String], keyboards: [String]) async -> (probes: [DictationEngineProbe], languages: [DictationChoice], note: String) {
         var note = ""
         var probes: [DictationEngineProbe] = []
         var supported: [Locale] = []

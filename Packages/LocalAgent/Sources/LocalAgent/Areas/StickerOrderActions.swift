@@ -3,6 +3,7 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
+import TelegramContext
 
 public protocol LocalAgentStickerOrderEnvironment: AnyObject {
     func stickerSetOrder(emoji: Bool) -> [(name: String, title: String)]?

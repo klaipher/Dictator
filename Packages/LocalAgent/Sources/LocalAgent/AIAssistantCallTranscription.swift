@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 // Mutable state is used on `queue` only.
 public final class AIAssistantCallTranscription: @unchecked Sendable {
@@ -30,7 +30,7 @@ public final class AIAssistantCallTranscription: @unchecked Sendable {
     private var ended = false
     private var completed = false
     private var cancelled = false
-    private var observer: NSObjectProtocol?
+    private var observer: any NSObjectProtocol?
 
     public init(gate: LocalAgentPasscodeGate = .shared, queue: DispatchQueue, attempt: @escaping (Item) -> Outcome, finished: @escaping (String?) -> Void) {
         self.gate = gate
