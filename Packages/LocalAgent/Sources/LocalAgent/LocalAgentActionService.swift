@@ -243,7 +243,7 @@ public struct LocalAgentHooks: @unchecked Sendable {
     }
 }
 
-// `lock` guards the registrations; `reportedTools` belongs to the one loop thread.
+// `lock` guards the registrations; `reportedTools` belongs to the one loop thread; `client` and `enabled` are set before start.
 public final class LocalAgentActionService: @unchecked Sendable {
     public static let shared = LocalAgentActionService()
     public static let assistantMessageEvent = "assistant_message"

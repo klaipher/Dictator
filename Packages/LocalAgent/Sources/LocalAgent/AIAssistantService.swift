@@ -80,7 +80,7 @@ public enum AIAssistantConnection: Equatable {
     }
 }
 
-// Poll state is used on `queue`; the pairing and app callbacks on the main thread; the rest is Atomic.
+// Poll state is used on `queue`; the timer and the pairing callbacks on the main thread; the rest is Atomic.
 public final class AIAssistantService: @unchecked Sendable {
     public static let shared = AIAssistantService()
 
@@ -115,7 +115,12 @@ public final class AIAssistantService: @unchecked Sendable {
 
     public var onPairingRequested: (() -> Void)?
     public var presentPairingRequest: (() -> Bool)?
-    public var relaunchHarness: (() -> Void)?
+    // The app sets it on the main thread, again for each account, while a poll on `queue` reads it.
+    private let relaunchHarnessValue = LocalAgentSetting(LocalAgentHandOff<(() -> Void)?>(nil))
+    public var relaunchHarness: (() -> Void)? {
+        get { return relaunchHarnessValue.value.value }
+        set { relaunchHarnessValue.value = LocalAgentHandOff(newValue) }
+    }
     public static let relaunchInterval: TimeInterval = 60
     public static let healthyUptime: TimeInterval = 20
     private var lastRelaunch: Date?
