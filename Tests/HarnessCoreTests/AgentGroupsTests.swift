@@ -2,7 +2,7 @@ import XCTest
 @testable import HarnessCore
 
 func groupsRequest(_ server: ClientServer, _ method: String, _ path: String, _ body: [String: Any]? = nil) -> (status: Int, json: [String: Any], body: String) {
-    let data = body.map { try! JSONSerialization.data(withJSONObject: $0) } ?? Data()
+    let data = body.map { jsonData($0) } ?? Data()
     let text = String(decoding: data, as: UTF8.self)
     let response = exchange("\(method) \(path) HTTP/1.1\r\nContent-Length: \(data.count)\r\n\r\n\(text)", serve: server.serve)
     let status = Int(response.head.split(separator: " ").dropFirst().first ?? "") ?? 0
@@ -291,7 +291,7 @@ final class GroupMemberKeyTests: XCTestCase {
 
 final class GroupToolsTests: XCTestCase {
     private func call(_ handler: TaskToolHandler, _ tool: String, _ body: [String: Any]) -> [String: Any] {
-        return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body)).body
+        return handler.call(tool, body: jsonData(body)).body
     }
 
     func testRoutinesMadeInAnAgentsSessionBelongToItAndToolsEditThem() throws {
@@ -309,8 +309,8 @@ final class GroupToolsTests: XCTestCase {
         account = "42"
         XCTAssertEqual(call(handler, "schedule_task", ["title": "Mismatch", "prompt": "x", "in_minutes": 5])["ok"] as? Bool, true)
         XCTAssertNil(automations.all.last?.agent, "a member key from another chat than the account doesn't own it")
-        _ = automations.remove(id: automations.all.last!.id)
-        _ = automations.remove(id: automations.all.last!.id)
+        _ = automations.remove(id: try XCTUnwrap(automations.all.last).id)
+        _ = automations.remove(id: try XCTUnwrap(automations.all.last).id)
         account = "777"
         XCTAssertEqual(call(handler, "schedule_task", ["title": "Digest", "prompt": "digest", "in_minutes": 5])["ok"] as? Bool, true)
         XCTAssertEqual(automations.all.last?.agent, kai.id)

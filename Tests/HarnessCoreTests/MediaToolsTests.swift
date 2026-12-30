@@ -60,7 +60,7 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: replacement), second)
     }
 
-    static func textImage(_ lines: [String], size: NSSize = NSSize(width: 900, height: 400)) -> Data {
+    static func textImage(_ lines: [String], size: NSSize = NSSize(width: 900, height: 400)) throws -> Data {
         let image = NSImage(size: size)
         image.lockFocus()
         NSColor.white.setFill()
@@ -70,18 +70,18 @@ final class MediaToolsTests: XCTestCase {
             (line as NSString).draw(at: NSPoint(x: 40, y: size.height - 90 - CGFloat(index) * 80), withAttributes: attributes)
         }
         image.unlockFocus()
-        let rep = NSBitmapImageRep(data: image.tiffRepresentation!)!
-        return rep.representation(using: .png, properties: [:])!
+        let rep = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(image.tiffRepresentation)))
+        return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
     }
 
-    static func qrImage(_ payload: String) -> Data {
-        let filter = CIFilter(name: "CIQRCodeGenerator")!
+    static func qrImage(_ payload: String) throws -> Data {
+        let filter = try XCTUnwrap(CIFilter(name: "CIQRCodeGenerator"))
         filter.setValue(Data(payload.utf8), forKey: "inputMessage")
-        let output = filter.outputImage!.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        let output = try XCTUnwrap(filter.outputImage).transformed(by: CGAffineTransform(scaleX: 12, y: 12))
         let padded = output.composited(over: CIImage(color: .white).cropped(to: output.extent.insetBy(dx: -60, dy: -60)))
         let context = CIContext()
-        let cgImage = context.createCGImage(padded, from: padded.extent)!
-        return NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])!
+        let cgImage = try XCTUnwrap(context.createCGImage(padded, from: padded.extent))
+        return try XCTUnwrap(NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]))
     }
 
     func offMain<T>(_ work: @escaping () throws -> T) throws -> T {
@@ -128,7 +128,7 @@ final class MediaToolsTests: XCTestCase {
             XCTAssertNil(MediaAnalyzer.analyzeHere(data: crafted, options: MediaAnalyzer.Options()))
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2, "nothing was decoded")
-        let small = MediaToolsTests.textImage(["Hello"])
+        let small = try MediaToolsTests.textImage(["Hello"])
         let size = try XCTUnwrap(MediaAnalyzer.pixelSize(data: small))
         let decoded = try XCTUnwrap(MediaAnalyzer.image(data: small))
         XCTAssertEqual(decoded.image.width, size.width, "under the cap an image decodes at full size")
@@ -139,8 +139,8 @@ final class MediaToolsTests: XCTestCase {
     }
 
     func testBriefsAreCachedByTheImageItselfNotByItsId() throws {
-        let alpha = MediaToolsTests.textImage(["ALPHA 4512"])
-        let bravo = MediaToolsTests.textImage(["BRAVO 7788"])
+        let alpha = try MediaToolsTests.textImage(["ALPHA 4512"])
+        let bravo = try MediaToolsTests.textImage(["BRAVO 7788"])
         let first = try XCTUnwrap(try offMain { MediaBriefCache.shared.brief(Upload(id: "guest", name: "image", mimeType: "image/png", data: alpha, date: Date())) })
         let second = try XCTUnwrap(try offMain { MediaBriefCache.shared.brief(Upload(id: "guest", name: "image", mimeType: "image/png", data: bravo, date: Date())) })
         XCTAssertTrue(first.contains("4512"), first)
@@ -148,8 +148,8 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertFalse(second.contains("4512"), "one image's text never shows up for another with the same id")
     }
 
-    func testIdenticalConcurrentAttachmentsShareOneBriefAndFailedBriefsCanRetry() {
-        let data = MediaToolsTests.textImage(["BUILD FIXTURE"])
+    func testIdenticalConcurrentAttachmentsShareOneBriefAndFailedBriefsCanRetry() throws {
+        let data = try MediaToolsTests.textImage(["BUILD FIXTURE"])
         let uploads = (1 ... 4).map { Upload(id: "fixture-\($0)", name: "image-\($0).png", mimeType: "image/png", data: data, date: Date()) }
         let lock = NSLock()
         let analysisStarted = expectation(description: "analysis started")
@@ -196,7 +196,7 @@ final class MediaToolsTests: XCTestCase {
 
     func testReviewCardThumbnailsHonourThePixelCap() throws {
         XCTAssertNil(ReviewCard.thumbnail(MediaToolsTests.pngHeader(width: 7_000, height: 7_000), budget: 200_000), "a 7000×7000 header is refused before decoding")
-        let small = MediaToolsTests.textImage(["Hello"])
+        let small = try MediaToolsTests.textImage(["Hello"])
         let size = try XCTUnwrap(MediaAnalyzer.pixelSize(data: small))
         XCTAssertNotNil(ReviewCard.thumbnail(small, budget: 200_000))
         XCTAssertNil(ReviewCard.thumbnail(small, budget: 200_000, limit: size.width * size.height - 1), "the same cap as every other decode")
@@ -229,7 +229,7 @@ final class MediaToolsTests: XCTestCase {
 
     func testHandlerAnalyzesImageDataAndBriefsUploads() throws {
         let handler = MediaToolHandler(journal: Journal(url: nil), directory: FileManager.default.temporaryDirectory.appendingPathComponent("media-tests-\(UUID().uuidString)"))
-        let data = MediaToolsTests.textImage(["Hello Harness"])
+        let data = try MediaToolsTests.textImage(["Hello Harness"])
         let body = try JSONSerialization.data(withJSONObject: ["image_data": [["data": data.base64EncodedString(), "name": "shot.png"]]])
         let reply = try offMain { handler.call("analyze_image", body: body) }
         let result = try XCTUnwrap(reply.body["result"] as? [String: Any])
@@ -242,7 +242,7 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertTrue(briefs[upload.id]?.contains("Hello Harness") == true)
         let note = UploadStore.note([upload], briefs: briefs)
         XCTAssertTrue(note.contains("Mac Vision: "))
-        XCTAssertLessThanOrEqual(briefs[upload.id]!.count, 600 + MediaAnalyzer.cutMark.count)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(briefs[upload.id]).count, 600 + MediaAnalyzer.cutMark.count)
     }
 
     func testVideoChunksAndMetadata() throws {
@@ -377,10 +377,10 @@ final class MediaToolsTests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.01)
             }
             var buffer: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
-            let pixels = buffer!
+            try CVPixelBufferPoolCreatePixelBuffer(nil, XCTUnwrap(adaptor.pixelBufferPool), &buffer)
+            let pixels = try XCTUnwrap(buffer)
             CVPixelBufferLockBaseAddress(pixels, [])
-            let context = CGContext(data: CVPixelBufferGetBaseAddress(pixels), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(pixels), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue)!
+            let context = try XCTUnwrap(CGContext(data: CVPixelBufferGetBaseAddress(pixels), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(pixels), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue))
             context.setFillColor(CGColor(red: CGFloat(index) / CGFloat(frames), green: 0.4, blue: 0.6, alpha: 1))
             context.fill(CGRect(origin: .zero, size: size))
             CVPixelBufferUnlockBaseAddress(pixels, [])

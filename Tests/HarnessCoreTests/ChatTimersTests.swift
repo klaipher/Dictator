@@ -22,7 +22,7 @@ final class ChatTimersTests: XCTestCase {
         wait(for: [rang], timeout: 2)
         XCTAssertEqual(delivered?.chat, "42-7")
         XCTAssertEqual(delivered?.text, "⏰ 1 second")
-        XCTAssertEqual(delivered!.at.timeIntervalSince(asked), 1, accuracy: 0.15, "the model's thinking time counts toward the timer")
+        XCTAssertEqual(try XCTUnwrap(delivered).at.timeIntervalSince(asked), 1, accuracy: 0.15, "the model's thinking time counts toward the timer")
         XCTAssertTrue(timers.all.isEmpty)
     }
 
@@ -31,7 +31,7 @@ final class ChatTimersTests: XCTestCase {
         XCTAssertNil(TurnClock.started("42-8"))
         let timers = ChatTimers(url: nil, journal: journal()) { _ in true }
         let timer = try? timers.set(seconds: 60, message: "x", chat: "42-8").get()
-        XCTAssertEqual(timer!.due.timeIntervalSinceNow, 60, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(timer).due.timeIntervalSinceNow, 60, accuracy: 1)
     }
 
     func testALongTurnDoesNotEatIntoTheTimer() throws {

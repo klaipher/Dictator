@@ -209,7 +209,7 @@ final class MacCalendarTests: XCTestCase {
         XCTAssertEqual(Set(rows.compactMap { $0["id"] as? String }).count, 51)
         XCTAssertNil(last["nextPageToken"])
         for end in ["2040-12-03T12:00:00Z", "2026-12-03T12:00:00", "2026-12-03T12:00:00+04:99", "2026-12-03T12:00:00Zextra"] {
-            XCTAssertEqual(try call("calendar_find_free_time", ["start": range["start"]!, "end": end])["ok"] as? Bool, false)
+            XCTAssertEqual(try call("calendar_find_free_time", ["start": XCTUnwrap(range["start"]), "end": end])["ok"] as? Bool, false)
         }
     }
 
@@ -271,7 +271,7 @@ final class MacCalendarTests: XCTestCase {
 
     func testReadOnlyDeclinedWritesAndAccessRevokedDuringConfirmation() throws {
         let fields = ["start": "2026-12-03", "end": "2026-12-04", "title": "Review"]
-        store.records = [try record("test", "work", fields["start"]!, fields["end"]!)]
+        store.records = try [try record("test", "work", XCTUnwrap(fields["start"]), XCTUnwrap(fields["end"]))]
         for tool in ["calendar_create_event", "calendar_update_event", "calendar_delete_event"] {
             let input = fields.merging(["event_id": "test", "calendar_id": "home"]) { _, new in new }
             XCTAssertTrue(try XCTUnwrap(call(tool, input)["error"] as? String).contains("read-only"))

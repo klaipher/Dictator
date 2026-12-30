@@ -16,16 +16,13 @@ final class MacRenderTests: XCTestCase {
     scene.collection.objects.link(light)
     """
 
-    private var folder: URL!
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("render-tests-\(UUID().uuidString)")
     override func setUpWithError() throws {
         try XCTSkipIf(MacRenderer.findBlender() == nil, "Blender isn't installed")
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("render-tests-\(UUID().uuidString)")
     }
 
     override func tearDownWithError() throws {
-        if let folder {
-            FileManager.default.removeIfPresent(at: folder)
-        }
+        FileManager.default.removeIfPresent(at: folder)
         try super.tearDownWithError()
     }
 

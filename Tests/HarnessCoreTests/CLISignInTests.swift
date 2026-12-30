@@ -100,15 +100,15 @@ final class CLISignInTests: XCTestCase {
         }
     }
 
-    private func session(_ vm: FakeVM, plugin: String = "github", saved: @escaping (String, String) -> Bool = { _, _ in true }, logs: @escaping (String) -> Void = { _ in }, timeout: TimeInterval = 5, installed: @escaping () -> Void = {}) -> CLISignInSession {
-        return CLISignInSession(spec: CLISignIn.spec(plugin)!, run: vm.run, install: {
+    private func session(_ vm: FakeVM, plugin: String = "github", saved: @escaping (String, String) -> Bool = { _, _ in true }, logs: @escaping (String) -> Void = { _ in }, timeout: TimeInterval = 5, installed: @escaping () -> Void = {}) throws -> CLISignInSession {
+        return try CLISignInSession(spec: XCTUnwrap(CLISignIn.spec(plugin)), run: vm.run, install: {
             vm.cliInstalled = true
             installed()
             return .success(())
         }, save: saved, log: logs, pollInterval: 0.001, timeout: timeout)
     }
 
-    func testASignInShowsTheCodeThenSavesTheTokenIntoTheSecret() {
+    func testASignInShowsTheCodeThenSavesTheTokenIntoTheSecret() throws {
         let vm = FakeVM(polls: [
             "\(CLISignIn.exitMark)",
             "! First copy your one-time code: 1A2B-3C4D\nOpen this URL to continue in your web browser: https://github.com/login/device\n\(CLISignIn.exitMark)",
@@ -117,7 +117,7 @@ final class CLISignInTests: XCTestCase {
         var states: [CLISignInSession.State] = []
         var stored: [String: String] = [:]
         var logs: [String] = []
-        let signIn = session(vm, saved: { stored[$0] = $1; return true }, logs: { logs.append($0) })
+        let signIn = try session(vm, saved: { stored[$0] = $1; return true }, logs: { logs.append($0) })
         signIn.onChange = { states.append($0) }
         signIn.work()
         XCTAssertTrue(states.contains(.waiting(url: URL(string: "https://github.com/login/device"), code: "1A2B-3C4D")))
@@ -127,12 +127,12 @@ final class CLISignInTests: XCTestCase {
         XCTAssertFalse(vm.commands.contains { $0.contains(vm.token) })
     }
 
-    func testAMissingCLIIsInstalledFirst() {
+    func testAMissingCLIIsInstalledFirst() throws {
         let vm = FakeVM(polls: ["Open this URL in a browser and approve the login:\n    https://fly.io/app/auth/cli/abc\n\(CLISignIn.exitMark)0"])
         vm.cliInstalled = false
         var installs = 0
         var states: [CLISignInSession.State] = []
-        let signIn = session(vm, plugin: "fly", installed: { installs += 1 })
+        let signIn = try session(vm, plugin: "fly", installed: { installs += 1 })
         signIn.onChange = { states.append($0) }
         signIn.work()
         XCTAssertEqual(installs, 1)
@@ -140,10 +140,10 @@ final class CLISignInTests: XCTestCase {
         XCTAssertEqual(states.last, .connected(account: "octocat"))
     }
 
-    func testAFailedLoginIsReportedWithoutTheToken() {
+    func testAFailedLoginIsReportedWithoutTheToken() throws {
         let vm = FakeVM(polls: ["error: authorization denied for gho_0123456789abcdefghijABCD\n\(CLISignIn.exitMark)1"])
         var stored = false
-        let signIn = session(vm, saved: { _, _ in stored = true; return true })
+        let signIn = try session(vm, saved: { _, _ in stored = true; return true })
         signIn.work()
         guard case let .failed(message) = signIn.state else {
             return XCTFail("expected a failure, got \(signIn.state)")
@@ -153,9 +153,9 @@ final class CLISignInTests: XCTestCase {
         XCTAssertFalse(stored)
     }
 
-    func testASignInLeftWaitingTimesOutAndStopsTheCLI() {
+    func testASignInLeftWaitingTimesOutAndStopsTheCLI() throws {
         let vm = FakeVM(polls: ["→ Sign in at:\n https://railway.com/activate\n→ Enter this code:\n QRST-9876\n\(CLISignIn.exitMark)"])
-        let signIn = session(vm, plugin: "railway", timeout: 0.05)
+        let signIn = try session(vm, plugin: "railway", timeout: 0.05)
         signIn.work()
         guard case let .failed(message) = signIn.state else {
             return XCTFail("expected a timeout, got \(signIn.state)")
@@ -164,10 +164,10 @@ final class CLISignInTests: XCTestCase {
         XCTAssertTrue(vm.commands.contains { $0.contains("kill -TERM") }, "the waiting CLI is stopped")
     }
 
-    func testCancellingStopsTheCLIAndSavesNothing() {
+    func testCancellingStopsTheCLIAndSavesNothing() throws {
         let vm = FakeVM(polls: ["! First copy your one-time code: 1A2B-3C4D\nhttps://github.com/login/device\n\(CLISignIn.exitMark)"])
         var stored = false
-        let signIn = session(vm, saved: { _, _ in stored = true; return true }, timeout: 10)
+        let signIn = try session(vm, saved: { _, _ in stored = true; return true }, timeout: 10)
         let finished = expectation(description: "finished")
         DispatchQueue.global().async {
             signIn.work()
@@ -181,11 +181,11 @@ final class CLISignInTests: XCTestCase {
         XCTAssertTrue(vm.commands.contains { $0.contains("kill -TERM") })
     }
 
-    func testACancelWhileTheCodeIsBeingReadStaysCancelled() {
+    func testACancelWhileTheCodeIsBeingReadStaysCancelled() throws {
         let vm = FakeVM(polls: ["! First copy your one-time code: 1A2B-3C4D\nhttps://github.com/login/device\n\(CLISignIn.exitMark)"])
         var signIn: CLISignInSession?
         var cancelledDuringPoll = false
-        signIn = CLISignInSession(spec: CLISignIn.spec("github")!, run: { command, timeout in
+        signIn = try CLISignInSession(spec: XCTUnwrap(CLISignIn.spec("github")), run: { command, timeout in
             let result = vm.run(command, timeout)
             if command.contains(CLISignIn.exitMark), !cancelledDuringPoll {
                 cancelledDuringPoll = true
@@ -198,12 +198,12 @@ final class CLISignInTests: XCTestCase {
         XCTAssertEqual(signIn?.state, .cancelled, "the code that arrived with the cancel doesn't bring the sign-in back")
     }
 
-    func testACancelAfterTheTokenWasSavedDoesNotLeaveASavedButCancelledSignIn() {
+    func testACancelAfterTheTokenWasSavedDoesNotLeaveASavedButCancelledSignIn() throws {
         let vm = FakeVM(polls: ["✓ Logged in as octocat\n\(CLISignIn.exitMark)0"])
         var signIn: CLISignInSession?
         var stored: [String: String] = [:]
         var cancelledLate = false
-        signIn = CLISignInSession(spec: CLISignIn.spec("github")!, run: { command, timeout in
+        signIn = try CLISignInSession(spec: XCTUnwrap(CLISignIn.spec("github")), run: { command, timeout in
             if command.contains("api user"), !cancelledLate {
                 cancelledLate = true
                 signIn?.cancel()
@@ -216,12 +216,12 @@ final class CLISignInTests: XCTestCase {
         XCTAssertEqual(stored, ["GITHUB_TOKEN": vm.token])
     }
 
-    func testALoginThatEndsAsItIsCancelledIsSignedOutAgain() {
+    func testALoginThatEndsAsItIsCancelledIsSignedOutAgain() throws {
         let vm = FakeVM(polls: ["✓ Logged in as octocat\n\(CLISignIn.exitMark)0"])
         var signIn: CLISignInSession?
         var stored = false
         var cancelled = false
-        signIn = CLISignInSession(spec: CLISignIn.spec("github")!, run: { command, timeout in
+        signIn = try CLISignInSession(spec: XCTUnwrap(CLISignIn.spec("github")), run: { command, timeout in
             let result = vm.run(command, timeout)
             if command.contains(CLISignIn.exitMark), !cancelled {
                 cancelled = true
@@ -232,26 +232,26 @@ final class CLISignInTests: XCTestCase {
         signIn?.work()
         XCTAssertEqual(signIn?.state, .cancelled)
         XCTAssertFalse(stored)
-        let logout = CLISignIn.commandScript(CLISignIn.spec("github")!, CLISignIn.spec("github")!.logout)
+        let logout = try CLISignIn.commandScript(XCTUnwrap(CLISignIn.spec("github")), XCTUnwrap(CLISignIn.spec("github")).logout)
         XCTAssertTrue(vm.commands.contains(logout), "the CLI login that landed with the cancel is undone")
     }
 
-    func testARailwaySignInKeepsItsOwnSessionAndSavesNoSecret() {
+    func testARailwaySignInKeepsItsOwnSessionAndSavesNoSecret() throws {
         let vm = FakeVM(polls: ["✓ Signed in as dev@example.com\n\(CLISignIn.exitMark)0"])
         var stored = false
-        let signIn = session(vm, plugin: "railway", saved: { _, _ in stored = true; return true })
+        let signIn = try session(vm, plugin: "railway", saved: { _, _ in stored = true; return true })
         signIn.work()
         XCTAssertEqual(signIn.state, .connected(account: "octocat"))
         XCTAssertFalse(stored)
         XCTAssertFalse(vm.commands.contains { $0.contains("auth token") })
     }
 
-    func testFailedTokenReadPreservesTheStoredCredential() {
+    func testFailedTokenReadPreservesTheStoredCredential() throws {
         let vm = FakeVM(polls: ["\(CLISignIn.exitMark)0"])
         vm.token = "incomplete-command-output"
         vm.tokenExitCode = 1
         var stored = "previous-fixture"
-        let signIn = session(vm, saved: { _, value in
+        let signIn = try session(vm, saved: { _, value in
             stored = value
             return true
         })

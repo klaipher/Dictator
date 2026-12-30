@@ -342,7 +342,7 @@ final class AutomationsTests: XCTestCase {
         let automations = make()
         let handler = TaskToolHandler(tasks: nil, automations: automations, agents: nil, account: { _ in "42-3" })
         let call: ([String: Any]) -> Bool = { body in
-            handler.call("watch_chat", body: try! JSONSerialization.data(withJSONObject: body)).body["ok"] as? Bool ?? false
+            handler.call("watch_chat", body: jsonData(body)).body["ok"] as? Bool ?? false
         }
         XCTAssertTrue(call(["chat": "me", "title": " TH-watch-test ", "instructions": "x"]))
         XCTAssertEqual(automations.all.last?.title, "TH-watch-test")

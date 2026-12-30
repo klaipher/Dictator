@@ -118,7 +118,7 @@ final class DictatorMCPTests: XCTestCase {
         private var buffer = Data()
 
         func send(_ object: [String: Any]) {
-            var data = try! JSONSerialization.data(withJSONObject: object)
+            var data = jsonData(object)
             data.append(0x0A)
             input.fileHandleForWriting.write(data)
         }

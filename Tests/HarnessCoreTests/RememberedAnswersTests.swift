@@ -2,9 +2,8 @@
 import XCTest
 
 final class RememberedAnswersTests: XCTestCase {
-    private var directory: URL!
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("remembered-\(UUID().uuidString)")
     override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("remembered-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -38,7 +37,7 @@ final class RememberedAnswersTests: XCTestCase {
         let confirmation = MacConfirmation(script: "gmail-trash", title: "Move this email to the trash?", text: "")
         let store = RememberedAnswers(url: url, journal: nil)
         store.remember(confirmation, allowed: true)
-        try store.forget(confirmation.memoryKey!)
+        try store.forget(XCTUnwrap(confirmation.memoryKey))
         XCTAssertNil(store.answer(for: confirmation))
         XCTAssertNil(RememberedAnswers(url: url, journal: nil).answer(for: confirmation))
     }

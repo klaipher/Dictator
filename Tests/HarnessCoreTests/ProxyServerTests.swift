@@ -26,12 +26,15 @@ final class StubProtocol: URLProtocol {
         StubProtocol.requests.append(request)
         StubProtocol.bodies.append(body)
         let (status, headers, data) = StubProtocol.respond(request)
-        if StubProtocol.silentRequests > 0 {
-            StubProtocol.silentRequests -= 1
-            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+        if StubProtocol.silentRequests > 0 {
+            StubProtocol.silentRequests -= 1
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if let stallAfter = StubProtocol.stallAfter {
             client?.urlProtocol(self, didLoad: data.prefix(stallAfter))
@@ -70,14 +73,15 @@ func exchange(_ raw: String, serve: @escaping (Int32) -> Void) -> (head: String,
 }
 
 final class ProxyServerTests: XCTestCase {
-    private var proxy: ProxyServer!
+    private let proxy: ProxyServer = {
+        var config = HarnessConfig.default
+        config.maxTokens = 100
+        return ProxyServer(config: config, llmKey: "sk-or-real", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)
+    }()
     override func setUp() {
         StubProtocol.requests = []
         StubProtocol.bodies = []
         UpstreamFetcher.protocolClasses = [StubProtocol.self]
-        var config = HarnessConfig.default
-        config.maxTokens = 100
-        proxy = ProxyServer(config: config, llmKey: "sk-or-real", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)
     }
 
     override func tearDown() {
@@ -384,13 +388,13 @@ final class FakeHermes {
                     return
                 }
                 for piece in answer.map({ [$0(text, request)] }) ?? ["echo", ": ", text] {
-                    let chunk = try! JSONSerialization.data(withJSONObject: ["choices": [["delta": ["content": piece]]]])
+                    let chunk = jsonData(["choices": [["delta": ["content": piece]]]])
                     writer.write(Data("data: ".utf8) + chunk + Data("\n\n".utf8))
                 }
                 writer.write(Data("data: [DONE]\n\n".utf8))
                 return
             }
-            let body = try! JSONSerialization.data(withJSONObject: ["choices": [["message": ["role": "assistant", "content": answer?(text, request) ?? " echo: \(text) "]]]])
+            let body = jsonData(["choices": [["message": ["role": "assistant", "content": answer?(text, request) ?? " echo: \(text) "]]]])
             writer.writeHead(status: 200, headers: [("Content-Type", "application/json"), ("X-Hermes-Session-Id", session)], contentLength: nil)
             writer.write(body)
         }

@@ -71,7 +71,7 @@ final class FakeResponsesServer {
 }
 
 final class ChatGPTSocketTests: XCTestCase {
-    var server: FakeResponsesServer!
+    var server: FakeResponsesServer?
     override func setUp() {
         ProxyServer.chatGPTFirstByteTimeout = 0.5
     }
@@ -82,9 +82,9 @@ final class ChatGPTSocketTests: XCTestCase {
         ProxyServer.chatGPTFirstByteTimeout = 45
     }
 
-    func makeProxy() -> ProxyServer {
+    func makeProxy() throws -> ProxyServer {
         var config = HarnessConfig.default
-        config.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try config.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         let proxy = ProxyServer(config: config, llmKey: "chatgpt", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)
         let credentials = ChatGPTCredentials(clientId: "oaiapp_1", accessToken: "plan-access", refreshToken: "r", expiresAt: Date().addingTimeInterval(3600), scopes: [ChatGPTAccount.planScope])
         proxy.chatGPT = ChatGPTAccount(store: MemoryChatGPTStore(credentials)) { _ in nil }
@@ -106,9 +106,10 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testAnswersStreamOverOneReusedWebSocket() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         let first = completion(proxy, "ping")
         XCTAssertTrue(first.head.hasPrefix("HTTP/1.1 200"), first.head)
         XCTAssertTrue(first.body.contains("pong") && first.body.hasSuffix("data: [DONE]\n\n"), first.body)
@@ -123,10 +124,11 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testChatGPTSignInPreservesInlineContextOverWebSocket() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
         let body = #"{"model":"gpt-6.1-sol","stream":true,"messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"First turn"},{"role":"system","content":"Continue with this context."},{"role":"user","content":"Next turn"}]}"#
-        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        let result = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.body)
         XCTAssertTrue(result.body.contains("pong") && result.body.hasSuffix("data: [DONE]\n\n"), result.body)
         let sent = try XCTUnwrap(server.requests.last)
@@ -138,10 +140,11 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testAConnectionTheServerClosedIsReplacedWithoutGivingUpOnWebSockets() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         server.closeAfterAnswer = true
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         XCTAssertTrue(completion(proxy, "ping").body.contains("pong"))
         Thread.sleep(forTimeInterval: 0.5)
         let second = completion(proxy, "ping again")
@@ -151,7 +154,7 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testABrokenAnswerDoesNotBlockADifferentRequestWithTheSamePromptCacheKey() throws {
-        server = try FakeResponsesServer { request in
+        let server = try FakeResponsesServer { request in
             let input = request["input"] as? [[String: Any]] ?? []
             let content = input.last?["content"] as? [[String: String]]
             let text = content?.first?["text"]
@@ -163,9 +166,10 @@ final class ChatGPTSocketTests: XCTestCase {
             }
             return ChatGPTSocketTests.answer("pong")
         }
+        self.server = server
         server.closeAfterAnswer = true
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         let first = completion(proxy, "interrupted", cacheKey: "shared")
         XCTAssertTrue(first.body.contains("partial") && first.body.contains("\"error\""), first.body)
 
@@ -180,9 +184,10 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testRefusalsFallBackToHTTPAndOnlyARunOfThemPausesTheWebSocket() throws {
-        server = try FakeResponsesServer { _ in [["type": "error", "error": ["message": "unsupported"]]] }
+        let server = try FakeResponsesServer { _ in [["type": "error", "error": ["message": "unsupported"]]] }
+        self.server = server
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         _ = completion(proxy, "ping")
         XCTAssertFalse(proxy.chatGPTSockets.isPaused, "one refused request, such as one too long, goes over HTTP without turning WebSockets off for everyone")
         _ = completion(proxy, "ping 2")
@@ -194,9 +199,10 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testOneConnectionIsKeptWarmWithRequestsThatGenerateNothing() throws {
-        server = try FakeResponsesServer { request in
+        let server = try FakeResponsesServer { request in
             request["generate"] as? Bool == false ? [["type": "response.created", "response": ["id": "w"]], ["type": "response.completed", "response": ["id": "w", "status": "completed"]]] : ChatGPTSocketTests.answer("pong")
         }
+        self.server = server
         let sockets = ChatGPTSockets(journal: nil)
         let base = "http://127.0.0.1:\(server.port)/v1"
         sockets.keepWarm(interval: 0.3) { (base, "plan-access", "gpt-6.1-sol") }
@@ -219,7 +225,8 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testConnectionsThatCanNoLongerBeUsedAreReplacedByTheWarmUp() throws {
-        server = try FakeResponsesServer { _ in [["type": "response.created", "response": ["id": "w"]], ["type": "response.completed", "response": ["id": "w", "status": "completed"]]] }
+        let server = try FakeResponsesServer { _ in [["type": "response.created", "response": ["id": "w"]], ["type": "response.completed", "response": ["id": "w", "status": "completed"]]] }
+        self.server = server
         let sockets = ChatGPTSockets(journal: nil)
         let base = "http://127.0.0.1:\(server.port)/v1"
         let lock = NSLock()
@@ -243,7 +250,8 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testOneFailedConnectPausesBrieflyAndOnlyARunOfThemForLong() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         let working = "http://127.0.0.1:\(server.port)/v1"
         let listener = socket(AF_INET, SOCK_STREAM, 0)
         var address = sockaddr_in()
@@ -311,7 +319,8 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testConnectsThatFailAtTheSameMomentCountAsOneFailure() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         let working = "http://127.0.0.1:\(server.port)/v1"
         let refused = refusedBase()
         let sockets = ChatGPTSockets(journal: nil)
@@ -339,7 +348,8 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testAWarmUpThatGetsARealAnswerStopsTheWarmUps() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("unexpected") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("unexpected") }
+        self.server = server
         let sockets = ChatGPTSockets(journal: nil)
         let base = "http://127.0.0.1:\(server.port)/v1"
         sockets.prewarm(base: base, token: "t", count: 1)
@@ -354,9 +364,10 @@ final class ChatGPTSocketTests: XCTestCase {
     }
 
     func testTheSwitchKeepsCallsOnHTTP() throws {
-        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        let server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        self.server = server
         setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         proxy.webSocketsEnabled = { false }
         _ = completion(proxy, "ping")
         XCTAssertTrue(server.requests.isEmpty, "with the switch off no request goes over a WebSocket")

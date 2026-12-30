@@ -58,10 +58,10 @@ final class DeepMemoryTests: XCTestCase {
         return deep
     }
 
-    func testSyncCreatesBankAndSendsTurnsGroupedByChatAndDay() {
+    func testSyncCreatesBankAndSendsTurnsGroupedByChatAndDay() throws {
         let server = FakeHindsight()
         let deep = makeDeep(server)
-        let base = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(-3 * 86400))!
+        let base = try XCTUnwrap(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(-3 * 86400)))
         let memory = makeMemory(turns: [("1:100", base), ("1:100", base.addingTimeInterval(60)), ("1:200", base.addingTimeInterval(120)), (EvalChats.prefix + "000000000000000001", base.addingTimeInterval(180)), ("1:100", base.addingTimeInterval(240))])
         let result = deep.sync(memory: memory, usage: nil, force: false)
         XCTAssertNil(result.failureMessage)
@@ -82,10 +82,10 @@ final class DeepMemoryTests: XCTestCase {
         XCTAssertEqual(server.calls.count, before)
     }
 
-    func testASyncCutOffHalfwayDoesNotSendTheSameConversationTwice() {
+    func testASyncCutOffHalfwayDoesNotSendTheSameConversationTwice() throws {
         let server = FakeHindsight()
         let deep = makeDeep(server)
-        let base = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(-3 * 86400))!
+        let base = try XCTUnwrap(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(-3 * 86400)))
         let chats = (1 ... 15).map { "1:\($0 * 100)" }
         let memory = makeMemory(turns: chats.enumerated().map { ($0.element, base.addingTimeInterval(Double($0.offset) * 60)) })
         var retains = 0
@@ -469,7 +469,7 @@ final class UsageLogTests: XCTestCase {
     private var clock = Date()
     private var calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.timeZone = .gmt
         return calendar
     }()
 
@@ -513,11 +513,11 @@ final class UsageLogTests: XCTestCase {
         XCTAssertTrue(reopened.isEnabled)
     }
 
-    func testDigestSummarisesCompletedDays() {
-        clock = ISO8601DateFormatter().date(from: "2026-10-29T20:00:00Z")!
+    func testDigestSummarisesCompletedDays() throws {
+        clock = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-29T20:00:00Z"))
         let log = makeLog()
         log.setEnabled(true)
-        let day = ISO8601DateFormatter().date(from: "2026-10-28T09:00:00Z")!
+        let day = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-28T09:00:00Z"))
         let events = [
             UsageEvent(kind: .chat, name: "Work Group", type: "group", date: day),
             UsageEvent(kind: .chat, name: "Work Group", type: "group", date: day.addingTimeInterval(30)),

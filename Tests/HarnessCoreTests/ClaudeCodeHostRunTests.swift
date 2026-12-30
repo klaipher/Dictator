@@ -2,19 +2,17 @@ import XCTest
 @testable import HarnessCore
 
 final class ClaudeCodeHostRunTests: XCTestCase {
-    private var root: URL!
-    private var project: URL!
-    private var servers: MacMCPServers!
-    private var guardian: InjectionGuard!
-    private var router: ToolRouter!
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-host-\(UUID().uuidString)")
+    private lazy var project = root.appendingPathComponent("Project")
+    private let servers = MacMCPServers(url: nil, journal: Journal(url: nil))
+    private let guardian = InjectionGuard()
+    private let router = ToolRouter()
     private var session = "chat-1"
     private let lock = NSLock()
     private var prompts: [MacConfirmation] = []
     private var answer = true
 
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-host-\(UUID().uuidString)")
-        project = root.appendingPathComponent("Project")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         let fake = root.appendingPathComponent("claude")
         let script = """
@@ -24,7 +22,6 @@ final class ClaudeCodeHostRunTests: XCTestCase {
         """
         try script.write(to: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
-        servers = MacMCPServers(url: nil, journal: Journal(url: nil))
         servers.claudeCode.binaryPath = { fake.path }
         servers.confirm = { [unowned self] confirmation in
             lock.lock()
@@ -35,8 +32,6 @@ final class ClaudeCodeHostRunTests: XCTestCase {
             }
             return answer
         }
-        guardian = InjectionGuard()
-        router = ToolRouter()
         router.guardian = guardian
         router.attribute = { [unowned self] _ in ActiveCaller(session: session, chat: session, exact: true) }
         router.register("macmcp", MacMCPToolHandler(servers: servers))
@@ -56,7 +51,7 @@ final class ClaudeCodeHostRunTests: XCTestCase {
     private func call(_ extra: [String: Any] = [:], folder: URL? = nil, task: String = "uname -a; id; hostname > host_proof.txt") throws -> [String: Any]? {
         var arguments: [String: Any] = ["task": task, "folder": (folder ?? project).path]
         extra.forEach { arguments[$0.key] = $0.value }
-        let data = try! JSONSerialization.data(withJSONObject: arguments)
+        let data = jsonData(arguments)
         return router.call(service: "macmcp", tool: "claude_code", body: data)?.body
     }
 
@@ -201,7 +196,7 @@ final class ClaudeCodeHostRunTests: XCTestCase {
     func testTheUsersOwnCommandStillSkipsTheGuardButAsksPerItsSettings() throws {
         try always()
         try taint(session)
-        let data = try! JSONSerialization.data(withJSONObject: ["task": "build", "folder": project.path])
+        let data = jsonData(["task": "build", "folder": project.path])
         XCTAssertEqual(router.call(service: "macmcp", tool: "claude_code", body: data, fromUser: true)?.body["ok"] as? Bool, true)
         XCTAssertTrue(prompts.isEmpty)
     }
@@ -347,7 +342,7 @@ final class ClaudeCodeHostRunTests: XCTestCase {
     private func macTool(_ name: String, _ extra: [String: Any] = [:], fromUser: Bool = false) throws -> [String: Any]? {
         var arguments: [String: Any] = ["server": "box", "tool": name, "arguments": [:]]
         extra.forEach { arguments[$0.key] = $0.value }
-        let data = try! JSONSerialization.data(withJSONObject: arguments)
+        let data = jsonData(arguments)
         return router.call(service: "macmcp", tool: "call_mac_tool", body: data, fromUser: fromUser)?.body
     }
 

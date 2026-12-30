@@ -31,7 +31,7 @@ final class LocalAgentMiniAppScriptTests: LocalAgentTestCase {
         init(_ done: XCTestExpectation) {
             self.done = done
         }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             done.fulfill()
         }
     }

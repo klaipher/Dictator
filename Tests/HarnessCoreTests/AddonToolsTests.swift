@@ -165,7 +165,7 @@ final class AddonToolsTests: XCTestCase {
                 installed[id] = "1.0.0"; body = ["installed": true, "version": "1.0.0"]
             default: return .failure("unexpected \(request.action)")
             }
-            return .success(try! JSONSerialization.data(withJSONObject: body))
+            return .success(jsonData(body))
         }
         defer { app.stop() }
         app.waitUntilConnected()

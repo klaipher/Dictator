@@ -7,22 +7,19 @@ import XCTest
 
 @MainActor
 final class DictationLoomPageTests: XCTestCase {
-    private var tempDirectory: URL!
+    private let tempDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("dictation-loom-tests-\(UUID().uuidString)", isDirectory: true)
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         try SettingsPagesTests.prepareAssets()
         SettingsTheme.apply()
         DictatorLoomCatalog.clearCache()
-        tempDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("dictation-loom-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        if let tempDirectory {
-            try? FileManager.default.removeItem(at: tempDirectory)
-        }
+        FileManager.default.removeIfPresent(at: tempDirectory)
         try super.tearDownWithError()
     }
 

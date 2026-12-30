@@ -7,24 +7,20 @@ import XCTest
 
 @MainActor
 final class PluginsLoomPageTests: XCTestCase {
-    private var defaultsSuiteName: String!
-    private var testDefaults: UserDefaults!
+    private let defaultsSuiteName = "plugins-loom-tests-\(UUID().uuidString)"
+    private var testDefaults: UserDefaults?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         try SettingsPagesTests.prepareAssets()
         SettingsTheme.apply()
         DictatorLoomCatalog.clearCache()
-        defaultsSuiteName = "plugins-loom-tests-\(UUID().uuidString)"
-        testDefaults = UserDefaults(suiteName: defaultsSuiteName)
+        testDefaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuiteName))
     }
 
     override func tearDownWithError() throws {
-        if let defaultsSuiteName {
-            UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
-        }
+        UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
         testDefaults = nil
-        defaultsSuiteName = nil
         try super.tearDownWithError()
     }
 
@@ -42,14 +38,14 @@ final class PluginsLoomPageTests: XCTestCase {
         state: PluginsPageState = PluginsPageState(),
         openSection: @escaping @MainActor (Section) -> Void = { _ in },
         invalidate: @escaping () -> Void = {}
-    ) -> PluginsLoomPage {
+    ) throws -> PluginsLoomPage {
         let page = PluginsLoomPage(
             controller: controller,
             state: state,
             openSection: openSection,
             invalidate: invalidate
         )
-        page.defaults = testDefaults
+        page.defaults = try XCTUnwrap(testDefaults)
         page.refreshTab = { _ in }
         return page
     }
@@ -115,7 +111,7 @@ final class PluginsLoomPageTests: XCTestCase {
                 let controller = HarnessController.preview(preview)
                 let state = PluginsPageState()
                 state.tab = tab
-                let page = makePage(controller: controller, state: state)
+                let page = try makePage(controller: controller, state: state)
                 let view = try DictatorLoomPageView(page: page, frame: NSMakeRect(0, 0, 720, 600))
 
                 view.layoutSubtreeIfNeeded()
@@ -139,7 +135,7 @@ final class PluginsLoomPageTests: XCTestCase {
         let state = PluginsPageState()
         var refreshedTabs: [PluginsPageState.Tab] = []
         var invalidations = 0
-        let page = makePage(controller: controller, state: state, invalidate: { invalidations += 1 })
+        let page = try makePage(controller: controller, state: state, invalidate: { invalidations += 1 })
         page.refreshTab = { refreshedTabs.append($0) }
 
         let view = try DictatorLoomPageView(page: page)
@@ -181,7 +177,7 @@ final class PluginsLoomPageTests: XCTestCase {
         let state = PluginsPageState()
         state.tab = .forYou
         var refreshedTabs: [PluginsPageState.Tab] = []
-        let page = makePage(controller: controller, state: state)
+        let page = try makePage(controller: controller, state: state)
         page.refreshTab = { refreshedTabs.append($0) }
 
         let view = try DictatorLoomPageView(page: page)
@@ -190,7 +186,7 @@ final class PluginsLoomPageTests: XCTestCase {
         page.handle(event: "toggleProfile", args: [.string(firstProfile.id)])
         view.syncState()
 
-        let stored = AddonPreferences.decode(testDefaults.string(forKey: AddonPreferences.profilesKey) ?? "")
+        let stored = AddonPreferences.decode(try XCTUnwrap(testDefaults).string(forKey: AddonPreferences.profilesKey) ?? "")
         XCTAssertEqual(stored, [firstProfile.id])
 
         if case let .list(chips)? = view.loomView.runtime.value(of: "forYouChips"),
@@ -211,7 +207,7 @@ final class PluginsLoomPageTests: XCTestCase {
         let state = PluginsPageState()
         state.tab = .apps
         var connectedServers: [MacMCPServer] = []
-        let page = makePage(controller: controller, state: state)
+        let page = try makePage(controller: controller, state: state)
         page.connectAppAction = { server in
             connectedServers.append(server)
             return true
@@ -276,7 +272,7 @@ final class PluginsLoomPageTests: XCTestCase {
         var removedIDs: [String] = []
         var dustArmed = 0
 
-        let page = makePage(controller: controller, state: state)
+        let page = try makePage(controller: controller, state: state)
         page.presentMenu = { presentedMenus.append($0) }
         page.confirmAction = { title, _, _, destructive, accept in
             confirmRequests.append((title, destructive, accept))
@@ -346,7 +342,7 @@ final class PluginsLoomPageTests: XCTestCase {
         var removedIntegrationIDs: [String] = []
         var copiedTexts: [String] = []
 
-        let page = makePage(controller: controller, state: state)
+        let page = try makePage(controller: controller, state: state)
         page.presentMenu = { presentedMenus.append($0) }
         page.confirmAction = { title, _, _, destructive, accept in
             confirmRequests.append((title, destructive, accept))
@@ -402,7 +398,7 @@ final class PluginsLoomPageTests: XCTestCase {
         var cancelCalls = 0
         var activeProgress: PluginInstallProgress?
 
-        let page = makePage(controller: controller, state: state, openSection: { openedSections.append($0) })
+        let page = try makePage(controller: controller, state: state, openSection: { openedSections.append($0) })
         page.installAddOnAction = { installedAddOns.append($0.id) }
         page.retryInstallAction = { retriedAddOns.append($0.id) }
         page.cancelInstallAction = { cancelCalls += 1 }

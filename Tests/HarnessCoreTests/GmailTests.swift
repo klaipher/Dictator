@@ -35,11 +35,11 @@ final class GmailTests: XCTestCase {
     }
 
     private static func json(_ object: Any, status: Int = 200) -> (status: Int, body: Data)? {
-        return (status, try! JSONSerialization.data(withJSONObject: object))
+        return (status, jsonData(object))
     }
 
     private static func idToken(email: String) -> String {
-        let payload = ChatGPTAccount.base64URL(try! JSONSerialization.data(withJSONObject: ["email": email, "sub": "1"]))
+        let payload = ChatGPTAccount.base64URL(jsonData(["email": email, "sub": "1"]))
         return "eyJhbGciOiJSUzI1NiJ9.\(payload).signature"
     }
 
@@ -203,6 +203,7 @@ final class GmailTests: XCTestCase {
     func testToolsMapToTheGmailAPI() throws {
         let google = FakeGoogle()
         let account = try signedIn(google)
+        let headers = try XCTUnwrap((GmailTests.original["payload"] as? [String: Any])?["headers"])
         google.gmail = { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/messages") {
@@ -212,7 +213,7 @@ final class GmailTests: XCTestCase {
                 var message = GmailTests.original
                 message["snippet"] = "Are we on?"
                 message["labelIds"] = ["UNREAD", "INBOX"]
-                message["payload"] = ["mimeType": "multipart/alternative", "headers": (GmailTests.original["payload"] as! [String: Any])["headers"]!, "parts": [["mimeType": "text/html", "body": ["data": ChatGPTAccount.base64URL(Data("<p>Hi&nbsp;<b>there</b></p><script>x()</script>".utf8))]], ["mimeType": "application/pdf", "filename": "menu.pdf", "body": ["size": 2048, "attachmentId": "a"]]]]
+                message["payload"] = ["mimeType": "multipart/alternative", "headers": headers, "parts": [["mimeType": "text/html", "body": ["data": ChatGPTAccount.base64URL(Data("<p>Hi&nbsp;<b>there</b></p><script>x()</script>".utf8))]], ["mimeType": "application/pdf", "filename": "menu.pdf", "body": ["size": 2048, "attachmentId": "a"]]]]
                 return GmailTests.json(message)
             }
             return GmailTests.json([:])
@@ -407,17 +408,17 @@ final class GmailTests: XCTestCase {
 }
 
 final class GoogleRenewalTests: XCTestCase {
-    private func signedIn(expiresIn: TimeInterval) -> String {
+    private func signedIn(expiresIn: TimeInterval) throws -> String {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         let credentials = GoogleCredentials(email: "a@b.c", refreshToken: "r1", accessToken: "old", expiresAt: Date().addingTimeInterval(expiresIn), scopes: GmailAPI.scopes)
-        return String(decoding: try! encoder.encode(credentials), as: UTF8.self)
+        return try String(decoding: encoder.encode(credentials), as: UTF8.self)
     }
 
-    func testAFailedRenewalWithNoUsableTokenWaitsBeforeTheNextTry() {
+    func testAFailedRenewalWithNoUsableTokenWaitsBeforeTheNextTry() throws {
         var clock = Date()
         var calls = 0
-        let stored = signedIn(expiresIn: -10)
+        let stored = try signedIn(expiresIn: -10)
         let account = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { GoogleOAuthClient(clientId: "c", clientSecret: "") }, read: { stored }, write: { _ in }, fetch: { _ in
             calls += 1
             return nil
@@ -433,8 +434,8 @@ final class GoogleRenewalTests: XCTestCase {
         XCTAssertEqual(calls, 2, "it tries again after the pause")
     }
 
-    func testAStatusCheckDoesNotWaitForASlowGoogleRenewal() {
-        let stored = signedIn(expiresIn: 30)
+    func testAStatusCheckDoesNotWaitForASlowGoogleRenewal() throws {
+        let stored = try signedIn(expiresIn: 30)
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         let account = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { GoogleOAuthClient(clientId: "c", clientSecret: "") }, read: { stored }, write: { _ in }, fetch: { _ in
@@ -455,8 +456,8 @@ final class GoogleRenewalTests: XCTestCase {
         wait(for: [renewed], timeout: 5)
     }
 
-    func testARenewedTokenSurvivesAKeychainThatWontSaveAndFailuresBackOff() {
-        let stored = signedIn(expiresIn: 30)
+    func testARenewedTokenSurvivesAKeychainThatWontSaveAndFailuresBackOff() throws {
+        let stored = try signedIn(expiresIn: 30)
         var calls = 0
         var failing = false
         let account = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { GoogleOAuthClient(clientId: "c", clientSecret: "") }, read: { stored }, write: { _ in throw HarnessFailure("keychain locked") }, fetch: { _ in

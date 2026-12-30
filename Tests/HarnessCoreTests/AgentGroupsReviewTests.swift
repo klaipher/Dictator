@@ -3,7 +3,7 @@ import XCTest
 
 final class AgentGroupsReviewTests: XCTestCase {
     private func call(_ handler: TaskToolHandler, _ tool: String, _ body: [String: Any]) -> [String: Any] {
-        return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body)).body
+        return handler.call(tool, body: jsonData(body)).body
     }
 
     private func content(_ request: HTTPRequest) -> String {
@@ -145,13 +145,13 @@ final class AgentGroupsReviewTests: XCTestCase {
         link.addNote("Mia" + GroupTurn.notePhrase + "Take the train.", for: key)
         link.addNote("Background task #4 \"Hotels\" finished. Its report:\nHotel A", for: key)
         _ = try link.message(chat: key, text: "hi", remember: false, record: false, history: [ChatTurn(role: "user", text: "plan"), ChatTurn(role: "assistant", text: "Take the train.", name: "Mia")])
-        let seeded = content(hermes.requests.last!)
+        let seeded = try content(XCTUnwrap(hermes.requests.last))
         XCTAssertTrue(seeded.contains("Mia: Take the train."))
         XCTAssertFalse(seeded.contains(GroupTurn.notePhrase), "the history already has the other members' answers")
         XCTAssertTrue(seeded.contains("Background task #4"), "other notes stay")
         link.addNote("Mia" + GroupTurn.notePhrase + "Or the bus.", for: key)
         _ = try link.message(chat: key, text: "next", remember: false, record: false, history: [ChatTurn(role: "user", text: "plan")])
-        XCTAssertTrue(content(hermes.requests.last!).contains("Mia answered in the group: Or the bus."), "a live session keeps its notes")
+        XCTAssertTrue(try content(XCTUnwrap(hermes.requests.last)).contains("Mia answered in the group: Or the bus."), "a live session keeps its notes")
     }
 
     func testSummaryPromptCarriesTheUsersTextAndAnswersAreCapped() throws {

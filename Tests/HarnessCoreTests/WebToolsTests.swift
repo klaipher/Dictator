@@ -142,38 +142,39 @@ final class WebToolsPrivateAddressTests: XCTestCase {
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let task = session.dataTask(with: URL(string: "https://example.com/")!)
-        func follow(_ location: String) -> URLRequest? {
-            let response = HTTPURLResponse(url: URL(string: "https://example.com/")!, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": location])!
+        func follow(_ location: String) throws -> URLRequest? {
+            let response = try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(URL(string: "https://example.com/")), statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": location]))
+            let target = try XCTUnwrap(URL(string: location))
             let decided = expectation(description: location)
             var followed: URLRequest?
-            redirects.urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: location)!)) {
+            redirects.urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: target)) {
                 followed = $0
                 decided.fulfill()
             }
             wait(for: [decided], timeout: 10)
             return followed
         }
-        XCTAssertNil(follow("http://127.0.0.1:8080/admin"))
-        XCTAssertNil(follow("http://localhost/"))
-        XCTAssertNil(follow("http://192.168.1.1/"))
-        XCTAssertNil(follow("http://[::1]/"))
-        XCTAssertEqual(follow("http://8.8.8.8/")?.url?.absoluteString, "http://8.8.8.8/")
+        XCTAssertNil(try follow("http://127.0.0.1:8080/admin"))
+        XCTAssertNil(try follow("http://localhost/"))
+        XCTAssertNil(try follow("http://192.168.1.1/"))
+        XCTAssertNil(try follow("http://[::1]/"))
+        XCTAssertEqual(try follow("http://8.8.8.8/")?.url?.absoluteString, "http://8.8.8.8/")
 
-        func refusedRedirect(_ location: String, status: Int = 302) -> Bool {
-            WebToolHandler.redirectsPrivately(HTTPURLResponse(url: URL(string: "https://example.com/a/b")!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": location])!)
+        func refusedRedirect(_ location: String, status: Int = 302) throws -> Bool {
+            try WebToolHandler.redirectsPrivately(XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(URL(string: "https://example.com/a/b")), statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": location])))
         }
-        XCTAssertTrue(refusedRedirect("http://127.0.0.1/"))
-        XCTAssertTrue(refusedRedirect("http://localhost:3000/x", status: 307))
-        XCTAssertFalse(refusedRedirect("http://8.8.8.8/"))
-        XCTAssertFalse(refusedRedirect("/relative/path"))
-        XCTAssertFalse(refusedRedirect("mailto:a@b.c"))
-        XCTAssertFalse(WebToolHandler.redirectsPrivately(HTTPURLResponse(url: URL(string: "https://example.com/")!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Location": "http://127.0.0.1/"])!))
+        XCTAssertTrue(try refusedRedirect("http://127.0.0.1/"))
+        XCTAssertTrue(try refusedRedirect("http://localhost:3000/x", status: 307))
+        XCTAssertFalse(try refusedRedirect("http://8.8.8.8/"))
+        XCTAssertFalse(try refusedRedirect("/relative/path"))
+        XCTAssertFalse(try refusedRedirect("mailto:a@b.c"))
+        XCTAssertFalse(try WebToolHandler.redirectsPrivately(XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(URL(string: "https://example.com/")), statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Location": "http://127.0.0.1/"]))))
     }
 
     func testWebToolsCheckTheirArgumentsBeforeAnyRequest() {
         let handler = WebToolHandler(journal: Journal(url: nil), images: nil)
         func error(_ tool: String, _ arguments: [String: Any]) -> String? {
-            handler.call(tool, body: try! JSONSerialization.data(withJSONObject: arguments)).body["error"] as? String
+            handler.call(tool, body: jsonData(arguments)).body["error"] as? String
         }
         XCTAssertEqual(error("web_search", ["query": "  "]), "query is required")
         XCTAssertEqual(error("web_fetch", ["url": "http://127.1:8080/"]), "url must be a public http(s) address")
@@ -185,13 +186,13 @@ final class WebToolsPrivateAddressTests: XCTestCase {
         XCTAssertEqual(failing.call("generate_image", body: Data(#"{"prompt":"a cat"}"#.utf8)).body["error"] as? String, "sign in to ChatGPT to draw pictures")
     }
 
-    func testPagesDecodeWithTheirDeclaredOrEmbeddedCharset() {
-        let latin = "Café crème".data(using: .isoLatin1)!
-        let declared = HTTPURLResponse(url: URL(string: "https://example.com/")!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=iso-8859-1"])!
+    func testPagesDecodeWithTheirDeclaredOrEmbeddedCharset() throws {
+        let latin = try XCTUnwrap("Café crème".data(using: .isoLatin1))
+        let declared = try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(URL(string: "https://example.com/")), statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=iso-8859-1"]))
         XCTAssertEqual(WebToolHandler.decode(latin, response: declared), "Café crème")
-        let bare = HTTPURLResponse(url: URL(string: "https://example.com/")!, statusCode: 200, httpVersion: nil, headerFields: [:])!
+        let bare = try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(URL(string: "https://example.com/")), statusCode: 200, httpVersion: nil, headerFields: [:]))
         XCTAssertEqual(WebToolHandler.decode(Data("Привет".utf8), response: bare), "Привет")
-        let cyrillic = "<meta charset=\"windows-1251\"><p>Привет</p>".data(using: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsCyrillic.rawValue))))!
+        let cyrillic = try XCTUnwrap("<meta charset=\"windows-1251\"><p>Привет</p>".data(using: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.windowsCyrillic.rawValue)))))
         XCTAssertTrue(WebToolHandler.decode(cyrillic, response: bare).contains("Привет"))
         XCTAssertEqual(WebText.decodeEntities("&#x41;&#66;&AMP;&unknown; & &#xZZ; tail&"), "AB&&unknown; & &#xZZ; tail&")
         let events = WebToolHandler.events(Data("event: x\ndata: {\"type\":\"a\"}\ndata: not json\n\ndata:{\"type\":\"b\"}\n".utf8))

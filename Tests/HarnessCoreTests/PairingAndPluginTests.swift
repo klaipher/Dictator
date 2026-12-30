@@ -6,7 +6,7 @@ final class ProviderTests: XCTestCase {
         LLMKeyValidator { request in
             seen?(request)
             guard let status else { return nil }
-            let body = try! JSONSerialization.data(withJSONObject: ["data": models.map { ["id": $0] }])
+            let body = jsonData(["data": models.map { ["id": $0] }])
             return (status, body)
         }
     }
@@ -47,7 +47,7 @@ final class ProviderTests: XCTestCase {
             LLMKeyValidator { request in
                 seen.append(request)
                 let isModels = request.url?.path.hasSuffix("/models") == true
-                let body = try! JSONSerialization.data(withJSONObject: isModels ? ["data": list.map { ["id": $0] }] : ["error": ["message": "model not found"]])
+                let body = jsonData(isModels ? ["data": list.map { ["id": $0] }] : ["error": ["message": "model not found"]])
                 return (isModels ? models : completions, body)
             }
         }
@@ -135,13 +135,16 @@ final class ProviderTests: XCTestCase {
         for (metadata, props, expected) in fixtures {
             var paths: [String] = []
             let validator = LLMKeyValidator { request in
-                paths.append(request.url!.path)
+                paths.append(request.url?.path ?? "")
                 XCTAssertEqual(request.url?.host, "localhost")
                 XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
                 if request.url?.lastPathComponent == "models" {
-                    var item = try! JSONSerialization.jsonObject(with: Data(metadata.utf8)) as! [String: Any]
+                    guard var item = (try? JSONSerialization.jsonObject(with: Data(metadata.utf8))) as? [String: Any] else {
+                        XCTFail("not a model: \(metadata)")
+                        return nil
+                    }
                     item["id"] = "chosen"
-                    return (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "other", "context_length": 999], item]]))
+                    return (200, jsonData(["data": [["id": "other", "context_length": 999], item]]))
                 }
                 XCTAssertLessThanOrEqual(request.timeoutInterval, 3)
                 return props.map { (200, Data($0.utf8)) }
@@ -174,23 +177,23 @@ final class ProviderTests: XCTestCase {
         }
     }
 
-    func testValidKeyPicksTheBestAvailableModel() {
-        let anthropic = LLMProviders.provider(id: "anthropic")!
+    func testValidKeyPicksTheBestAvailableModel() throws {
+        let anthropic = try XCTUnwrap(LLMProviders.provider(id: "anthropic"))
         var request: URLRequest?
         XCTAssertEqual(validator(200, models: ["claude-haiku-5-5", "claude-sonnet-5-5"], seen: { request = $0 }).validate(provider: anthropic, key: "sk-ant-test-123456"), .valid(model: "claude-sonnet-5-5"))
         XCTAssertEqual(request?.url?.absoluteString, "https://api.anthropic.com/v1/models")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "x-api-key"), "sk-ant-test-123456")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
 
-        let openai = LLMProviders.provider(id: "openai")!
+        let openai = try XCTUnwrap(LLMProviders.provider(id: "openai"))
         XCTAssertEqual(validator(200, models: ["gpt-4o", "gpt-5.1", "whisper-1"]).validate(provider: openai, key: "sk-proj-123456789"), .valid(model: "gpt-5.1"))
         XCTAssertEqual(validator(200, models: ["gpt-5.5-mini", "gpt-4o"]).validate(provider: openai, key: "sk-proj-123456789"), .valid(model: "gpt-4o"))
         XCTAssertEqual(validator(200, models: []).validate(provider: openai, key: "sk-proj-123456789"), .valid(model: "gpt-5"))
-        XCTAssertEqual(validator(200, models: ["grok-4-0709", "grok-3"]).validate(provider: LLMProviders.provider(id: "xai")!, key: "xai-1234567890"), .valid(model: "grok-3"))
+        XCTAssertEqual(try validator(200, models: ["grok-4-0709", "grok-3"]).validate(provider: XCTUnwrap(LLMProviders.provider(id: "xai")), key: "xai-1234567890"), .valid(model: "grok-3"))
     }
 
-    func testRejectedUnreachableAndMalformedKeys() {
-        let openrouter = LLMProviders.provider(id: "openrouter")!
+    func testRejectedUnreachableAndMalformedKeys() throws {
+        let openrouter = try XCTUnwrap(LLMProviders.provider(id: "openrouter"))
         XCTAssertEqual(validator(401).validate(provider: openrouter, key: "sk-or-v1-bad-key"), .rejected("OpenRouter rejected this key."))
         XCTAssertEqual(validator(403).validate(provider: openrouter, key: "sk-or-v1-bad-key"), .rejected("OpenRouter rejected this key."))
         XCTAssertEqual(validator(nil).validate(provider: openrouter, key: "sk-or-v1-good-key"), .unreachable("Couldn't reach OpenRouter. Check the internet connection."))
@@ -217,20 +220,19 @@ final class ProviderTests: XCTestCase {
     }
 
     func testProxyHeadersFollowTheProvider() {
-        XCTAssertEqual(LLMProviders.provider(id: "openai")!.headers(key: "k").map(\.0), ["Authorization"])
-        XCTAssertEqual(LLMProviders.provider(id: "anthropic")!.headers(key: "k").map(\.0), ["Authorization", "x-api-key", "anthropic-version"])
-        XCTAssertEqual(LLMProviders.provider(id: "openrouter")!.headers(key: "k").map(\.0), ["Authorization", "HTTP-Referer", "X-Title"])
+        XCTAssertEqual(try XCTUnwrap(LLMProviders.provider(id: "openai")).headers(key: "k").map(\.0), ["Authorization"])
+        XCTAssertEqual(try XCTUnwrap(LLMProviders.provider(id: "anthropic")).headers(key: "k").map(\.0), ["Authorization", "x-api-key", "anthropic-version"])
+        XCTAssertEqual(try XCTUnwrap(LLMProviders.provider(id: "openrouter")).headers(key: "k").map(\.0), ["Authorization", "HTTP-Referer", "X-Title"])
     }
 }
 
 final class PairingTests: XCTestCase {
-    private var root: URL!
-    private var secrets: SecretStore!
-    private var harness: Harness!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-pairing-\(UUID().uuidString)")
+    private let secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
+    private var harness: Harness?
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-pairing-\(UUID().uuidString)")
-        secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
-        harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        let harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        self.harness = harness
         harness.handlesSignals = false
     }
 
@@ -249,10 +251,11 @@ final class PairingTests: XCTestCase {
     }
 
     func testOmniRouteConnectsAsACustomEndpointWithItsLocalAddress() throws {
+        let harness = try XCTUnwrap(harness)
         var seen: [URLRequest] = []
         harness.keyValidator = LLMKeyValidator { request in
             seen.append(request)
-            return (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "auto"], ["id": "claude-sonnet-5.5"]]]))
+            return (200, jsonData(["data": [["id": "auto"], ["id": "claude-sonnet-5.5"]]]))
         }
         XCTAssertEqual(harness.modelAccounts().filter { !$0.connected && $0.provider.isCustom }.map(\.provider.id), ["omniroute", "custom"])
         let (status, body) = harness.updateCredentials(["provider": "omniroute"])
@@ -270,9 +273,10 @@ final class PairingTests: XCTestCase {
     }
 
     func testCustomContextCanBeDetectedOverriddenAndReset() throws {
+        let harness = try XCTUnwrap(harness)
         var paths: [String] = []
         harness.keyValidator = LLMKeyValidator { request in
-            paths.append(request.url!.path)
+            paths.append(request.url?.path ?? "")
             if request.url?.path == "/props" {
                 return (200, Data(#"{"default_generation_settings":{"n_ctx":65536}}"#.utf8))
             }
@@ -317,10 +321,11 @@ final class PairingTests: XCTestCase {
     }
 
     func testCustomEndpointsConnectSwitchAndRemove() throws {
+        let harness = try XCTUnwrap(harness)
         var seen: [URLRequest] = []
         harness.keyValidator = LLMKeyValidator { request in
             seen.append(request)
-            return (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "lab-model"]]]))
+            return (200, jsonData(["data": [["id": "lab-model"]]]))
         }
         let (status, body) = harness.updateCredentials(["provider": "custom", "name": "Lab", "baseURL": "https://llm.example.com/v1/", "apiKey": "secret-key-123"])
         XCTAssertEqual(status, 200, "\(body)")
@@ -364,6 +369,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testEditingCustomEndpointValidatesAndKeepsItsAPI() throws {
+        let harness = try XCTUnwrap(harness)
         var paths: [String] = []
         harness.keyValidator = LLMKeyValidator { request in
             let path = request.url?.path ?? ""
@@ -391,10 +397,11 @@ final class PairingTests: XCTestCase {
     }
 
     private func accept(models: [String] = ["claude-sonnet-5-5"], status: Int = 200) throws {
-        harness.keyValidator = LLMKeyValidator { _ in (status, try! JSONSerialization.data(withJSONObject: ["data": models.map { ["id": $0] }])) }
+        harness.keyValidator = LLMKeyValidator { _ in (status, jsonData(["data": models.map { ["id": $0] }])) }
     }
 
     func testCredentialSwitchImmediatelySuspendsOldAgent() throws {
+        let harness = try XCTUnwrap(harness)
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
@@ -415,6 +422,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testApprovalsFromChatAskOnTheMacBeforeTurningOff() throws {
+        let harness = try XCTUnwrap(harness)
         var asked = 0
         var restarts = 0
         var approve = false
@@ -448,6 +456,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAcceptStoresTheKeyAndPairs() throws {
+        let harness = try XCTUnwrap(harness)
         try accept()
         harness.pairingRequested = true
         var changed = false
@@ -473,6 +482,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testSetupProgressOnlyMovesForwardAndFinishesWhenTheAgentIsReady() throws {
+        let harness = try XCTUnwrap(harness)
         XCTAssertNil(harness.phaseProgress)
         harness.setPhase(.provisioning, "Downloading Debian")
         harness.startSetup(plugins: [HarnessPlugins.toolboxId])
@@ -496,6 +506,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testABootThatNeverGetsReadyIsRestartedAFewTimesThenReported() throws {
+        let harness = try XCTUnwrap(harness)
         let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil)
         let machine = HarnessVirtualMachine(paths: harness.paths, config: .default, mode: .run, proxy: proxy, journal: Journal(url: nil))
         var restarts = 0
@@ -547,6 +558,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testSetupStopsBeforeDownloadingWhenTheMacIsFull() throws {
+        let harness = try XCTUnwrap(harness)
         harness.storageVolume = { _ in
             VMStorage.Volume(format: "apfs", sparse: true, maximumFileSize: .max, caseSensitive: false, writable: true, freeBytes: 3 << 30)
         }
@@ -559,6 +571,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAnUnreadableConfigIsSetAsideInsteadOfBlockingTheAgent() throws {
+        let harness = try XCTUnwrap(harness)
         try Data("{ truncated".utf8).write(to: harness.paths.config)
         XCTAssertEqual(try harness.loadConfig().model, HarnessConfig.default.model)
         XCTAssertFalse(FileManager.default.fileExists(atPath: harness.paths.config.path), "the bad file moved aside")
@@ -568,6 +581,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAPhaseChangeTellsTheAppAtOnce() throws {
+        let harness = try XCTUnwrap(harness)
         let changed = expectation(description: "phase change reported")
         changed.assertForOverFulfill = false
         harness.onPhaseChange = { changed.fulfill() }
@@ -577,6 +591,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAFailedSetupShowsWhichStepFailed() throws {
+        let harness = try XCTUnwrap(harness)
         harness.setPhase(.provisioning, "Downloading Debian")
         harness.startSetup(plugins: [])
         harness.updateSetup {
@@ -591,6 +606,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testANewSetupAttemptClearsTheLastAttemptsFailure() throws {
+        let harness = try XCTUnwrap(harness)
         harness.incidents.dismiss()
         harness.setPhase(.failed, "provisioning failed: /usr/bin/tar was stopped by signal 15 before it finished; it runs again on the next start")
         XCTAssertTrue(harness.incidents.needsAttention)
@@ -601,6 +617,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAcceptWithoutCredentialsPairsAndOpensTheModelPage() throws {
+        let harness = try XCTUnwrap(harness)
         harness.pairingRequested = true
         var shown: String?
         var changed = false
@@ -618,6 +635,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAcceptWithoutCredentialsStartsWithTheKeySavedInTeleharness() throws {
+        let harness = try XCTUnwrap(harness)
         try accept()
         XCTAssertEqual(harness.updateCredentials(["provider": "anthropic", "apiKey": "sk-ant-valid-key-1"]).0, 200)
         XCTAssertFalse(try harness.loadConfig().paired)
@@ -638,6 +656,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testDeclineAndBadKeysDoNotPair() throws {
+        let harness = try XCTUnwrap(harness)
         harness.pairingRequested = true
         XCTAssertEqual(harness.pair(["accept": false]).0, 200)
         XCTAssertFalse(harness.pairingRequested)
@@ -653,6 +672,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testCredentialsUpdateKeepsPairingAndDisconnectClearsIt() throws {
+        let harness = try XCTUnwrap(harness)
         try accept(models: ["grok-4"])
         harness.pairingRequested = true
         XCTAssertEqual(harness.pair(["accept": true, "provider": "xai", "apiKey": "xai-first-key-1"]).0, 200)
@@ -703,6 +723,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testVoiceNeedsThePluginAndARunningAgent() throws {
+        let harness = try XCTUnwrap(harness)
         XCTAssertEqual(harness.transcribe(Data([1, 2, 3])), .failure(HarnessFailure("Voice messages need the Whisper plugin. Install it in Dictator → Plugins.")))
         var store = PluginStore()
         store.installed["whisper"] = PluginStore.Record(version: 1, installedAt: Date())
@@ -713,6 +734,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testPluginInstallRefusesWithoutAProvisionedImage() throws {
+        let harness = try XCTUnwrap(harness)
         let done = expectation(description: "refused")
         harness.installPlugin(id: "whisper") { result in
             if case let .failure(error) = result {
@@ -729,13 +751,14 @@ final class PairingTests: XCTestCase {
     }
 
     func testControlSocketRoutesThroughTheHarness() throws {
+        let harness = try XCTUnwrap(harness)
         try accept()
         let hooks = ClientHooks(
             link: { nil },
-            status: { [harness] in harness!.statusJSON() },
-            pair: { [harness] in harness!.pair($0) },
-            credentials: { [harness] in harness!.updateCredentials($0) },
-            disconnect: { [harness] in harness!.disconnect() },
+            status: { [harness] in harness.statusJSON() },
+            pair: { [harness] in harness.pair($0) },
+            credentials: { [harness] in harness.updateCredentials($0) },
+            disconnect: { [harness] in harness.disconnect() },
             transcribe: { audio, _ in audio == Data("hello".utf8) ? .success(HarnessTranscript(text: "remind me to call mom")) : .failure(HarnessFailure("bad audio")) }
         )
         let client = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil), broker: harness.broker)
@@ -773,11 +796,12 @@ final class PairingTests: XCTestCase {
     }
 
     func testDiagnosticsBundleIsMadeOnlyWhereTheHookIsInstalled() throws {
+        let harness = try XCTUnwrap(harness)
         let hooks = ClientHooks(link: { nil }, status: { [:] }, pair: { _ in (200, [:]) }, credentials: { _ in (200, [:]) }, disconnect: { (200, [:]) }, transcribe: { _, _ in .failure(HarnessFailure("no audio")) })
         let client = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil), broker: harness.broker)
         let request = "POST /v1/diagnostics/bundle HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}"
         XCTAssertTrue(exchange(request, serve: client.serve).head.hasPrefix("HTTP/1.1 404"))
-        client.diagnostics = { [harness] in harness!.makeDiagnostics(in: URL(fileURLWithPath: NSTemporaryDirectory())) }
+        client.diagnostics = { [harness] in harness.makeDiagnostics(in: URL(fileURLWithPath: NSTemporaryDirectory())) }
         let reply = exchange(request, serve: client.serve)
         XCTAssertTrue(reply.head.hasPrefix("HTTP/1.1 200"), reply.body)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(reply.body.utf8)) as? [String: Any])
@@ -787,6 +811,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testPendingReplayWaitsForAReadyAgent() throws {
+        let harness = try XCTUnwrap(harness)
         var replays = 0
         var hooks = ClientHooks(link: { nil }, status: { [:] }, pair: { _ in (200, [:]) }, credentials: { _ in (200, [:]) }, disconnect: { (200, [:]) }, transcribe: { _, _ in .failure(HarnessFailure("no audio")) })
         hooks.replayPending = { _ in replays += 1 }
@@ -936,15 +961,14 @@ final class PluginTests: XCTestCase {
 }
 
 final class LocalModelTests: XCTestCase {
-    private var root: URL!
-    private var secrets: SecretStore!
-    private var harness: Harness!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-local-\(UUID().uuidString)")
+    private let secrets = SecretStore(service: "org.telegram.agent-harness.tests.local.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
+    private var harness: Harness?
     private var requested: [URL] = []
 
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-local-\(UUID().uuidString)")
-        secrets = SecretStore(service: "org.telegram.agent-harness.tests.local.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
-        harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        let harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        self.harness = harness
         harness.handlesSignals = false
     }
 
@@ -954,14 +978,15 @@ final class LocalModelTests: XCTestCase {
     }
 
     private func serve(models: [String]?) throws {
-        harness.keyValidator = LLMKeyValidator { [unowned self] request in
-            self.requested.append(request.url!)
+        harness.keyValidator = LLMKeyValidator { [weak self] request in
+            self?.requested.append(contentsOf: [request.url].compactMap { $0 })
             guard let models else { return nil }
-            return (200, try! JSONSerialization.data(withJSONObject: ["data": models.map { ["id": $0] }]))
+            return (200, jsonData(["data": models.map { ["id": $0] }]))
         }
     }
 
     func testOllamaConnectsWithoutAKey() throws {
+        let harness = try XCTUnwrap(harness)
         try serve(models: ["nomic-embed-text", "qwen3:14b", "llama3.2"])
         let (status, body) = harness.updateCredentials(["provider": "ollama", "apiKey": ""])
         XCTAssertEqual(status, 200, "\(body)")
@@ -976,6 +1001,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testLocalProviderKeepsTheStoredCloudKey() throws {
+        let harness = try XCTUnwrap(harness)
         try secrets.set(.llm, value: "sk-or-cloud-key")
         try serve(models: ["some-model"])
         XCTAssertEqual(harness.updateCredentials(["provider": "lmstudio", "baseURL": "http://localhost:5555/v1"]).0, 200)
@@ -985,6 +1011,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testLocalProviderRefusesRemoteAddressesAndEmptyServers() throws {
+        let harness = try XCTUnwrap(harness)
         try serve(models: [])
         XCTAssertEqual(harness.updateCredentials(["provider": "ollama", "baseURL": "http://example.com:11434/v1"]).0, 400)
         let (status, body) = harness.updateCredentials(["provider": "ollama"])
@@ -995,6 +1022,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testSetModelAndResources() throws {
+        let harness = try XCTUnwrap(harness)
         try harness.setModel("qwen3:32b")
         XCTAssertEqual(try harness.loadConfig().model, "qwen3:32b")
         XCTAssertThrowsError(try harness.setModel(" "))
@@ -1006,6 +1034,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testVMChangesFromChatRestartAndInternetNeedsTheMac() throws {
+        let harness = try XCTUnwrap(harness)
         var restarts = 0
         var asked: [String] = []
         var approve = false
@@ -1034,6 +1063,7 @@ final class LocalModelTests: XCTestCase {
     }
 
     func testDiskGrowsButNeverShrinks() throws {
+        let harness = try XCTUnwrap(harness)
         try FileManager.default.createDirectory(at: harness.paths.disk.deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: harness.paths.disk.path, contents: Data(count: 16))
         try harness.growDisk(toGB: 1)
@@ -1073,7 +1103,7 @@ final class VMServerTests: XCTestCase {
         }
         let handler = HarnessToolHandler(controls: controls, journal: Journal(url: nil))
         func call(_ tool: String, _ object: [String: Any]) -> ToolReply {
-            return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: object))
+            return handler.call(tool, body: jsonData(object))
         }
         XCTAssertTrue(call("add_vm_server", ["id": "Bad Id", "command": "npx"]).body["ok"] as? Bool != true)
         XCTAssertTrue(call("add_vm_server", ["id": "mac", "command": "npx"]).body["ok"] as? Bool != true)
@@ -1106,7 +1136,7 @@ final class VMServerTests: XCTestCase {
         }
         let handler = HarnessToolHandler(controls: controls, journal: Journal(url: nil))
         func call(_ object: [String: Any]) -> [String: Any] {
-            return handler.call("set_vm_resources", body: try! JSONSerialization.data(withJSONObject: object)).body
+            return handler.call("set_vm_resources", body: jsonData(object)).body
         }
         XCTAssertNotNil((call([:])["result"] as? [String: Any])?["limits"], "with nothing to change it reports the current values and limits")
         XCTAssertEqual(call(["cpus": 1, "memory_gb": 3])["ok"] as? Bool, true)
@@ -1152,7 +1182,7 @@ final class VMServerTests: XCTestCase {
             let done = DispatchSemaphore(value: 0)
             var ok: Bool?
             Thread {
-                ok = handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body)).body["ok"] as? Bool
+                ok = handler.call(tool, body: jsonData(body)).body["ok"] as? Bool
                 done.signal()
             }.start()
             XCTAssertEqual(asking.wait(timeout: .now() + 5), .success, tool)
@@ -1519,11 +1549,11 @@ final class SetupProgressTests: XCTestCase {
         XCTAssertFalse(setup.apply(guestLine: "hermes: something else"))
     }
 
-    func testSetupVMsGetMoreCPUsButNeverMoreThanTheMacAllows() {
+    func testSetupVMsGetMoreCPUsButNeverMoreThanTheMacAllows() throws {
         var config = HarnessConfig.default
         config.cpus = 2
         config.memoryMB = 4096
-        let memory = HarnessPlugins.plugin(id: HarnessPlugins.memoryId)!
+        let memory = try XCTUnwrap(HarnessPlugins.plugin(id: HarnessPlugins.memoryId))
         let big = HarnessResources.setup(config, plugins: [memory], limits: (cpus: 17, memoryMB: 36864))
         XCTAssertEqual(big.cpus, 6)
         XCTAssertEqual(big.memoryMB, 6144)

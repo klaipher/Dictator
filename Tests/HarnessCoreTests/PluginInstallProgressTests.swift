@@ -100,8 +100,8 @@ final class PluginInstallProgressTests: XCTestCase {
         XCTAssertFalse(progress.canCancel)
     }
 
-    func testWhisperScriptReportsEveryStageAndStopsItsWatchers() {
-        let script = HarnessPlugins.plugin(id: "whisper")!.installScript
+    func testWhisperScriptReportsEveryStageAndStopsItsWatchers() throws {
+        let script = try XCTUnwrap(HarnessPlugins.plugin(id: "whisper")).installScript
         for stage in ["environment", "pip", "model", "service"] {
             XCTAssertTrue(script.contains("stage=\(stage)"), stage)
         }
@@ -111,8 +111,8 @@ final class PluginInstallProgressTests: XCTestCase {
     }
 
     func testWhisperMaintenanceScriptIsValidBash() throws {
-        let plugin = HarnessPlugins.plugin(id: "whisper")!
-        for script in [HarnessPlugins.maintenanceScript(for: plugin), HarnessPlugins.maintenanceScript(together: [plugin, HarnessPlugins.plugin(id: HarnessPlugins.memoryId)!])] {
+        let plugin = try XCTUnwrap(HarnessPlugins.plugin(id: "whisper"))
+        for script in try [HarnessPlugins.maintenanceScript(for: plugin), HarnessPlugins.maintenanceScript(together: [plugin, XCTUnwrap(HarnessPlugins.plugin(id: HarnessPlugins.memoryId))])] {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("whisper-\(UUID().uuidString).sh")
             try script.write(to: url, atomically: true, encoding: .utf8)
             defer { FileManager.default.removeIfPresent(at: url) }

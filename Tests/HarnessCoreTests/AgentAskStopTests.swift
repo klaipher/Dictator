@@ -43,7 +43,7 @@ final class AgentAskStopTests: XCTestCase {
     }
 
     private func call(_ handler: TaskToolHandler, _ tool: String, _ body: [String: Any]) -> ToolReply {
-        return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body))
+        return handler.call(tool, body: jsonData(body))
     }
 
     private func team() throws -> (agents: CustomAgents, researcher: CustomAgent, writer: CustomAgent) {

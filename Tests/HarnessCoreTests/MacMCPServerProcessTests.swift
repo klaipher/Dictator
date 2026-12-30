@@ -83,7 +83,7 @@ final class MacMCPServerProcessTests: XCTestCase {
         proxy.macMCP = servers
         var hooks = ClientHooks(link: { nil })
         hooks.callTool = { service, tool, arguments in
-            proxy.tools.call(service: service, tool: tool, body: try! JSONSerialization.data(withJSONObject: arguments))?.body
+            proxy.tools.call(service: service, tool: tool, body: jsonData(arguments))?.body
         }
         let client = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil))
         let listing = client.command("/mcp") ?? ""

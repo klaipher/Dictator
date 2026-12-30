@@ -12,7 +12,7 @@ final class MacScriptsTests: XCTestCase {
     }
 
     private func params(_ object: [String: Any]) -> Data {
-        try! JSONSerialization.data(withJSONObject: object)
+        jsonData(object)
     }
 
     func testCatalogIsUniqueAndToolsAreValidSchemas() {
@@ -26,18 +26,18 @@ final class MacScriptsTests: XCTestCase {
         XCTAssertEqual(MacScripts.all.filter { $0.defaultRule == "allow" }.map(\.name), ["show_notification", "set_volume"])
     }
 
-    func testParameterValidation() {
-        let volume = MacScripts.script(named: "set_volume")!
+    func testParameterValidation() throws {
+        let volume = try XCTUnwrap(MacScripts.script(named: "set_volume"))
         XCTAssertEqual(volume.arguments(from: ["level": 40]), .success(["40"]))
         XCTAssertEqual(volume.arguments(from: ["level": "75"]), .success(["75"]))
         XCTAssertEqual(volume.arguments(from: ["level": 101]), .failure(.invalid("level must be a whole number from 0 to 100")))
         XCTAssertEqual(volume.arguments(from: [:]), .failure(.invalid("level is required")))
-        let link = MacScripts.script(named: "open_link")!
+        let link = try XCTUnwrap(MacScripts.script(named: "open_link"))
         XCTAssertEqual(link.arguments(from: ["url": "https://telegram.org/faq"]), .success(["https://telegram.org/faq"]))
         for bad in ["http://telegram.org", "file:///etc/passwd", "javascript:alert(1)", "https://", "x-apple.systempreferences:"] {
             XCTAssertEqual(link.arguments(from: ["url": bad]), .failure(.invalid("url must be an https:// link")), bad)
         }
-        let notification = MacScripts.script(named: "show_notification")!
+        let notification = try XCTUnwrap(MacScripts.script(named: "show_notification"))
         XCTAssertEqual(notification.arguments(from: ["title": String(repeating: "a", count: 81), "text": "x"]), .failure(.invalid("title is longer than 80 characters")))
         XCTAssertEqual(notification.arguments(from: ["title": 5, "text": "x"]), .failure(.invalid("title must be text")))
         XCTAssertNil(MacScripts.script(named: "add_reminder"))

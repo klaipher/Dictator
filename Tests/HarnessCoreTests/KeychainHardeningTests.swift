@@ -4,7 +4,7 @@ import XCTest
 
 @diagnose(DeprecatedDeclaration, as: ignored, reason: "the tests make their own file keychain, which only SecKeychain can do")
 final class KeychainPinningTests: XCTestCase {
-    private var folder: URL!
+    private let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("keychains-\(UUID().uuidString)")
     private var keychains: [SecKeychain] = []
     private let password = "keychain-tests"
     private let service = "org.telegram.agent-harness.tests.pinning"
@@ -15,7 +15,6 @@ final class KeychainPinningTests: XCTestCase {
     override func setUpWithError() throws {
         SecKeychainGetUserInteractionAllowed(&interactionWasAllowed)
         SecKeychainSetUserInteractionAllowed(false)
-        folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("keychains-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         verifiedCode = KeychainOwnership.verifiesOwnerCode
     }
@@ -129,7 +128,7 @@ final class KeychainPinningTests: XCTestCase {
 
     func testAnItemEveryAppMayReadIsRejectedAndReplaced() throws {
         let login = try makeKeychain("pinned")
-        XCTAssertEqual(security(["add-generic-password", "-s", service, "-a", PairingSeal.keyAccount, "-w", PairingSeal.newKey()!.base64EncodedString(), "-A", login]), 0)
+        XCTAssertEqual(try security(["add-generic-password", "-s", service, "-a", PairingSeal.keyAccount, "-w", XCTUnwrap(PairingSeal.newKey()).base64EncodedString(), "-A", login]), 0)
         let store = SecretStore(service: service, keychainPath: login)
         XCTAssertEqual(store.read(account: PairingSeal.keyAccount, interactive: false, owned: true), .missing, "an attacker-known key is not ours")
         let key = SealKey(secrets: store, account: PairingSeal.keyAccount)
@@ -178,7 +177,7 @@ final class KeychainPinningTests: XCTestCase {
     func testAnItemTheUserAlsoTrustedAnotherAppWithStaysOurs() throws {
         KeychainOwnership.verifiesOwnerCode = true
         let login = try makeKeychain("pinned")
-        let key = PairingSeal.newKey()!.base64EncodedString()
+        let key = try XCTUnwrap(PairingSeal.newKey()).base64EncodedString()
         try addTrustingAnotherAppToo(login, account: PairingSeal.keyAccount, value: key)
         let store = SecretStore(service: service, keychainPath: login)
         XCTAssertEqual(store.read(account: PairingSeal.keyAccount, interactive: false, owned: true), .value(key), "Always Allow for another app doesn't cost the pairing")
@@ -203,14 +202,9 @@ final class KeychainPinningTests: XCTestCase {
 }
 
 final class SealReviewAttackTests: XCTestCase {
-    private var root: URL!
-    private var store: FakeSealStore!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("seal-review-\(UUID().uuidString)")
+    private let store = FakeSealStore()
     private var harnesses: [Harness] = []
-
-    override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("seal-review-\(UUID().uuidString)")
-        store = FakeSealStore()
-    }
 
     override func tearDownWithError() throws {
         harnesses.forEach { $0.stopSealing() }
@@ -349,7 +343,8 @@ final class SealReviewAttackTests: XCTestCase {
     func testTheChatGPTSignInNeedsTheMacOnceAProviderWasSetUpAndNeverHandsOutTheLink() throws {
         let harness = try launch()
         harness.chatGPTSignIn = ChatGPTSignIn(account: harness.chatGPT) { _ in }
-        try harness.changeConfig { $0.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-5") }
+        let provider = try XCTUnwrap(LLMProviders.provider(id: "chatgpt"))
+        try harness.changeConfig { $0.use(provider, model: "gpt-5") }
         var asked = 0
         harness.confirmMacScript = { _ in
             asked += 1

@@ -64,7 +64,7 @@ final class AgentTeamTests: XCTestCase {
     }
 
     private func call(_ handler: TaskToolHandler, _ tool: String, _ body: [String: Any]) -> ToolReply {
-        return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body))
+        return handler.call(tool, body: jsonData(body))
     }
 
     private func team() throws -> (agents: CustomAgents, researcher: CustomAgent, writer: CustomAgent) {
@@ -129,7 +129,7 @@ final class AgentTeamTests: XCTestCase {
         XCTAssertTrue(inbox.messages.first?.1.hasPrefix("**Researcher finished:** Hotels") == true)
         XCTAssertFalse(hermes.requests.contains { content($0).hasPrefix("[Researcher finished") }, "no wake turn")
         _ = try link.message(chat: "42", text: "so?")
-        XCTAssertTrue(content(hermes.requests.last!).contains("Researcher finished the job you delegated"))
+        XCTAssertTrue(try content(XCTUnwrap(hermes.requests.last)).contains("Researcher finished the job you delegated"))
     }
 
     func testAnAgentCantDelegateToItselfAndDelegationsAreCapped() throws {

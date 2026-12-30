@@ -172,7 +172,7 @@ final class FakeRemoteGateway {
         lock.unlock()
         let echoHeaders = [("X-Hermes-Session-Id", sessionEcho), ("X-Hermes-Session-Key", sessionKey)]
         if !streaming {
-            let body = try! JSONSerialization.data(withJSONObject: ["id": run, "choices": [["message": ["role": "assistant", "content": " echo: \(text) "]]]])
+            let body = jsonData(["id": run, "choices": [["message": ["role": "assistant", "content": " echo: \(text) "]]]])
             writer.writeHead(status: 200, headers: [("Content-Type", "application/json")] + echoHeaders, contentLength: body.count)
             writer.write(body)
             return
@@ -195,7 +195,7 @@ final class FakeRemoteGateway {
             if slowStream > 0 {
                 Thread.sleep(forTimeInterval: slowStream)
             }
-            let chunk = try! JSONSerialization.data(withJSONObject: ["choices": [["delta": ["content": piece]]]])
+            let chunk = jsonData(["choices": [["delta": ["content": piece]]]])
             writer.write(Data("data: ".utf8) + chunk + Data("\n\n".utf8))
         }
         writer.write(Data("data: [DONE]\n\n".utf8))

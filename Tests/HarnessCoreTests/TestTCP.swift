@@ -41,7 +41,11 @@ enum TestTCP {
     }
 
     static func status(port: Int, path: String, token: String?) -> Int? {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(path)")!, timeoutInterval: 5)
+        guard let url = URL(string: "http://127.0.0.1:\(port)\(path)") else {
+            XCTFail("not a path: \(path)")
+            return nil
+        }
+        var request = URLRequest(url: url, timeoutInterval: 5)
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

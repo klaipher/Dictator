@@ -3,7 +3,7 @@ import XCTest
 
 final class ToolServicesTests: XCTestCase {
     private func post(_ proxy: ProxyServer, _ path: String, _ object: [String: Any]) -> [String: Any] {
-        let body = String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        let body = String(decoding: jsonData(object), as: UTF8.self)
         let response = exchange("POST \(path) HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
         return (try? JSONSerialization.jsonObject(with: Data(response.body.utf8))) as? [String: Any] ?? [:]
     }
@@ -278,8 +278,8 @@ final class ToolServicesTests: XCTestCase {
         agents.converse = { chat, prompt, _, _ in
             prompts.append(prompt)
             if chat == writer.chatKey {
-                let nested = handler.call("ask_agent", body: try! JSONSerialization.data(withJSONObject: ["agent": "Researcher", "message": "facts?", "from": "Writer"]))
-                let loop = handler.call("ask_agent", body: try! JSONSerialization.data(withJSONObject: ["agent": "Writer", "message": "again", "from": "Researcher"]))
+                let nested = handler.call("ask_agent", body: jsonData(["agent": "Researcher", "message": "facts?", "from": "Writer"]))
+                let loop = handler.call("ask_agent", body: jsonData(["agent": "Writer", "message": "again", "from": "Researcher"]))
                 return .success("draft using \(((nested.body["result"] as? [String: Any])?["reply"] as? String) ?? "-") / \(loop.body["error"] as? String ?? "-")")
             }
             return .success("the sky is blue")

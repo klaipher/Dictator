@@ -36,7 +36,7 @@ final class RequestContextTests: XCTestCase {
         if FileManager.default.fileExists(atPath: replay.path) {
             let cases = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: replay)) as? [String: [[String: Any]]])
             for name in cases.keys.sorted() {
-                let sizes = try cases[name]!.map { chat in
+                let sizes = try XCTUnwrap(cases[name]).map { chat in
                     var projected = chat
                     if name.hasSuffix("after") {
                         if let extra = projected.removeValue(forKey: "extra_body") as? [String: Any] {

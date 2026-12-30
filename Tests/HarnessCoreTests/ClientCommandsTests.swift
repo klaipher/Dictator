@@ -123,7 +123,7 @@ final class ClientCommandsTests: XCTestCase {
         var installed: [String] = []
         var hooks = ClientHooks(link: { nil })
         hooks.callTool = { service, tool, arguments in
-            proxy.tools.call(service: service, tool: tool, body: try! JSONSerialization.data(withJSONObject: arguments))?.body
+            proxy.tools.call(service: service, tool: tool, body: jsonData(arguments))?.body
         }
         hooks.installPlugin = { id in
             installed.append(id)
@@ -187,7 +187,7 @@ final class ClientCommandsTests: XCTestCase {
         var calls: [String] = []
         var hooks = ClientHooks(link: { nil })
         hooks.callTool = { service, tool, arguments in
-            let keys = arguments.keys.sorted().map { "\($0)=\(arguments[$0]!)" }.joined(separator: ",")
+            let keys = arguments.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
             calls.append("\(service)/\(tool) \(keys)")
             if tool == "telegram_permissions" {
                 return ["ok": true, "result": ["enabled": true, "fullAccess": false, "actions": ["read_messages": "allow", "send_message": "confirm", "list_chats": "allow"], "blockedChats": ["@spam"]]]

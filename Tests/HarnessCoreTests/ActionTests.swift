@@ -582,20 +582,17 @@ final class GuestFilesTests: XCTestCase {
 final class TelegramMCPServerTests: WidgetCompilerTestCase {
     private var listenFd: Int32 = -1
     private var port: UInt16 = 0
-    private var broker: ActionBroker!
-    private var proxy: ProxyServer!
-    private var scriptURL: URL!
-    private var executor: RecordingExecutor!
+    private let broker = ActionBroker(journal: Journal(url: nil), timeouts: ActionBroker.actions.mapValues { _ in 2 })
+    private lazy var macScripts = MacScriptBroker(permissions: { MacPermissions() }, executor: executor, journal: Journal(url: nil)) { [weak self] confirmation in
+        self?.macConfirmations.append(confirmation)
+        return false
+    }
+    private lazy var proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil, broker: broker, macScripts: macScripts)
+    private let scriptURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness_mcp_\(getpid()).py")
+    private let executor = RecordingExecutor()
     private var macConfirmations: [MacConfirmation] = []
 
     override func setUpWithError() throws {
-        broker = ActionBroker(journal: Journal(url: nil), timeouts: ActionBroker.actions.mapValues { _ in 2 })
-        executor = RecordingExecutor()
-        let macScripts = MacScriptBroker(permissions: { MacPermissions() }, executor: executor, journal: Journal(url: nil)) { [weak self] confirmation in
-            self?.macConfirmations.append(confirmation)
-            return false
-        }
-        proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil, broker: broker, macScripts: macScripts)
         listenFd = socket(AF_INET, SOCK_STREAM, 0)
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
@@ -612,7 +609,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         }
         port = UInt16(bigEndian: address.sin_port)
         let fd = listenFd
-        let proxy = proxy!
+        let proxy = proxy
         Thread.detachNewThread {
             while true {
                 let client = accept(fd, nil, nil)
@@ -620,7 +617,6 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
                 proxy.accept(fd: client)
             }
         }
-        scriptURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness_mcp_\(getpid()).py")
         try GuestFiles.harnessMCP.write(to: scriptURL, atomically: true, encoding: .utf8)
     }
 
@@ -829,7 +825,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         let lock = NSLock()
         var running = true
         let partner = DispatchSemaphore(value: 0)
-        let broker = self.broker!
+        let broker = self.broker
         Thread {
             while lock.withLock({ running }) {
                 guard let request = broker.next(wait: 0.2) else { continue }
@@ -867,7 +863,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         let lock = NSLock()
         var running = true
         var seen: [String] = []
-        let broker = self.broker!
+        let broker = self.broker
         Thread {
             while lock.withLock({ running }) {
                 guard let request = broker.next(wait: 0.2) else { continue }

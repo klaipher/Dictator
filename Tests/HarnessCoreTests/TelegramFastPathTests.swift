@@ -140,7 +140,7 @@ final class TelegramFastPathTests: XCTestCase {
                 return .failure("timed out")
             }
             let messages: [[String: Any]] = (71 ... 100).map { ["id": $0, "from": "Anna", "text": "message \($0)"] }
-            return .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Work"], "messages": messages]))
+            return .success(jsonData(["chat": ["id": 7, "title": "Work"], "messages": messages]))
         })
         guard case let .answered(reply) = outcome else {
             return XCTFail("\(outcome)")
@@ -151,19 +151,19 @@ final class TelegramFastPathTests: XCTestCase {
 
     func testTheFastPathStepsAsideWhenTelegramPicksAnotherChatOrSearchFindsNothing() {
         let otherChat = TelegramFastPath.run(.lastMessages(chat: "Dima", count: 5), call: { _, _ in
-            .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Dmitry's Public Channel"], "messages": [["id": 1, "text": "hi"]]]))
+            .success(jsonData(["chat": ["id": 7, "title": "Dmitry's Public Channel"], "messages": [["id": 1, "text": "hi"]]]))
         })
         guard case .declined = otherChat else {
             return XCTFail("a chat whose title doesn't match the name goes to the agent: \(otherChat)")
         }
         let byUsername = TelegramFastPath.run(.lastMessages(chat: "@dima", count: 1), call: { _, _ in
-            .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Dmitry", "username": "@dima"], "messages": [["id": 1, "text": "hi"]]]))
+            .success(jsonData(["chat": ["id": 7, "title": "Dmitry", "username": "@dima"], "messages": [["id": 1, "text": "hi"]]]))
         })
         guard case .answered = byUsername else {
             return XCTFail("a username names the chat exactly: \(byUsername)")
         }
         let nothing = TelegramFastPath.run(.search(query: "invoice", chat: nil), call: { _, _ in
-            .success(try! JSONSerialization.data(withJSONObject: ["results": []]))
+            .success(jsonData(["results": []]))
         })
         guard case .declined = nothing else {
             return XCTFail("an empty search goes to the agent, which can try other words: \(nothing)")
@@ -296,8 +296,8 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertNil((try JSONSerialization.jsonObject(with: answered.body) as? [String: Any])?["direct"])
     }
 
-    func testFilteredReadsUseTelegramsOwnFilters() {
-        let zone = TimeZone(identifier: "UTC")!
+    func testFilteredReadsUseTelegramsOwnFilters() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         func message(_ id: Int, _ date: String) -> [String: Any] {
             ["id": id, "date": date, "from": "Anna", "text": "message \(id)"]
         }
@@ -305,7 +305,7 @@ final class TelegramFastPathTests: XCTestCase {
         var asked: [[String: Any]] = []
         let unread = TelegramFastPath.run(.unreadIn(chat: "Work"), call: { action, params in
             asked.append(params)
-            return .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Work", "unread": 2], "messages": page]))
+            return .success(jsonData(["chat": ["id": 7, "title": "Work", "unread": 2], "messages": page]))
         }, timeZone: zone)
         guard case let .answered(reply) = unread else {
             return XCTFail("\(unread)")
@@ -314,7 +314,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(asked.count, 1, "unread that fits the first page needs one call")
 
         let none = TelegramFastPath.run(.unreadIn(chat: "Work"), call: { _, _ in
-            .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Work"], "messages": page]))
+            .success(jsonData(["chat": ["id": 7, "title": "Work"], "messages": page]))
         }, timeZone: zone)
         guard case let .answered(empty) = none else {
             return XCTFail("\(none)")
@@ -326,7 +326,7 @@ final class TelegramFastPathTests: XCTestCase {
             if dayParams.isEmpty {
                 dayParams = params
             }
-            return .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Work"], "messages": Array(page.prefix(3))]))
+            return .success(jsonData(["chat": ["id": 7, "title": "Work"], "messages": Array(page.prefix(3))]))
         }, timeZone: zone)
         guard case let .answered(dayReply) = day else {
             return XCTFail("\(day)")
@@ -337,7 +337,7 @@ final class TelegramFastPathTests: XCTestCase {
         var searchParams: [String: Any] = [:]
         let links = TelegramFastPath.run(.media(chat: "Work", type: "link", count: 20), call: { _, params in
             searchParams = params
-            return .success(try! JSONSerialization.data(withJSONObject: ["results": [message(4, "2026-03-11T08:00:00Z").merging(["chat": ["id": 7, "title": "Work"]]) { $1 }]]))
+            return .success(jsonData(["results": [message(4, "2026-03-11T08:00:00Z").merging(["chat": ["id": 7, "title": "Work"]]) { $1 }]]))
         }, timeZone: zone)
         guard case let .answered(linksReply) = links else {
             return XCTFail("\(links)")
@@ -345,7 +345,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(searchParams["type"] as? String, "link")
         XCTAssertEqual(searchParams["query"] as? String, "")
         XCTAssertTrue(linksReply.text.contains("links") && linksReply.text.contains("message 4"))
-        let nobody = TelegramFastPath.run(.sentBy(sender: "Ben Miller", chat: "Work", count: 20), call: { _, _ in .success(try! JSONSerialization.data(withJSONObject: ["results": []])) }, timeZone: zone)
+        let nobody = TelegramFastPath.run(.sentBy(sender: "Ben Miller", chat: "Work", count: 20), call: { _, _ in .success(jsonData(["results": []])) }, timeZone: zone)
         guard case .declined = nobody else {
             return XCTFail("nothing found goes to the agent: \(nobody)")
         }
@@ -508,13 +508,13 @@ final class TelegramFastPathTests: XCTestCase {
                 let messages: [[String: Any]] = ids.map { id in
                     ["id": id, "date": ISO8601DateFormatter().string(from: base.addingTimeInterval(Double(id) * 60)), "from": id % 2 == 0 ? "Anna" : "Ben", "outgoing": id % 5 == 0, "text": "message \(id)"]
                 }
-                return .success(try! JSONSerialization.data(withJSONObject: ["chat": ["id": 7, "title": "Work", "type": "group"], "messages": messages, "note": ""]))
+                return .success(jsonData(["chat": ["id": 7, "title": "Work", "type": "group"], "messages": messages, "note": ""]))
             case "list_chats":
-                return .success(try! JSONSerialization.data(withJSONObject: [["id": 7, "title": "Work", "type": "group"]]))
+                return .success(jsonData([["id": 7, "title": "Work", "type": "group"]]))
             case "list_contacts":
-                return .success(try! JSONSerialization.data(withJSONObject: ["contacts": [["id": 8, "title": "Anna Petrova", "type": "user"]], "total": 1]))
+                return .success(jsonData(["contacts": [["id": 8, "title": "Anna Petrova", "type": "user"]], "total": 1]))
             case "unread_chats":
-                return .success(try! JSONSerialization.data(withJSONObject: ["chats": [["id": 7, "title": "Work", "unread": 2, "messages": [["id": 9, "date": "2026-11-08T10:00:00Z", "from": "Anna", "outgoing": false, "text": "lunch?"]]]], "note": ""]))
+                return .success(jsonData(["chats": [["id": 7, "title": "Work", "unread": 2, "messages": [["id": 9, "date": "2026-11-08T10:00:00Z", "from": "Anna", "outgoing": false, "text": "lunch?"]]]], "note": ""]))
             default:
                 return .failure("unknown action")
             }
@@ -556,7 +556,7 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertTrue(reply.contains("the last 100 messages"), reply)
         XCTAssertEqual(reply.components(separatedBy: "message ").count - 1, 100, "Telegram gives at most 30 per read; Dictator pages to the 100 asked for")
         XCTAssertTrue(reply.contains("message 151") && reply.contains("message 250") && !reply.contains("message 150:"))
-        XCTAssertLessThan(reply.range(of: "message 151")!.lowerBound, reply.range(of: "message 250")!.lowerBound, "oldest first, like the chat")
+        XCTAssertLessThan(try XCTUnwrap(reply.range(of: "message 151")).lowerBound, try XCTUnwrap(reply.range(of: "message 250")).lowerBound, "oldest first, like the chat")
         XCTAssertTrue(reply.contains("Read straight from Telegram"))
         let reads = calls().filter { $0["action"] as? String == "read_messages" }
         XCTAssertEqual(reads.count, 4)

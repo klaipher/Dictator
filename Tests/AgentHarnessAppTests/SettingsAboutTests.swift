@@ -9,7 +9,7 @@ final class SettingsAboutTests: XCTestCase {
         try SettingsPagesTests.prepareAssets()
     }
 
-    private let now = ISO8601DateFormatter().date(from: "2026-11-12T16:00:00Z")!
+    private let now = Date(timeIntervalSince1970: 1_794_499_200) // 2026-11-12T16:00:00Z
 
     func testAPublishedBuildShowsItsNumberAndCommit() {
         let info = DictatorBuildInfo(info: ["CFBundleShortVersionString": "1.0", "CFBundleVersion": "4108", "DictatorCommit": "6f6d8eb9b", "DictatorBuilt": "2026-11-12T15:45:00Z", "DictatorConfiguration": "release"])

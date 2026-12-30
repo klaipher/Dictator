@@ -37,7 +37,7 @@ final class InjectionGuardTestsContract: XCTestCase {
                     lock.withLock { jobs.append(job) }
                     var reply = work(job)
                     reply["id"] = job["id"]
-                    let body = String(decoding: try! JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
+                    let body = String(decoding: jsonData(reply), as: UTF8.self)
                     _ = exchange("POST /harness/guardian/result HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: { self.proxy.serve(fd: $0, privileged: true) })
                 }
                 done.signal()
@@ -63,7 +63,7 @@ final class InjectionGuardTestsContract: XCTestCase {
             guard (try? process.run()) != nil else {
                 return ["ok": false, "error": "python didn't start"]
             }
-            input.fileHandleForWriting.write(try! JSONSerialization.data(withJSONObject: job))
+            input.fileHandleForWriting.write(jsonData(job))
             attempt("close a file") { try input.fileHandleForWriting.close() }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()

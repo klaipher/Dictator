@@ -2,12 +2,11 @@ import XCTest
 @testable import HarnessCore
 
 final class BootstrapReuseTests: XCTestCase {
-    private var root: URL!
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("bootstrap-\(UUID().uuidString)", isDirectory: true)
     private var home: URL { root.appendingPathComponent("home", isDirectory: true) }
     private var calls: URL { root.appendingPathComponent("hermes.calls") }
 
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("bootstrap-\(UUID().uuidString)", isDirectory: true)
         let bin = root.appendingPathComponent("bin", isDirectory: true)
         for folder in [bin, home.appendingPathComponent(".local/bin"), home.appendingPathComponent(".hermes")] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

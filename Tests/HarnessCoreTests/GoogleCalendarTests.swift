@@ -21,7 +21,7 @@ final class GoogleCalendarTests: XCTestCase {
         var onConfirm: (() -> Void)?
 
         static func json(_ object: [String: Any], status: Int = 200) -> (Int, Data) {
-            (status, try! JSONSerialization.data(withJSONObject: object))
+            (status, jsonData(object))
         }
 
         lazy var account = GoogleAccount(service: "googlecalendar", title: "Google Calendar", scopes: GoogleCalendarAPI.scopes, client: {
@@ -61,7 +61,7 @@ final class GoogleCalendarTests: XCTestCase {
         }()
 
         func call(_ service: String, _ tool: String, _ input: [String: Any] = [:]) -> [String: Any] {
-            let body = try! JSONSerialization.data(withJSONObject: input)
+            let body = jsonData(input)
             return proxy.tools.call(service: service, tool: tool, body: body)?.body ?? [:]
         }
 
@@ -104,10 +104,15 @@ final class GoogleCalendarTests: XCTestCase {
             XCTAssertEqual(query["access_type"], "offline")
             XCTAssertEqual(query["code_challenge_method"], "S256")
             XCTAssertEqual(query["login_hint"], "user@example.org")
-            var callback = URLComponents(string: query["redirect_uri"]!)!
+            guard var callback = URLComponents(string: query["redirect_uri"] ?? "") else {
+                return XCTFail("no redirect address in \(url)")
+            }
             XCTAssertEqual(callback.host, "127.0.0.1")
             callback.queryItems = [URLQueryItem(name: "state", value: query["state"]), URLQueryItem(name: "code", value: "browser-code")]
-            URLSession.shared.dataTask(with: callback.url!) { data, _, error in
+            guard let answer = callback.url else {
+                return XCTFail("no address in \(callback)")
+            }
+            URLSession.shared.dataTask(with: answer) { data, _, error in
                 XCTAssertNil(error)
                 XCTAssertTrue(String(decoding: data ?? Data(), as: UTF8.self).contains("Google Calendar"))
                 browser.fulfill()
@@ -125,8 +130,9 @@ final class GoogleCalendarTests: XCTestCase {
 
     func testCancelStateMismatchPartialConsentAndNetworkNeverConnect() throws {
         let f = Fixture()
-        var flow: GoogleSignIn!
-        flow = GoogleSignIn(account: f.account) { _ in flow.cancel() }
+        var started: GoogleSignIn?
+        let flow = GoogleSignIn(account: f.account) { _ in started?.cancel() }
+        started = flow
         XCTAssertThrowsError(try flow.run(timeout: 1).get()) { XCTAssertTrue(String(describing: $0).contains("cancelled")) }
         let authorization = try f.account.beginSignIn(redirectURI: "http://127.0.0.1:1/callback").get()
         XCTAssertThrowsError(try f.account.completeSignIn(authorization, callback: ["state": "wrong", "code": "x"]).get())
@@ -182,7 +188,7 @@ final class GoogleCalendarTests: XCTestCase {
         let range = ["calendar_id": "work/calendar#1", "start": start, "end": end]
         f.apiReply = { request in
             XCTAssertEqual(request.url?.host, "www.googleapis.com")
-            XCTAssertTrue(request.url!.absoluteString.contains("/calendars/work%2Fcalendar%231/events"))
+            XCTAssertTrue(try XCTUnwrap(request.url).absoluteString.contains("/calendars/work%2Fcalendar%231/events"))
             return request.httpMethod == "DELETE" ? (204, Data()) : Fixture.json(["id": "event1"])
         }
         XCTAssertEqual(f.eventTool("calendar_list_events", range)["ok"] as? Bool, true)
@@ -203,7 +209,7 @@ final class GoogleCalendarTests: XCTestCase {
         XCTAssertEqual(f.eventTool("calendar_update_event", update)["ok"] as? Bool, true)
         request = try XCTUnwrap(f.requests.last)
         XCTAssertEqual(request.httpMethod, "PATCH")
-        XCTAssertTrue(request.url!.path.hasSuffix("/events/event1"))
+        XCTAssertTrue(try XCTUnwrap(request.url).path.hasSuffix("/events/event1"))
         XCTAssertEqual(try JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: String], ["description": ""])
         XCTAssertEqual((f.eventTool("calendar_delete_event", update)["result"] as? [String: Bool])?["deleted"], true)
         XCTAssertEqual(f.requests.last?.httpMethod, "DELETE")
@@ -299,7 +305,7 @@ final class GoogleCalendarTests: XCTestCase {
         XCTAssertEqual(f.exchanges.last?["refresh_token"], "refresh")
         var headers: [String] = []
         f.apiReply = { request in
-            headers.append(request.value(forHTTPHeaderField: "Authorization")!)
+            headers.append(request.value(forHTTPHeaderField: "Authorization") ?? "")
             return Fixture.json([:], status: headers.count == 1 ? 401 : 200)
         }
         f.tokenReply = Fixture.json(["access_token": "newer", "expires_in": 3600])

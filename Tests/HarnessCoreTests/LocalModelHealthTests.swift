@@ -2,21 +2,28 @@ import XCTest
 @testable import HarnessCore
 
 final class LocalModelHealthTests: XCTestCase {
-    private let lmStudio = LLMProviders.provider(id: "lmstudio")!
-    private let ollama = LLMProviders.provider(id: "ollama")!
-
-    private func json(_ object: Any) -> Data {
-        return try! JSONSerialization.data(withJSONObject: object)
+    private var lmStudio: LLMProvider {
+        get throws { try XCTUnwrap(LLMProviders.provider(id: "lmstudio")) }
+    }
+    private var ollama: LLMProvider {
+        get throws { try XCTUnwrap(LLMProviders.provider(id: "ollama")) }
     }
 
-    func testARefusedOrSilentServerIsNotRunning() {
+    private func json(_ object: Any) -> Data {
+        return jsonData(object)
+    }
+
+    func testARefusedOrSilentServerIsNotRunning() throws {
+        let lmStudio = try self.lmStudio
         let health = LocalModelHealth.classify(provider: lmStudio, baseURL: "http://127.0.0.1:1235/v1", model: "qwen3", response: nil)
         XCTAssertEqual(health.kind, .notRunning)
         XCTAssertFalse(health.reachable)
         XCTAssertEqual(health.message, "LM Studio isn't running at http://127.0.0.1:1235/v1. Start it and try again.")
     }
 
-    func testARunningServerWithoutAModelSaysSo() {
+    func testARunningServerWithoutAModelSaysSo() throws {
+        let lmStudio = try self.lmStudio
+        let ollama = try self.ollama
         let empty = LocalModelHealth.classify(provider: lmStudio, baseURL: lmStudio.baseURL, model: "", response: (200, json(["object": "list", "data": []])))
         XCTAssertEqual(empty.kind, .noModel)
         XCTAssertEqual(empty.message, "LM Studio has no models loaded. Download one, then try again.")
@@ -27,7 +34,9 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertTrue(pulled.message?.contains("ollama pull") ?? false)
     }
 
-    func testTheChosenModelMustBeThere() {
+    func testTheChosenModelMustBeThere() throws {
+        let lmStudio = try self.lmStudio
+        let ollama = try self.ollama
         let tags = json(["models": [["name": "qwen3:latest", "model": "qwen3:latest"]]])
         XCTAssertEqual(LocalModelHealth.classify(provider: ollama, baseURL: ollama.baseURL, model: "qwen3", response: (200, tags)).kind, .ok, "Ollama's /api/tags names match without the tag")
         let openAI = json(["data": [["id": "qwen/qwen3-8b"], ["id": "openai/gpt-oss-20b"]]])
@@ -38,7 +47,9 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertEqual(LocalModelHealth.classify(provider: lmStudio, baseURL: lmStudio.baseURL, model: "", response: (500, Data())).kind, .notRunning)
     }
 
-    func testLMStudioIsFoundOnItsOtherPort() {
+    func testLMStudioIsFoundOnItsOtherPort() throws {
+        let lmStudio = try self.lmStudio
+        let ollama = try self.ollama
         XCTAssertEqual(LocalModelHealth.alternates(provider: lmStudio, baseURL: "http://127.0.0.1:1235/v1"), ["http://127.0.0.1:1234/v1"])
         XCTAssertEqual(LocalModelHealth.alternates(provider: lmStudio, baseURL: "http://127.0.0.1:1234/v1"), ["http://127.0.0.1:1235/v1"])
         XCTAssertEqual(LocalModelHealth.alternates(provider: lmStudio, baseURL: "http://127.0.0.1:8080/v1"), [], "a port the user picked isn't second-guessed")
@@ -49,25 +60,26 @@ final class LocalModelHealthTests: XCTestCase {
             asked.append(request.url?.absoluteString ?? "")
             return request.url?.port == 1234 ? (200, self.json(["data": [["id": "qwen/qwen3-8b"]]])) : nil
         }
-        let monitor = LocalModelMonitor(fetch: fetch) { (self.lmStudio, "http://127.0.0.1:1235/v1", "qwen/qwen3-8b", LLMProvider.localKey) }
+        let monitor = LocalModelMonitor(fetch: fetch) { (lmStudio, "http://127.0.0.1:1235/v1", "qwen/qwen3-8b", LLMProvider.localKey) }
         let health = monitor.check()
         XCTAssertEqual(health?.kind, .otherAddress)
         XCTAssertEqual(health?.suggestedBaseURL, "http://127.0.0.1:1234/v1")
         XCTAssertEqual(health?.message, "LM Studio is answering at http://127.0.0.1:1234/v1, not :1235.")
         XCTAssertEqual(asked, ["http://127.0.0.1:1235/v1/models", "http://127.0.0.1:1234/v1/models"])
 
-        let nowhere = LocalModelMonitor(fetch: { _ in nil }) { (self.lmStudio, "http://127.0.0.1:1235/v1", "", LLMProvider.localKey) }
+        let nowhere = LocalModelMonitor(fetch: { _ in nil }) { (lmStudio, "http://127.0.0.1:1235/v1", "", LLMProvider.localKey) }
         XCTAssertEqual(nowhere.check()?.kind, .notRunning)
     }
 
-    func testTheMonitorCachesAndSaysWhenTheModelIsBack() {
+    func testTheMonitorCachesAndSaysWhenTheModelIsBack() throws {
+        let ollama = try self.ollama
         var running = false
         var probes = 0
         var clock = Date(timeIntervalSince1970: 1_800_000_000)
         let monitor = LocalModelMonitor(fetch: { _ in
             probes += 1
             return running ? (200, self.json(["data": [["id": "qwen3"]]])) : nil
-        }, now: { clock }) { (self.ollama, self.ollama.baseURL, "qwen3", LLMProvider.localKey) }
+        }, now: { clock }) { (ollama, ollama.baseURL, "qwen3", LLMProvider.localKey) }
         var recovered = 0
         monitor.onRecovered = { recovered += 1 }
         XCTAssertEqual(monitor.check()?.kind, .notRunning)
@@ -81,7 +93,8 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertEqual(recovered, 1, "only the change back to running counts")
     }
 
-    func testOnlyLocalProvidersAreWatchedAndTheStatusFieldIsSmall() {
+    func testOnlyLocalProvidersAreWatchedAndTheStatusFieldIsSmall() throws {
+        let lmStudio = try self.lmStudio
         XCTAssertTrue(LocalModelMonitor.watches(provider: lmStudio, baseURL: lmStudio.baseURL))
         XCTAssertFalse(LocalModelMonitor.watches(provider: LLMProviders.provider(id: "openrouter"), baseURL: "https://openrouter.ai/api/v1"))
         let custom = LLMProviders.custom(CustomLLMEndpoint(id: "custom-1", name: "vLLM", baseURL: "http://192.168.1.20:8000/v1", model: "m", hasKey: false))
@@ -93,7 +106,8 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertEqual(health.json["problem"] as? String, health.message)
     }
 
-    func testAMessageForAModelThatIsDownWaitsInsteadOfHanging() {
+    func testAMessageForAModelThatIsDownWaitsInsteadOfHanging() throws {
+        let lmStudio = try self.lmStudio
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
@@ -161,7 +175,8 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertTrue(LocalModelHealth.classify(provider: openWebUI, baseURL: openWebUI.baseURL, model: "deepseek-v4.1-flash-free", response: (200, openWebUIModels)).gateway)
     }
 
-    func testAGatewaySaysWhatItOffersInsteadOfLoadIt() {
+    func testAGatewaySaysWhatItOffersInsteadOfLoadIt() throws {
+        let lmStudio = try self.lmStudio
         let missing = LocalModelHealth.classify(provider: openWebUI, baseURL: openWebUI.baseURL, model: "deepseek-v4.2-flash", response: (200, openWebUIModels))
         XCTAssertEqual(missing.kind, .modelMissing)
         XCTAssertTrue(missing.gateway)
@@ -178,7 +193,8 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertTrue(empty.message?.contains("for this API key") ?? false)
     }
 
-    func testAWebPageInsteadOfTheAPIIsAWrongAddress() {
+    func testAWebPageInsteadOfTheAPIIsAWrongAddress() throws {
+        let lmStudio = try self.lmStudio
         let html = Data("<!doctype html><html><head><title>Open WebUI</title></head><body></body></html>".utf8)
         let health = LocalModelHealth.classify(provider: openWebUI, baseURL: "http://192.168.1.20:3000", model: "m", response: (200, html))
         XCTAssertEqual(health.kind, .badAddress)
@@ -220,14 +236,15 @@ final class LocalModelHealthTests: XCTestCase {
         XCTAssertTrue(monitor.check()?.message?.contains("refused this API key") ?? false)
     }
 
-    func testLocalServersNeverGetACompletionProbe() {
+    func testLocalServersNeverGetACompletionProbe() throws {
+        let lmStudio = try self.lmStudio
         var completions = 0
         let monitor = LocalModelMonitor(fetch: { request in
             if request.url?.path.hasSuffix("/chat/completions") == true {
                 completions += 1
             }
             return (200, self.json(["data": [["id": "qwen/qwen3-8b"]]]))
-        }) { (self.lmStudio, self.lmStudio.baseURL, "llama-3.3-70b", LLMProvider.localKey) }
+        }) { (lmStudio, lmStudio.baseURL, "llama-3.3-70b", LLMProvider.localKey) }
         XCTAssertEqual(monitor.check()?.kind, .modelMissing)
         XCTAssertEqual(completions, 0)
     }

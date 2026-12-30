@@ -19,7 +19,10 @@ final class FlakyDownloadProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
             return
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: FlakyDownloadProtocol.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "\(FlakyDownloadProtocol.body.count)"])!
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: FlakyDownloadProtocol.status, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "\(FlakyDownloadProtocol.body.count)"]) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: FlakyDownloadProtocol.body)
         client?.urlProtocolDidFinishLoading(self)
@@ -29,9 +32,8 @@ final class FlakyDownloadProtocol: URLProtocol {
 }
 
 final class ImageDownloadTests: XCTestCase {
-    private var root: URL!
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         FlakyDownloadProtocol.requests = 0
         FlakyDownloadProtocol.status = 200

@@ -7,16 +7,16 @@ final class DictationLiveTextTests: XCTestCase {
     let loud = DictationClipStats(samples: 16_000, loudestDBFS: -20)
     let plan = DictationEnginePlan(choice: .automatic, primary: .dictationTranscriber, locale: "en-GB", fallback: .whisper, locales: ["en-GB", "ru-RU"])
 
-    func recording() -> (DictationSessionMachine, UInt64) {
+    func recording() throws -> (DictationSessionMachine, UInt64) {
         var machine = DictationSessionMachine(options: DictationSessionOptions(warm: true, sounds: false), plan: plan)
         _ = machine.handle(.gesture(.start, at: t0))
-        let id = machine.capture!.id
+        let id = try XCTUnwrap(machine.capture).id
         _ = machine.handle(.timer(.intentional, session: id, at: t0 + 300 * ms))
         return (machine, id)
     }
 
-    func testTranscriptUpdatesFlowWhileRecordingAndTranscribing() {
-        var (machine, id) = recording()
+    func testTranscriptUpdatesFlowWhileRecordingAndTranscribing() throws {
+        var (machine, id) = try recording()
         let update = DictationTranscriptUpdate(committed: "Hello", volatile: "there", language: "en")
         XCTAssertEqual(machine.handle(.transcript(session: id, update: update)), [.transcript(session: id, update: update)])
         XCTAssertEqual(machine.handle(.transcript(session: id + 1, update: update)), [])
@@ -29,11 +29,11 @@ final class DictationLiveTextTests: XCTestCase {
         XCTAssertEqual(machine.handle(.transcript(session: id, update: update)), [])
     }
 
-    func testTranscriptUpdatesStopAfterCancelAndAfterAWhisperRetry() {
-        var (machine, id) = recording()
+    func testTranscriptUpdatesStopAfterCancelAndAfterAWhisperRetry() throws {
+        var (machine, id) = try recording()
         _ = machine.handle(.gesture(.cancel, at: t0 + DictationClock.second))
         XCTAssertEqual(machine.handle(.transcript(session: id, update: DictationTranscriptUpdate(committed: "late"))), [])
-        var (retrying, job) = recording()
+        var (retrying, job) = try recording()
         _ = retrying.handle(.gesture(.finish, at: t0 + 2 * DictationClock.second))
         _ = retrying.handle(.captured(session: job, clip: loud))
         XCTAssertEqual(retrying.handle(.recognized(job: job, engine: .dictationTranscriber, result: .failure(.failed("boom")))), [.rerun(job: job, engine: .whisper)])

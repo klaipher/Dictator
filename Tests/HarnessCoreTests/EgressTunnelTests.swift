@@ -252,16 +252,16 @@ final class EgressTunnelTests: XCTestCase {
 
     func testNamesMustResolveToPublicAddressesLikeTheGuestRelayRequires() {
         for address in ["10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "100.64.0.1", "169.254.1.1", "127.0.0.1", "0.1.2.3", "198.18.0.1", "192.0.2.1", "224.0.0.1", "255.255.255.255"] {
-            XCTAssertFalse(EgressTunnel.isPublicAddress(.ipv4(IPv4Address(address)!)), address)
+            XCTAssertFalse(try EgressTunnel.isPublicAddress(.ipv4(XCTUnwrap(IPv4Address(address)))), address)
         }
         for address in ["fc00::1", "fd12::1", "fe80::1", "::1", "::", "ff02::1", "2001:db8::1", "::ffff:10.0.0.1"] {
-            XCTAssertFalse(EgressTunnel.isPublicAddress(.ipv6(IPv6Address(address)!)), address)
+            XCTAssertFalse(try EgressTunnel.isPublicAddress(.ipv6(XCTUnwrap(IPv6Address(address)))), address)
         }
         for address in ["93.184.216.34", "142.250.74.10", "172.32.0.1", "100.128.0.1", "8.8.8.8"] {
-            XCTAssertTrue(EgressTunnel.isPublicAddress(.ipv4(IPv4Address(address)!)), address)
+            XCTAssertTrue(try EgressTunnel.isPublicAddress(.ipv4(XCTUnwrap(IPv4Address(address)))), address)
         }
         for address in ["2606:2800:220:1:248:1893:25c8:1946", "2a00:1450:4001:80b::200a", "::ffff:93.184.216.34"] {
-            XCTAssertTrue(EgressTunnel.isPublicAddress(.ipv6(IPv6Address(address)!)), address)
+            XCTAssertTrue(try EgressTunnel.isPublicAddress(.ipv6(XCTUnwrap(IPv6Address(address)))), address)
         }
         XCTAssertTrue(EgressTunnel.isAddressLiteral("10.0.0.1"))
         XCTAssertFalse(EgressTunnel.isAddressLiteral("example.org"))

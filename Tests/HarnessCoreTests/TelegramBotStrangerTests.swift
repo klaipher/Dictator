@@ -7,25 +7,19 @@ final class TelegramBotStrangerTests: XCTestCase {
     let group: Int64 = -1_001_234_567_890
     let stranger: Int64 = 7
     static let setupMethods: Set<String> = ["getMe", "getUpdates", "getWebhookInfo", "setMyCommands"]
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
-    var journalURL: URL!
-    var journal: Journal!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-stranger-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: journal, backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1, albumWait: 0.3)
+    lazy var journalURL = root.appendingPathComponent("journal.log")
+    lazy var journal = Journal(url: journalURL)
     let lock = NSLock()
     var work: [String] = []
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-stranger-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         secrets.storedToken = token
-        journalURL = root.appendingPathComponent("journal.log")
-        journal = Journal(url: journalURL)
         work = []
-        runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: journal, backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1, albumWait: 0.3)
         runner.ask = { [weak self] request, _ in
             self?.note("ask: \(request.text)")
             return .success("answer")
@@ -53,7 +47,7 @@ final class TelegramBotStrangerTests: XCTestCase {
 
     override func tearDown() {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func waitFor(_ timeout: TimeInterval = 5, _ check: () -> Bool) -> Bool {
@@ -170,7 +164,7 @@ final class TelegramBotStrangerTests: XCTestCase {
             EphemeralUpdates.guest(base + 46, from: user, text: "@dictator_test_bot hi", chat: user, extra: ["chat": ["id": user, "type": "private", "first_name": "Eve"]]),
         ]
         var anonymous = EphemeralUpdates.command(base + 47, text: "/ask the owner's address", from: 42)
-        var message = anonymous["message"] as! [String: Any]
+        var message = try XCTUnwrap(anonymous["message"] as? [String: Any])
         message["sender_chat"] = place
         anonymous["message"] = message
         updates.append(anonymous)
@@ -284,16 +278,16 @@ final class TelegramBotStrangerTests: XCTestCase {
         XCTAssertEqual(secrets.storedOwner?.userId, 42, "the shown code still pairs")
     }
 
-    func testABusinessBotOrAnAwayMessageNeverSpeaksForTheOwner() {
+    func testABusinessBotOrAnAwayMessageNeverSpeaksForTheOwner() throws {
         pairOwner()
         start()
         let businessBot: [String: Any] = ["id": 555, "is_bot": true, "first_name": "Shop helper", "username": "shop_helper_bot"]
         var command = EphemeralUpdates.command(3, text: "/ask read my mail", from: 42)
-        var message = command["message"] as! [String: Any]
+        var message = try XCTUnwrap(command["message"] as? [String: Any])
         message["sender_business_bot"] = businessBot
         command["message"] = message
         var away = EphemeralUpdates.command(4, text: "/tldr", from: 42, ephemeral: 78)
-        message = away["message"] as! [String: Any]
+        message = try XCTUnwrap(away["message"] as? [String: Any])
         message["is_from_offline"] = true
         away["message"] = message
         deliver([
@@ -587,7 +581,7 @@ final class TelegramBotStrangerRulesTests: XCTestCase {
         XCTAssertEqual(codes.count, 20)
     }
 
-    func testBusinessBotAndAwayMessagesAreNeverAPersonsOwn() {
+    func testBusinessBotAndAwayMessagesAreNeverAPersonsOwn() throws {
         let owner = TelegramBotOwner(userId: 42, chatId: 42, name: "Mike", paired: Date())
         let now = Date()
         let businessBot: [String: Any] = ["id": 555, "is_bot": true, "first_name": "Shop helper"]
@@ -596,7 +590,7 @@ final class TelegramBotStrangerRulesTests: XCTestCase {
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(3, text: "/pair ABCDEFGH", extra: ["sender_business_bot": businessBot]), owner: nil, now: now), .ignore("a business bot's or away message"), "a business bot can't pair either")
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(4, text: "hi", extra: ["is_from_offline": false]), owner: owner, now: now), .owner(text: "hi"))
         var command = EphemeralUpdates.command(5, text: "/ask hi", from: 42)
-        var message = command["message"] as! [String: Any]
+        var message = try XCTUnwrap(command["message"] as? [String: Any])
         message["sender_business_bot"] = businessBot
         command["message"] = message
         XCTAssertEqual(TelegramBotInbox.classify(command, owner: owner, now: now), .ignore("an ephemeral message that isn't from a person"))

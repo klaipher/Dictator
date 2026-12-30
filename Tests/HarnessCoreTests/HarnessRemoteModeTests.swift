@@ -2,14 +2,12 @@ import XCTest
 @testable import HarnessCore
 
 final class HarnessRemoteModeTests: XCTestCase {
-    private var root: URL!
-    private var paths: HarnessPaths!
-    private var harness: Harness!
-    private var gateway: FakeRemoteGateway!
+    private let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hrem-\(UUID().uuidString.prefix(6))", isDirectory: true)
+    private lazy var paths = HarnessPaths(root: root)
+    private var harness: Harness?
+    private var gateway: FakeRemoteGateway?
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hrem-\(UUID().uuidString.prefix(6))", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        paths = HarnessPaths(root: root)
         gateway = try FakeRemoteGateway()
     }
 
@@ -18,14 +16,14 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness = nil
         gateway?.stop()
         gateway = nil
-        paths = nil
         FileManager.default.removeIfPresent(at: root)
-        root = nil
     }
 
     func testRemoteBootReachesTheGatewayAndReportsReady() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         let stored = RemoteProxyAuthTests.memoryCredentials()
         harness.remoteCredentials = stored.credentials
@@ -33,9 +31,9 @@ final class HarnessRemoteModeTests: XCTestCase {
         harness.run(fresh: false) { result in
             outcome = result
         }
-        XCTAssertTrue(waitFor(30) { self.harness.phase == .ready }, "the remote boot reaches /health and reports ready, got \(self.harness.phase) detail \(self.harness.statusJSON()["detail"] as? String ?? "")")
+        XCTAssertTrue(waitFor(30) { harness.phase == .ready }, "the remote boot reaches /health and reports ready, got \(harness.phase) detail \(harness.statusJSON()["detail"] as? String ?? "")")
         XCTAssertTrue(harness.currentLink?.isReady == true)
-        XCTAssertTrue(waitFor(5) { !self.gateway.requests.isEmpty })
+        XCTAssertTrue(waitFor(5) { !gateway.requests.isEmpty })
         let health = try XCTUnwrap(gateway.requests.first { $0.path == AgentLink.authenticatedHealthPath && $0.method == "GET" })
         XCTAssertEqual(health.header("Authorization"), "Bearer \(try XCTUnwrap(stored.values[RemoteCredentials.agentKeyAccount]))", "the stable remote agent key rides on the probes")
         XCTAssertEqual(harness.statusJSON()["phase"] as? String, HarnessPhase.ready.rawValue)
@@ -45,7 +43,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         XCTAssertNil(harness.machine, "no VM is ever created in remote mode")
         XCTAssertTrue(harness.isRunning, "the app sees a remote session as running, so Start is off and Quit stops it")
         harness.stop()
-        XCTAssertTrue(waitFor(5) { self.harness.phase == .stopped && self.harness.remoteListener == nil && self.harness.currentLink == nil }, "stop() tears the link and the listener down without touching a VM")
+        XCTAssertTrue(waitFor(5) { harness.phase == .stopped && harness.remoteListener == nil && harness.currentLink == nil }, "stop() tears the link and the listener down without touching a VM")
         XCTAssertFalse(harness.isRunning)
         if case .success = try XCTUnwrap(outcome, "the run() completion fires when the remote session is torn down") {} else {
             XCTFail("expected a successful stop")
@@ -53,6 +51,7 @@ final class HarnessRemoteModeTests: XCTestCase {
     }
 
     func testAStaleTunnelIsKilledAndEachLaunchListensOnItsOwnSocket() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
         let stale = Process()
         stale.executableURL = URL(fileURLWithPath: SSHPath.openSSH)
@@ -63,45 +62,49 @@ final class HarnessRemoteModeTests: XCTestCase {
         try Data(SSHTunnelSupervisor.pidRecord(stale.processIdentifier).utf8).write(to: paths.remoteTunnelPID)
         let leftover = paths.remoteProxySocket(launch: "crashed")
         FileManager.default.createFile(atPath: leftover.path, contents: nil)
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-stale.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-stale.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         harness.run(fresh: false) { _ in }
-        XCTAssertTrue(waitFor(10) { self.harness.remoteListener != nil })
+        XCTAssertTrue(waitFor(10) { harness.remoteListener != nil })
         let first = try XCTUnwrap(harness.remoteListener).path
         XCTAssertTrue(waitFor(3) { !stale.isRunning }, "the old tunnel is gone before the new proxy listens")
         XCTAssertFalse(FileManager.default.fileExists(atPath: leftover.path), "sockets from earlier launches are swept")
         XCTAssertNotEqual(first, leftover.path)
-        XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
+        XCTAssertTrue(waitFor(30) { harness.phase == .ready })
         harness.stop()
-        XCTAssertTrue(waitFor(5) { self.harness.remoteListener == nil })
+        XCTAssertTrue(waitFor(5) { harness.remoteListener == nil })
         XCTAssertFalse(FileManager.default.fileExists(atPath: first))
         harness.run(fresh: false) { _ in }
-        XCTAssertTrue(waitFor(10) { self.harness.remoteListener != nil })
+        XCTAssertTrue(waitFor(10) { harness.remoteListener != nil })
         XCTAssertNotEqual(try XCTUnwrap(harness.remoteListener).path, first, "every launch gets a fresh socket path")
     }
 
     func testAGatewayThatRejectsTheAgentKeyIsNeverReady() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-key.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-key.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         gateway.acceptedKey = "key-from-before-a-failed-rotation"
         harness.run(fresh: false) { _ in }
-        XCTAssertTrue(waitFor(5) { self.gateway.requests.contains { $0.path == AgentLink.authenticatedHealthPath } })
-        XCTAssertFalse(waitFor(6) { self.harness.phase == .ready }, "an open /health must not make a session Ready that the gateway rejects")
+        XCTAssertTrue(waitFor(5) { gateway.requests.contains { $0.path == AgentLink.authenticatedHealthPath } })
+        XCTAssertFalse(waitFor(6) { harness.phase == .ready }, "an open /health must not make a session Ready that the gateway rejects")
     }
 
     func testRemoteBootFailsCleanlyWhenTheGatewayIsUnreachable() throws {
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-fail.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-fail.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = root.appendingPathComponent("absent.sock").path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 6) { result in
             outcome = result
         }
-        XCTAssertTrue(waitFor(20) { self.harness.phase == .failed && outcome != nil }, "the boot reports failed instead of restarting anything")
+        XCTAssertTrue(waitFor(20) { harness.phase == .failed && outcome != nil }, "the boot reports failed instead of restarting anything")
         if case .failure = try XCTUnwrap(outcome) {} else {
             XCTFail("expected the run() completion to fail")
         }
@@ -111,7 +114,8 @@ final class HarnessRemoteModeTests: XCTestCase {
 
     func testRemoteBootRefusesToRunWithoutAnSSHTunnel() throws {
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-plain.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-plain.\(getpid())"))
+        self.harness = harness
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         var outcome: Result<Void, any Error>?
         harness.bootRemote(timeout: 6) { result in
@@ -125,12 +129,14 @@ final class HarnessRemoteModeTests: XCTestCase {
     }
 
     func testDuplicateRemoteBootRejectsOnlyItselfAndKeepsTheSession() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-dup.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-dup.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         var first: [Result<Void, any Error>] = []
         harness.run(fresh: false) { first.append($0) }
-        XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
+        XCTAssertTrue(waitFor(30) { harness.phase == .ready })
         let link = try XCTUnwrap(harness.currentLink)
         let listener = try XCTUnwrap(harness.remoteListener)
         var second: [Result<Void, any Error>] = []
@@ -148,20 +154,24 @@ final class HarnessRemoteModeTests: XCTestCase {
     }
 
     func testStopChildrenEndsTheRemoteSession() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-quit.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-quit.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         harness.run(fresh: false) { _ in }
-        XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
+        XCTAssertTrue(waitFor(30) { harness.phase == .ready })
         harness.stopChildren()
         XCTAssertNil(harness.remoteListener)
         XCTAssertFalse(harness.isRunning)
     }
 
     func testStopWithNoRemoteSessionLeavesLocalStateAlone() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-stop.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-stop.\(getpid())"))
+        self.harness = harness
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: gateway.connect)
         harness.currentLink = link
         XCTAssertFalse(harness.stopRemoteBackend())
@@ -171,7 +181,8 @@ final class HarnessRemoteModeTests: XCTestCase {
 
     func testVMSurfacesRefuseInRemoteMode() throws {
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-gate.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-gate.\(getpid())"))
+        self.harness = harness
         let needle = "not available in remote backend mode"
         var provisionError: any Error?
         let provisioned = expectation(description: "provision refused")
@@ -208,12 +219,14 @@ final class HarnessRemoteModeTests: XCTestCase {
     }
 
     func testHealthLossReportsInsteadOfRestartingAndRecovers() throws {
+        let gateway = try XCTUnwrap(gateway)
         try install(config: remoteConfig())
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-health.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-health.\(getpid())"))
+        self.harness = harness
         harness.remoteAgentSocketOverride = gateway.path
         harness.remoteCredentials = RemoteProxyAuthTests.memoryCredentials().credentials
         harness.run(fresh: false) { _ in }
-        XCTAssertTrue(waitFor(30) { self.harness.phase == .ready })
+        XCTAssertTrue(waitFor(30) { harness.phase == .ready })
         let link = try XCTUnwrap(harness.currentLink)
         gateway.healthStatus = 503
         var failures = 0
@@ -250,7 +263,7 @@ final class HarnessRemoteModeTests: XCTestCase {
         XCTAssertNotNil(harness.currentLink, "the link stays put for reconnects and pending replay")
         gateway.healthStatus = 200
         XCTAssertTrue(harness.watchTick(link, remote: true, failures: &failures, ticks: &ticks, consoleSize: &consoleSize, lastProbe: &lastProbe))
-        XCTAssertTrue(waitFor(5) { self.harness.phase == .ready }, "recovery on health restore")
+        XCTAssertTrue(waitFor(5) { harness.phase == .ready }, "recovery on health restore")
         XCTAssertEqual(failures, 0)
     }
 
@@ -303,7 +316,8 @@ final class HarnessRemoteModeTests: XCTestCase {
         XCTAssertThrowsError(try settable.set("remoteProxyPort", "65536"))
         XCTAssertTrue(SSHTunnelCommand.argv(for: SSHTunnelTarget(mode: .profile(alias: "box", configFile: "")), agentSocket: "/a.sock", remoteAgentPort: 8642, proxySocket: "/p.sock", remoteBindPort: settable.remoteProxyPort).contains("127.0.0.1:18080:/p.sock"))
         try install(config: .default)
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-local.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.remote-local.\(getpid())"))
+        self.harness = harness
         var refusal: Result<Void, any Error>?
         harness.bootRemote(timeout: 1) { refusal = $0 }
         XCTAssertTrue(waitFor(2) { refusal != nil }, "the local-config refusal reports through the completion")

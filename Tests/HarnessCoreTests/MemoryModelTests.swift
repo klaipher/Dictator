@@ -3,9 +3,8 @@ import XCTest
 @testable import HarnessCore
 
 final class MemoryModelTests: XCTestCase {
-    private var root: URL!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-models-\(UUID().uuidString)")
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("memory-models-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
@@ -375,8 +374,8 @@ final class MemoryModelTests: XCTestCase {
         XCTAssertTrue(script.contains("UV_HTTP_TIMEOUT=30"), "uv gives up on a silent connection")
         XCTAssertTrue(script.contains("stage=pip bytes=${cache:-0} total=\(HarnessPlugins.hindsightPackageBytes)"), "the package step reports real progress")
         XCTAssertTrue(script.contains("if [ \"$quiet\" -ge \(Int(HarnessPlugins.packageStall)) ]; then"), "a stalled package download is retried")
-        let models = script.range(of: "/harness/models/status")!
-        let start = script.range(of: "systemctl restart harness-hindsight.service")!
+        let models = try XCTUnwrap(script.range(of: "/harness/models/status"))
+        let start = try XCTUnwrap(script.range(of: "systemctl restart harness-hindsight.service"))
         XCTAssertLessThan(models.lowerBound, start.lowerBound, "Hindsight starts with its models already in place")
     }
 

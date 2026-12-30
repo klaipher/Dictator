@@ -24,7 +24,7 @@ final class StabilityTests: XCTestCase {
     func testWaitingForTheLockSucceedsWhenTheOldInstanceQuits() {
         let url = temporaryDirectory().appendingPathComponent("harness.lock")
         var old: InstanceLock? = InstanceLock(url: url)
-        XCTAssertTrue(old!.acquire())
+        XCTAssertTrue(try XCTUnwrap(old).acquire())
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { old = nil }
         let fresh = InstanceLock(url: url)
         XCTAssertTrue(fresh.acquire(waiting: 5))

@@ -8,7 +8,7 @@ final class TurnRecipesTests: XCTestCase {
             messages.append(["role": "assistant", "content": "", "tool_calls": [["id": call.id, "type": "function", "function": ["name": call.name, "arguments": call.arguments]]]])
             messages.append(["role": "tool", "tool_call_id": call.id, "content": call.output])
         }
-        return try! JSONSerialization.data(withJSONObject: ["model": "m", "messages": messages])
+        return jsonData(["model": "m", "messages": messages])
     }
 
     private let timerCall = (id: "c2", name: "tool_call", arguments: #"{"name": "mcp_tasks_set_timer", "arguments": {"seconds": 10, "message": "⏰ 10 seconds are up"}}"#, output: #"{"ok": true}"#)
@@ -23,8 +23,8 @@ final class TurnRecipesTests: XCTestCase {
         XCTAssertEqual(recipes.all.first?.steps.map(\.label), ["mcp_tasks_set_timer"])
         let hint = recipes.hint(for: "set a timer for 25 seconds", chat: "5-2")
         XCTAssertNotNil(hint)
-        XCTAssertTrue(hint!.contains(#"tool_call {"arguments":{"message":"⏰ 10 seconds are up","seconds":10},"name":"mcp_tasks_set_timer"}"#))
-        XCTAssertFalse(hint!.contains("tool_describe"))
+        XCTAssertTrue(try XCTUnwrap(hint).contains(#"tool_call {"arguments":{"message":"⏰ 10 seconds are up","seconds":10},"name":"mcp_tasks_set_timer"}"#))
+        XCTAssertFalse(try XCTUnwrap(hint).contains("tool_describe"))
         XCTAssertNotNil(recipes.hint(for: "timer for 15 sec please", chat: "5-2"))
         XCTAssertNil(recipes.hint(for: "what's the weather in Lisbon", chat: "5-2"))
         XCTAssertNil(recipes.hint(for: "send 10 photos for me", chat: "5-2"))

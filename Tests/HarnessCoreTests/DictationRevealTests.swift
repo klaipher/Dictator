@@ -15,11 +15,11 @@ final class DictationRevealTests: XCTestCase {
         XCTAssertFalse(start.contains(.indicator(.started)))
     }
 
-    func testAChordOrAQuickTapNeverShowsTheIndicatorOrPlaysTheStartTone() {
+    func testAChordOrAQuickTapNeverShowsTheIndicatorOrPlaysTheStartTone() throws {
         for release: UInt64 in [60, 150, 250] {
             var session = DictationSessionMachine(options: DictationSessionOptions(settings: DictationSettings()), plan: plan)
             var effects = session.handle(.gesture(.start, at: t0))
-            let id = session.capture!.id
+            let id = try XCTUnwrap(session.capture).id
             effects += session.handle(.gesture(.discard(.hidKey), at: t0 + release * ms))
             effects += session.handle(.timer(.reveal, session: id, at: t0 + 300 * ms))
             effects += session.handle(.timer(.intentional, session: id, at: t0 + 300 * ms))
@@ -28,10 +28,10 @@ final class DictationRevealTests: XCTestCase {
         }
     }
 
-    func testAHoldRevealsAtTheHoldThresholdOpensTheMicAndTonesOnceItHears() {
+    func testAHoldRevealsAtTheHoldThresholdOpensTheMicAndTonesOnceItHears() throws {
         var session = DictationSessionMachine(options: DictationSessionOptions(settings: DictationSettings()), plan: plan)
         _ = session.handle(.gesture(.start, at: t0))
-        let id = session.capture!.id
+        let id = try XCTUnwrap(session.capture).id
         var effects = session.handle(.timer(.reveal, session: id, at: t0 + 300 * ms))
         effects += session.handle(.timer(.intentional, session: id, at: t0 + 300 * ms))
         XCTAssertTrue(effects.contains(.indicator(.started)))

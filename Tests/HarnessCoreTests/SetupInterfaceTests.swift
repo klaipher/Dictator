@@ -362,14 +362,13 @@ final class SetupScopeTests: XCTestCase {
 }
 
 final class PairingSecurityTests: XCTestCase {
-    private var root: URL!
-    private var secrets: SecretStore!
-    private var harness: Harness!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-seal-\(UUID().uuidString)")
+    private let secrets = SecretStore(service: "org.telegram.agent-harness.tests.seal.\(getpid())")
+    private var harness: Harness?
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-seal-\(UUID().uuidString)")
-        secrets = SecretStore(service: "org.telegram.agent-harness.tests.seal.\(getpid())")
         attempt("remove the item") { try secrets.remove(account: PairingSeal.keyAccount) }
-        harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        let harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
+        self.harness = harness
         harness.handlesSignals = false
     }
 
@@ -386,6 +385,7 @@ final class PairingSecurityTests: XCTestCase {
     }
 
     func testAcceptingAPairingNobodyAskedForIsRefused() throws {
+        let harness = try XCTUnwrap(harness)
         harness.migratePairingSeal()
         let (status, body) = harness.pair(["accept": true])
         XCTAssertEqual(status, 409, "\(body)")
@@ -400,6 +400,7 @@ final class PairingSecurityTests: XCTestCase {
     }
 
     func testEditingConfigJSONDoesNotPair() throws {
+        let harness = try XCTUnwrap(harness)
         harness.migratePairingSeal()
         try writeConfig { $0.paired = true }
         XCTAssertFalse(harness.isPaired)
@@ -424,6 +425,7 @@ final class PairingSecurityTests: XCTestCase {
     }
 
     func testAnInstallPairedBeforeSealingAsksToConnectOnceInsteadOfTrustingTheFlag() throws {
+        let harness = try XCTUnwrap(harness)
         try writeConfig { $0.paired = true }
         harness.migratePairingSeal()
         XCTAssertFalse(harness.isPaired, "an unsealed flag is never adopted")
@@ -442,6 +444,7 @@ final class PairingSecurityTests: XCTestCase {
     }
 
     func testAnUnpairedInstallGetsItsKeyAtOnceSoALaterEditIsNotAdopted() throws {
+        let harness = try XCTUnwrap(harness)
         harness.migratePairingSeal()
         try writeConfig { $0.paired = true }
         let restarted = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
@@ -472,11 +475,7 @@ final class FakeKeychain {
 }
 
 final class PairingKeychainTests: XCTestCase {
-    private var root: URL!
-    override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-keychain-\(UUID().uuidString)")
-    }
-
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-keychain-\(UUID().uuidString)")
     override func tearDownWithError() throws {
         FileManager.default.removeIfPresent(at: root)
     }
@@ -600,12 +599,10 @@ final class PairingKeychainTests: XCTestCase {
 }
 
 final class PermissionCommandLineTests: XCTestCase {
-    private var root: URL!
-    private var files: PermissionFiles!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("perm-\(UUID().uuidString)")
+    private lazy var files = PermissionFiles(telegram: root.appendingPathComponent("telegram-permissions.json"), telegramMirror: nil, mac: root.appendingPathComponent("mac-permissions.json"))
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("perm-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        files = PermissionFiles(telegram: root.appendingPathComponent("telegram-permissions.json"), telegramMirror: nil, mac: root.appendingPathComponent("mac-permissions.json"))
     }
 
     override func tearDownWithError() throws {
@@ -658,7 +655,10 @@ final class PermissionCommandLineTests: XCTestCase {
         var asked: [MacConfirmation] = []
         var approve = false
         let send: ([String: Any]) -> (Int, [String: Any])? = { body in
-            let target = PermissionTarget(rawValue: body["target"] as? String ?? "")!
+            guard let target = PermissionTarget(rawValue: body["target"] as? String ?? "") else {
+                XCTFail("no target in \(body)")
+                return nil
+            }
             return self.files.applyApproved(target, body["arguments"] as? [String] ?? [], confirm: { confirmation in
                 asked.append(confirmation)
                 return approve

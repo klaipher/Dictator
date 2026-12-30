@@ -6,22 +6,16 @@ final class SSHTransportTests: XCTestCase {
         return TestTCP.freePort()
     }
 
-    private var root: URL!
-    private var sshDirectory: URL!
-    private var journalURL: URL!
+    private let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hssh-\(UUID().uuidString.prefix(6))", isDirectory: true)
+    private lazy var sshDirectory = root.appendingPathComponent(".ssh", isDirectory: true)
+    private lazy var journalURL = root.appendingPathComponent("journal.log")
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hssh-\(UUID().uuidString.prefix(6))", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        sshDirectory = root.appendingPathComponent(".ssh", isDirectory: true)
         try FileManager.default.createDirectory(at: sshDirectory, withIntermediateDirectories: true)
-        journalURL = root.appendingPathComponent("journal.log")
     }
 
     override func tearDownWithError() throws {
         FileManager.default.removeIfPresent(at: root)
-        root = nil
-        sshDirectory = nil
-        journalURL = nil
     }
 
     func testAStaleTunnelFromACrashIsKilledButOtherProcessesAreLeftAlone() throws {

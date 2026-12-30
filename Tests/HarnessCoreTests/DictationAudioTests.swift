@@ -45,7 +45,7 @@ final class DictationAudioTests: XCTestCase {
         meter.ingest(tone(0.5, 1_600), endingAt: 1_000 * ms)
         XCTAssertNotNil(meter.reading(now: 1_250 * ms))
         XCTAssertNil(meter.reading(now: 1_251 * ms))
-        XCTAssertEqual(meter.reading(now: 1_100 * ms)!.peakDBFS, -6.02, accuracy: 0.1)
+        XCTAssertEqual(try XCTUnwrap(meter.reading(now: 1_100 * ms)).peakDBFS, -6.02, accuracy: 0.1)
     }
 
     func testTheRingKeepsTenSecondsAndThePreRollStartsAtMostFourHundredFiftyMillisecondsEarly() {
@@ -204,8 +204,8 @@ final class DictationAudioTests: XCTestCase {
             buffer.frameLength = 4_800
             for frame in 0..<4_800 {
                 let t = Float(chunk * 4_800 + frame) / 48_000
-                buffer.floatChannelData![0][frame] = 0.8 * sin(2 * Float.pi * 440 * t)
-                buffer.floatChannelData![1][frame] = 0.4 * sin(2 * Float.pi * 440 * t)
+                try XCTUnwrap(buffer.floatChannelData)[0][frame] = 0.8 * sin(2 * Float.pi * 440 * t)
+                try XCTUnwrap(buffer.floatChannelData)[1][frame] = 0.4 * sin(2 * Float.pi * 440 * t)
             }
             output += resampler.convert(buffer)
         }
@@ -217,12 +217,12 @@ final class DictationAudioTests: XCTestCase {
         XCTAssertEqual(steady.map(abs).max() ?? 0, 0.6, accuracy: 0.03)
         let stereo = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 2))
         stereo.frameLength = 2
-        stereo.floatChannelData![0][0] = 1
-        stereo.floatChannelData![1][0] = 0
-        stereo.floatChannelData![0][1] = -0.5
-        stereo.floatChannelData![1][1] = -0.5
+        try XCTUnwrap(stereo.floatChannelData)[0][0] = 1
+        try XCTUnwrap(stereo.floatChannelData)[1][0] = 0
+        try XCTUnwrap(stereo.floatChannelData)[0][1] = -0.5
+        try XCTUnwrap(stereo.floatChannelData)[1][1] = -0.5
         XCTAssertEqual(DictationResampler.downmix(stereo), [0.5, -0.5])
-        XCTAssertEqual(DictationResampler(input: AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!)?.convert(mono: [0.1, 0.2]), [0.1, 0.2])
+        XCTAssertEqual(try DictationResampler(input: XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)))?.convert(mono: [0.1, 0.2]), [0.1, 0.2])
     }
 
     func testAWAVHeaderIsFortyFourBytesOfSixteenKilohertzMonoPCM16() {

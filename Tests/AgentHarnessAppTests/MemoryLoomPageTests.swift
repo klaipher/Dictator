@@ -151,7 +151,7 @@ final class MemoryLoomPageTests: XCTestCase {
         view.loomView.updateNow()
 
         XCTAssertEqual(view.loomView.runtime.value(of: "deepMode"), .string("retry"))
-        let reason = CoreL10n.diagnostic(install.failure!)
+        let reason = try CoreL10n.diagnostic(XCTUnwrap(install.failure))
         XCTAssertEqual(view.loomView.runtime.value(of: "deepSubtitle"), .string(reason.prefix(1).uppercased() + reason.dropFirst()))
         page.handle(event: "setDeepMemory", args: [.bool(true)])
         XCTAssertEqual(installs, 0)

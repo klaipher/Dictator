@@ -3,18 +3,17 @@ import XCTest
 @testable import HarnessCore
 
 final class MediaWorkerTests: XCTestCase {
-    private var worker: MediaWorker!
+    private lazy var worker = MediaWorker(executable: MediaWorkerTests.cli, idleTimeout: 1)
     private static var cli: URL {
         Bundle(for: MediaWorkerTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("agent-harness")
     }
 
     override func setUpWithError() throws {
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: MediaWorkerTests.cli.path), "build the agent-harness product first")
-        worker = MediaWorker(executable: MediaWorkerTests.cli, idleTimeout: 1)
     }
 
     override func tearDown() {
-        worker?.stop()
+        worker.stop()
     }
 
     private static func footprintMB() -> Double {
@@ -29,7 +28,7 @@ final class MediaWorkerTests: XCTestCase {
     }
 
     func testTheWorkerReadsAnImageLikeTheAppWouldAndKeepsTheModelsOutOfThisProcess() throws {
-        let image = MediaToolsTests.textImage(["Invoice 4821", "Total 129.50 EUR"])
+        let image = try MediaToolsTests.textImage(["Invoice 4821", "Total 129.50 EUR"])
         let before = MediaWorkerTests.footprintMB()
         let started = Date()
         let viaWorker = try XCTUnwrap(MediaAnalyzer.analyze(data: image, worker: worker))
@@ -47,7 +46,7 @@ final class MediaWorkerTests: XCTestCase {
     }
 
     func testTheWorkerQuitsWhenIdleAndAKilledWorkerIsReplaced() throws {
-        let image = MediaToolsTests.textImage(["Hello"])
+        let image = try MediaToolsTests.textImage(["Hello"])
         XCTAssertNotNil(MediaAnalyzer.analyze(data: image, options: .frame, worker: worker))
         let first = try XCTUnwrap(worker.processIdentifier)
         kill(first, SIGKILL)
@@ -72,9 +71,9 @@ final class MediaWorkerTests: XCTestCase {
         XCTAssertNotNil(worker.processIdentifier, "the call went to the worker")
     }
 
-    func testWithoutAWorkerTheAnalysisRunsHere() {
+    func testWithoutAWorkerTheAnalysisRunsHere() throws {
         let local = MediaWorker(executable: nil)
-        let result = MediaAnalyzer.analyze(data: MediaToolsTests.textImage(["Local"]), options: .frame, worker: local)
+        let result = try MediaAnalyzer.analyze(data: MediaToolsTests.textImage(["Local"]), options: .frame, worker: local)
         XCTAssertEqual(result?["text"] as? String, "Local")
         XCTAssertNil(local.processIdentifier)
     }

@@ -3,7 +3,7 @@ import XCTest
 
 final class ModelEffortsTests: XCTestCase {
     private func data(_ object: Any) -> Data {
-        return try! JSONSerialization.data(withJSONObject: object)
+        return jsonData(object)
     }
 
     private func forwarded(_ provider: String, _ request: [String: Any], effort: String, efforts: ModelEfforts?) -> [String: Any] {

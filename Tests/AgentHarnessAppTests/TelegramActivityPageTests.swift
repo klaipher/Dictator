@@ -11,7 +11,7 @@ final class TelegramActivityPageTests: XCTestCase {
         try SettingsPagesTests.prepareAssets()
     }
 
-    private let date = ISO8601DateFormatter().date(from: "2026-11-06T00:45:10Z")!
+    private let date = Date(timeIntervalSince1970: 1_793_925_910) // 2026-11-06T00:45:10Z
 
     func testARowSaysWhatWasDoneWhereByWhomAndHowItEnded() {
         let entry = TelegramActivityEntry(date: date, action: "send_message", chat: "Mom", detail: "On my way", agent: 3, outcome: .declined)

@@ -7,12 +7,12 @@ final class DictationTonesTests: XCTestCase {
     func testTonesHaveHexsDurations() {
         let milliseconds: [DictationTone: Int] = [.start: 116, .stop: 230, .done: 330, .cancel: 225, .error: 280]
         for tone in DictationTone.allCases {
-            XCTAssertEqual(Self.tones.samples[tone]?.count, milliseconds[tone]! * 48, "\(tone)")
-            XCTAssertEqual(Self.tones.duration(tone), Double(milliseconds[tone]!) / 1000, accuracy: 1e-9)
+            XCTAssertEqual(Self.tones.samples[tone]?.count, try XCTUnwrap(milliseconds[tone]) * 48, "\(tone)")
+            XCTAssertEqual(Self.tones.duration(tone), try Double(XCTUnwrap(milliseconds[tone])) / 1000, accuracy: 1e-9)
         }
     }
 
-    func testTonesReadTheirLoudnessTargetsAndNeverPassTheCeiling() {
+    func testTonesReadTheirLoudnessTargetsAndNeverPassTheCeiling() throws {
         let hexPeaks: [DictationTone: Double] = [.start: -10.46, .stop: -14.53, .done: -13.34, .cancel: -11.88, .error: -9.46]
         for tone in DictationTone.allCases {
             let samples = Self.tones.samples[tone] ?? []
@@ -21,8 +21,9 @@ final class DictationTonesTests: XCTestCase {
             XCTAssertEqual(DictationTones.maxMomentaryLoudness(pcm), tone.loudnessTarget, accuracy: 0.1, "\(tone)")
             let peak = 20 * log10(samples.map(abs).max() ?? 0)
             XCTAssertLessThanOrEqual(peak, -1.5, "\(tone)")
-            XCTAssertEqual(peak, hexPeaks[tone]!, accuracy: 3, "\(tone)")
-            print("\(tone.rawValue): peak \(String(format: "%.2f", peak)) dBFS, hex \(hexPeaks[tone]!)")
+            let hexPeak = try XCTUnwrap(hexPeaks[tone])
+            XCTAssertEqual(peak, hexPeak, accuracy: 3, "\(tone)")
+            print("\(tone.rawValue): peak \(String(format: "%.2f", peak)) dBFS, hex \(hexPeak)")
         }
     }
 
@@ -60,9 +61,9 @@ final class DictationTonesTests: XCTestCase {
         XCTAssertGreaterThan(limited[3], -DictationTones.ceiling)
     }
 
-    func testWAVDataIs16BitMono48kHzAndScalesWithVolume() {
+    func testWAVDataIs16BitMono48kHzAndScalesWithVolume() throws {
         let wav = Self.tones.wav(.start, volume: 1)
-        let count = Self.tones.samples[.start]!.count
+        let count = try XCTUnwrap(Self.tones.samples[.start]).count
         XCTAssertEqual(wav.count, 44 + count * 2)
         XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
         XCTAssertEqual(String(decoding: wav[8..<16], as: UTF8.self), "WAVEfmt ")

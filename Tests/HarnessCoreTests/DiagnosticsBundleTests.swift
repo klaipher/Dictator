@@ -69,14 +69,14 @@ final class DiagnosticsBundleTests: XCTestCase {
         XCTAssertEqual(output["authorizationHeader"] as? String, DiagnosticsBundle.redactedValue)
     }
 
-    func testCountsAndFileName() {
+    func testCountsAndFileName() throws {
         XCTAssertEqual(DiagnosticsBundle.entryCount(Data("[1,2,3]".utf8)), 3)
         XCTAssertEqual(DiagnosticsBundle.entryCount(Data("{\"tasks\":[1,2]}".utf8)), 2)
         XCTAssertEqual(DiagnosticsBundle.entryCount(Data("{\"a\":1,\"b\":2}".utf8)), 2)
         XCTAssertNil(DiagnosticsBundle.entryCount(Data("not json".utf8)))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        let date = calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 18, minute: 7))!
+        let date = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 18, minute: 7)))
         XCTAssertEqual(DiagnosticsBundle.fileName(now: date), "Dictator-diagnostics-20261103-1807.zip")
     }
 

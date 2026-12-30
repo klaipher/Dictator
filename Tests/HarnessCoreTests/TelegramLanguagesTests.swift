@@ -95,7 +95,7 @@ final class TelegramPhrasebookTests: XCTestCase {
             XCTAssertNotNil(parsed, language)
             XCTAssertGreaterThan(parsed?.phrases.count ?? 0, 15, language)
         }
-        XCTAssertNil(TelegramPhrasebook.parse(PhrasebookFixture.answers["ru"]!, language: "de"), "phrases in another language than the one asked for are thrown away")
+        XCTAssertNil(try TelegramPhrasebook.parse(XCTUnwrap(PhrasebookFixture.answers["ru"]), language: "de"), "phrases in another language than the one asked for are thrown away")
         XCTAssertNil(TelegramPhrasebook.parse("I can't help with that", language: "ru"))
         let mixed = TelegramPhrasebook.parse(#"{"unread": ["что я пропустил", "show unread", "непрочитанные {chat}"], "messages": ["последние сообщения", "последние сообщения из {chat} и {chat}", "последние сообщения из {chat}"], "chats": ["мои чаты", "последние сообщения из чата"]}"#, language: "ru")
         let kinds = Dictionary(uniqueKeysWithValues: (mixed?.phrases ?? []).map { ($0.key, $0.kind) })
@@ -211,7 +211,8 @@ final class TelegramPhrasebookTests: XCTestCase {
         XCTAssertFalse(first.beginGenerating("ru"), "one generation per language at a time")
         XCTAssertEqual(first.generate("ru") { _, _ in .failure(HarnessFailure("offline")) }, 0)
         XCTAssertFalse(first.wanted().contains("ru"), "a failed generation waits before it is tried again")
-        first.generate("de") { _, _ in .success(PhrasebookFixture.answers["de"]!) }
+        let german = try XCTUnwrap(PhrasebookFixture.answers["de"])
+        first.generate("de") { _, _ in .success(german) }
         let second = TelegramPhrasebook(url: url)
         XCTAssertEqual(second.selected, "ru")
         XCTAssertEqual(second.intent("glянь непрочитанное у Мамы", names: names)?.intent, nil)

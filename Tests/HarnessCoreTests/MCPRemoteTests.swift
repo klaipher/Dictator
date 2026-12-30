@@ -13,7 +13,7 @@ final class MCPRemoteTests: XCTestCase {
     }
 
     private func json(_ object: Any, status: Int = 200, headers: [String: String] = [:]) -> MCPHTTPResponse {
-        return MCPHTTPResponse(status: status, headers: headers.merging(["Content-Type": "application/json"]) { a, _ in a }, body: try! JSONSerialization.data(withJSONObject: object))
+        return MCPHTTPResponse(status: status, headers: headers.merging(["Content-Type": "application/json"]) { a, _ in a }, body: jsonData(object))
     }
 
 
@@ -79,7 +79,7 @@ final class MCPRemoteTests: XCTestCase {
     func testDiscoveryRegistersAndBuildsAPKCELink() throws {
         var registered: [String: Any] = [:]
         MCPHTTP.send = { request in
-            switch request.url!.absoluteString {
+            switch request.url?.absoluteString ?? "" {
             case "https://mcp.example.com/.well-known/oauth-protected-resource/mcp":
                 return self.json(["resource": "https://mcp.example.com/mcp", "authorization_servers": ["https://auth.example.com"], "scopes_supported": ["a", "b"]])
             case "https://auth.example.com/.well-known/oauth-authorization-server":
@@ -117,7 +117,7 @@ final class MCPRemoteTests: XCTestCase {
         var sessions: [String?] = []
         var bearers: [String?] = []
         MCPHTTP.send = { request in
-            if request.url!.absoluteString == "https://auth.example.com/token" {
+            if request.url?.absoluteString == "https://auth.example.com/token" {
                 let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
                 XCTAssertTrue(body.contains("grant_type=refresh_token"))
                 XCTAssertTrue(body.contains("refresh_token=r1"))
@@ -174,7 +174,7 @@ final class MCPRemoteTests: XCTestCase {
         let servers = MacMCPServers(url: nil, journal: Journal(url: nil), tokens: store)
         _ = try servers.save(MacMCPServer(id: "app", name: "App", command: "", args: [], url: "https://mcp.example.com/mcp")).get()
         MCPHTTP.send = { request in
-            if request.url!.absoluteString == "https://auth.example.com/token" {
+            if request.url?.absoluteString == "https://auth.example.com/token" {
                 return MCPHTTPResponse(status: 503, headers: [:], body: Data())
             }
             return MCPHTTPResponse(status: 401, headers: ["WWW-Authenticate": "Bearer"], body: Data())
@@ -211,7 +211,7 @@ final class MCPRemoteTests: XCTestCase {
         var bearers: [String] = []
         MCPHTTP.send = { request in
             if let bearer = request.value(forHTTPHeaderField: "Authorization") {
-                bearers.append("\(request.url!.host ?? "") \(bearer)")
+                bearers.append("\(request.url?.host ?? "") \(bearer)")
             }
             return MCPHTTPResponse(status: 401, headers: ["WWW-Authenticate": "Bearer"], body: Data())
         }

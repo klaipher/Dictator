@@ -2,12 +2,11 @@ import XCTest
 @testable import HarnessCore
 
 final class SecretVaultTests: XCTestCase {
-    private var store: SecretStore!
-    private var vault: SecretVault!
+    private let store = SecretStore(service: "org.telegram.agent-harness.tests.vault.\(getpid())")
+    private lazy var vault = SecretVault(store: store)
     override func setUpWithError() throws {
-        store = SecretStore(service: "org.telegram.agent-harness.tests.vault.\(getpid())")
         attempt("remove the item") { try store.remove(.env) }
-        vault = SecretVault(store: store)
+        _ = vault // made here, when the store is empty
     }
 
     override func tearDown() {
@@ -77,8 +76,8 @@ final class SecretVaultTests: XCTestCase {
         var asked: [String] = []
         vault.onRequest = { asked.append($0.name) }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { [vault] in
-            XCTAssertEqual(vault!.requests.map(\.name), ["BOT_TOKEN"])
-            attempt("save a value") { try vault!.set("BOT_TOKEN", value: "123456:abcdef") }
+            XCTAssertEqual(vault.requests.map(\.name), ["BOT_TOKEN"])
+            attempt("save a value") { try vault.set("BOT_TOKEN", value: "123456:abcdef") }
         }
         XCTAssertTrue(vault.request("BOT_TOKEN", reason: "for the weather bot", wait: 5))
         XCTAssertEqual(asked, ["BOT_TOKEN"])
@@ -88,7 +87,7 @@ final class SecretVaultTests: XCTestCase {
 
     func testDeclinedOrTimedOutRequests() throws {
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [vault] in
-            vault!.dismiss("NOPE")
+            vault.dismiss("NOPE")
         }
         XCTAssertFalse(vault.request("NOPE", reason: "", wait: 5))
         XCTAssertFalse(vault.request("LATER", reason: "", wait: 0.2))
@@ -115,10 +114,10 @@ final class SecretVaultTests: XCTestCase {
         try vault.set("GITHUB_TOKEN", value: secret)
         let bytes = Data(secret.utf8)
         let standard = bytes.base64EncodedString()
-        let forms = [
+        let forms = try [
             standard, standard.replacingOccurrences(of: "=", with: ""), base64URL(bytes), base64URL(bytes).replacingOccurrences(of: "=", with: ""),
             bytes.map { String(format: "%02x", $0) }.joined(), bytes.map { String(format: "%02X", $0) }.joined(),
-            secret.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"))!,
+            XCTUnwrap(secret.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"))),
             bytes.map { String(format: "%%%02X", $0) }.joined(), bytes.map { String(format: "%%%02x", $0) }.joined()
         ]
         for form in forms {
@@ -195,7 +194,7 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertEqual(object["env"] as? String, "export OPENWEATHER_API_KEY='weather-key-42'\n")
         let result = try XCTUnwrap(object["result"] as? [String: Any])
         XCTAssertEqual(result["available"] as? Bool, true)
-        XCTAssertFalse(String(data: try JSONSerialization.data(withJSONObject: result), encoding: .utf8)!.contains("weather-key-42"))
+        XCTAssertFalse(try XCTUnwrap(String(data: try JSONSerialization.data(withJSONObject: result), encoding: .utf8)).contains("weather-key-42"))
         let env = exchange("GET /harness/secrets.env HTTP/1.1\r\n\r\n", serve: proxy.serve)
         XCTAssertEqual(env.body, "export OPENWEATHER_API_KEY='weather-key-42'\n")
         let bad = "{\"name\":\"no spaces please\"}"

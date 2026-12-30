@@ -33,8 +33,8 @@ final class DictationEventTapTests: XCTestCase {
         return tap
     }
 
-    private func event(_ type: CGEventType, code: UInt16 = 0, flags: UInt64 = 0, timestamp: UInt64 = 60_000_000_000, marked: Bool = false, pid: pid_t = 0) -> CGEvent {
-        let event = CGEvent(source: nil)!
+    private func event(_ type: CGEventType, code: UInt16 = 0, flags: UInt64 = 0, timestamp: UInt64 = 60_000_000_000, marked: Bool = false, pid: pid_t = 0) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(source: nil))
         event.type = type
         event.flags = CGEventFlags(rawValue: flags)
         event.timestamp = timestamp
@@ -52,12 +52,12 @@ final class DictationEventTapTests: XCTestCase {
         tap.handle(kind: kind, type: event.type, event: event) == nil
     }
 
-    func testMarkedChordBreakerNeverReachesTheShortcutMachinesOrTheApp() {
+    func testMarkedChordBreakerNeverReachesTheShortcutMachinesOrTheApp() throws {
         for (code, marked) in [(DictationEventTap.chordBreakerKeyCode, true), (DictationEventTap.chordBreakerKeyCode, false), (UInt16(9), true)] {
             let recorder = Recorder()
             let tap = tap(recorder)
             for type in [CGEventType.keyDown, .keyUp] {
-                let key = event(type, code: code, flags: option, marked: marked)
+                let key = try event(type, code: code, flags: option, marked: marked)
                 XCTAssertEqual(swallowed(tap, .key, key), marked && code == DictationEventTap.chordBreakerKeyCode)
                 if type == .keyDown {
                     XCTAssertFalse(swallowed(tap, .hid, key))
@@ -79,10 +79,10 @@ final class DictationEventTapTests: XCTestCase {
             let recorder = Recorder()
             let tap = tap(recorder, bindings: [binding])
             let flags = binding.modifiers.fn ? ShortcutFlags.function : option
-            XCTAssertFalse(swallowed(tap, .flags, event(.flagsChanged, flags: flags)))
-            XCTAssertFalse(swallowed(tap, .flags, event(.flagsChanged)))
-            XCTAssertFalse(swallowed(tap, .key, event(.keyDown, code: 47, flags: flags)))
-            XCTAssertFalse(swallowed(tap, .key, event(.keyUp, code: 47, flags: flags)))
+            XCTAssertFalse(try swallowed(tap, .flags, event(.flagsChanged, flags: flags)))
+            XCTAssertFalse(try swallowed(tap, .flags, event(.flagsChanged)))
+            XCTAssertFalse(try swallowed(tap, .key, event(.keyDown, code: 47, flags: flags)))
+            XCTAssertFalse(try swallowed(tap, .key, event(.keyUp, code: 47, flags: flags)))
             XCTAssertEqual(recorder.inputs.first?.0, .flags(flags))
             XCTAssertEqual(recorder.inputs.first?.1, 60_000_000_000)
         }
@@ -92,21 +92,21 @@ final class DictationEventTapTests: XCTestCase {
         let recorder = Recorder()
         let shiftSpace = ShortcutBinding(modifiers: ShortcutModifiers(shift: .either), keyCode: 49, keyLabel: "Space")
         let tap = tap(recorder, bindings: [shiftSpace])
-        XCTAssertFalse(swallowed(tap, .flags, event(.flagsChanged, flags: shift)))
-        XCTAssertTrue(swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
-        XCTAssertTrue(swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
-        XCTAssertTrue(swallowed(tap, .key, event(.keyUp, code: 49, flags: 0)))
-        XCTAssertFalse(swallowed(tap, .key, event(.keyDown, code: 49, flags: 0)))
+        XCTAssertFalse(try swallowed(tap, .flags, event(.flagsChanged, flags: shift)))
+        XCTAssertTrue(try swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
+        XCTAssertTrue(try swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
+        XCTAssertTrue(try swallowed(tap, .key, event(.keyUp, code: 49, flags: 0)))
+        XCTAssertFalse(try swallowed(tap, .key, event(.keyDown, code: 49, flags: 0)))
         XCTAssertEqual(tap.inputRevision, 1)
         let stopped = self.tap(Recorder(), bindings: [shiftSpace], running: false)
-        XCTAssertFalse(swallowed(stopped, .key, event(.keyDown, code: 49, flags: shift)))
+        XCTAssertFalse(try swallowed(stopped, .key, event(.keyDown, code: 49, flags: shift)))
     }
 
-    func testEscapeIsSuppressedOnlyWhileTheCancelIsTaken() {
+    func testEscapeIsSuppressedOnlyWhileTheCancelIsTaken() throws {
         let recorder = Recorder()
         let tap = tap(recorder)
-        let down = event(.keyDown, code: 53)
-        let up = event(.keyUp, code: 53)
+        let down = try event(.keyDown, code: 53)
+        let up = try event(.keyUp, code: 53)
         XCTAssertFalse(swallowed(tap, .key, down))
         XCTAssertFalse(swallowed(tap, .key, up))
         tap.update {
@@ -126,26 +126,26 @@ final class DictationEventTapTests: XCTestCase {
     func testAgentDesktopKeysAndTheRecorderPassWithoutReachingTheGesture() {
         let recorder = Recorder()
         let tap = tap(recorder, bindings: [ShortcutBinding(modifiers: ShortcutModifiers(shift: .either), keyCode: 49, keyLabel: "Space")])
-        XCTAssertFalse(swallowed(tap, .key, event(.keyDown, code: 49, flags: shift, pid: 777)))
-        XCTAssertFalse(swallowed(tap, .flags, event(.flagsChanged, flags: shift, pid: 777)))
+        XCTAssertFalse(try swallowed(tap, .key, event(.keyDown, code: 49, flags: shift, pid: 777)))
+        XCTAssertFalse(try swallowed(tap, .flags, event(.flagsChanged, flags: shift, pid: 777)))
         XCTAssertTrue(recorder.inputs.isEmpty)
-        XCTAssertTrue(swallowed(tap, .key, event(.keyDown, code: 49, flags: shift, pid: 778)))
+        XCTAssertTrue(try swallowed(tap, .key, event(.keyDown, code: 49, flags: shift, pid: 778)))
         XCTAssertEqual(recorder.inputs.count, 1)
         tap.update { $0.recorderActive = true }
-        XCTAssertFalse(swallowed(tap, .key, event(.keyUp, code: 49, flags: shift)))
-        XCTAssertFalse(swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
+        XCTAssertFalse(try swallowed(tap, .key, event(.keyUp, code: 49, flags: shift)))
+        XCTAssertFalse(try swallowed(tap, .key, event(.keyDown, code: 49, flags: shift)))
         XCTAssertEqual(recorder.inputs.count, 1)
     }
 
     func testDisabledTapsReportAnInterruptionAndHIDEvidenceSkipsEscapeAndShortcuts() {
         let recorder = Recorder()
         let tap = tap(recorder)
-        XCTAssertFalse(swallowed(tap, .key, event(.tapDisabledByTimeout)))
-        XCTAssertFalse(swallowed(tap, .hid, event(.tapDisabledByUserInput)))
+        XCTAssertFalse(try swallowed(tap, .key, event(.tapDisabledByTimeout)))
+        XCTAssertFalse(try swallowed(tap, .hid, event(.tapDisabledByUserInput)))
         XCTAssertEqual(recorder.inputs.map(\.0), [.tapDisabled])
         recorder.inputs.removeAll()
-        XCTAssertFalse(swallowed(tap, .hid, event(.keyDown, code: 53, flags: option)))
-        XCTAssertFalse(swallowed(tap, .hid, event(.keyDown, code: 18, flags: option, timestamp: 59_990_000_000)))
+        XCTAssertFalse(try swallowed(tap, .hid, event(.keyDown, code: 53, flags: option)))
+        XCTAssertFalse(try swallowed(tap, .hid, event(.keyDown, code: 18, flags: option, timestamp: 59_990_000_000)))
         XCTAssertEqual(recorder.inputs.map(\.0), [.physicalKeyDown(code: 18)])
         XCTAssertTrue(DictationEventTap.isChordEvidence(code: 18, flags: option, bindings: [.option]))
         XCTAssertFalse(DictationEventTap.isChordEvidence(code: 179, flags: ShortcutFlags.function, bindings: [ShortcutBinding(modifiers: ShortcutModifiers(fn: true))]))

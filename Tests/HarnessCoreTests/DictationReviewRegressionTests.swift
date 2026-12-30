@@ -174,8 +174,8 @@ final class DictationReviewRegressionTests: XCTestCase {
 
     let option = ShortcutFlags.option | ShortcutFlags.leftOption
 
-    func keyEvent(_ type: CGEventType, code: UInt16, flags: UInt64) -> CGEvent {
-        let event = CGEvent(source: nil)!
+    func keyEvent(_ type: CGEventType, code: UInt16, flags: UInt64) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(source: nil))
         event.type = type
         event.flags = CGEventFlags(rawValue: flags)
         event.setIntegerValueField(.keyboardEventKeycode, value: Int64(code))
@@ -199,7 +199,7 @@ final class DictationReviewRegressionTests: XCTestCase {
         XCTAssertEqual(session.handle(.timer(.intentional, session: 1, at: t0 + 300 * ms)), [])
     }
 
-    func testATapModeStartThatFailsReleasesTheGestureSoEscapePasses() {
+    func testATapModeStartThatFailsReleasesTheGestureSoEscapePasses() throws {
         var clock = t0
         var actions: [DictationGestureAction] = []
         let listener = DictationShortcutListener(configuration: DictationGesture.Configuration(mode: .tap), environment: fakeEnvironment(now: { clock })) { action, _ in
@@ -222,7 +222,7 @@ final class DictationReviewRegressionTests: XCTestCase {
         listener.stopRecording()
         listener.queue.sync {}
         XCTAssertFalse(listener.tap.snapshot.takesCancel)
-        let escape = keyEvent(.keyDown, code: ShortcutKeys.escape, flags: 0)
+        let escape = try keyEvent(.keyDown, code: ShortcutKeys.escape, flags: 0)
         XCTAssertNotNil(listener.tap.handle(kind: .key, type: .keyDown, event: escape))
         listener.queue.sync {}
         XCTAssertEqual(actions, [.start])
@@ -235,7 +235,7 @@ final class DictationReviewRegressionTests: XCTestCase {
         XCTAssertTrue(session.handle(.audioFailed(session: 1, reason: "")).contains(.releaseGesture))
     }
 
-    func testAMissedKeyUpDoesNotSwallowTheNextPlainPress() {
+    func testAMissedKeyUpDoesNotSwallowTheNextPlainPress() throws {
         let tap = DictationEventTap(environment: fakeEnvironment(now: { 0 })) { _, _ in }
         let optionSpace = ShortcutBinding(modifiers: ShortcutModifiers(option: .either), keyCode: ShortcutKeys.space, keyLabel: "Space")
         tap.update {
@@ -245,10 +245,10 @@ final class DictationReviewRegressionTests: XCTestCase {
         func swallowed(_ type: CGEventType, _ event: CGEvent) -> Bool {
             tap.handle(kind: .key, type: type, event: event) == nil
         }
-        let chordDown = keyEvent(.keyDown, code: ShortcutKeys.space, flags: option)
-        let lostUp = keyEvent(.keyUp, code: ShortcutKeys.space, flags: 0)
-        let plainDown = keyEvent(.keyDown, code: ShortcutKeys.space, flags: 0)
-        let plainUp = keyEvent(.keyUp, code: ShortcutKeys.space, flags: 0)
+        let chordDown = try keyEvent(.keyDown, code: ShortcutKeys.space, flags: option)
+        let lostUp = try keyEvent(.keyUp, code: ShortcutKeys.space, flags: 0)
+        let plainDown = try keyEvent(.keyDown, code: ShortcutKeys.space, flags: 0)
+        let plainUp = try keyEvent(.keyUp, code: ShortcutKeys.space, flags: 0)
         XCTAssertTrue(swallowed(.keyDown, chordDown))
         _ = swallowed(.tapDisabledByTimeout, lostUp)
         XCTAssertFalse(swallowed(.keyDown, plainDown))

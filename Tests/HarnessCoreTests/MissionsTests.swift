@@ -35,7 +35,7 @@ final class MissionsTests: XCTestCase {
     }
 
     private func call(_ handler: TaskToolHandler, _ tool: String, _ body: [String: Any]) -> [String: Any] {
-        return handler.call(tool, body: try! JSONSerialization.data(withJSONObject: body)).body
+        return handler.call(tool, body: jsonData(body)).body
     }
 
     func testMissionKeepsContactsOffersAndALog() throws {

@@ -11,17 +11,17 @@ final class DictationSessionTests: XCTestCase {
         DictationSessionMachine(options: DictationSessionOptions(warm: warm, sounds: true), plan: plan ?? applePlan)
     }
 
-    func recordedSession(_ machine: inout DictationSessionMachine) -> UInt64 {
+    func recordedSession(_ machine: inout DictationSessionMachine) throws -> UInt64 {
         _ = machine.handle(.gesture(.start, at: t0))
-        let id = machine.capture!.id
+        let id = try XCTUnwrap(machine.capture).id
         _ = machine.handle(.timer(.reveal, session: id, at: t0 + 40 * ms))
         _ = machine.handle(.timer(.intentional, session: id, at: t0 + 300 * ms))
         return id
     }
 
-    func testACancelDuringTheReleaseTailCancelsInsteadOfPasting() {
+    func testACancelDuringTheReleaseTailCancelsInsteadOfPasting() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + 2 * DictationClock.second))
         XCTAssertEqual(session.capture?.phase, .finishing)
         XCTAssertEqual(session.handle(.menuCancel(at: t0 + 2 * DictationClock.second + 20 * ms)), [.tone(.cancel)], "the Cancel the menu still offers during the 200 ms tail is heard")
@@ -49,9 +49,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertEqual(session.capture?.phase, .recording)
     }
 
-    func testReleaseFinishesWithTheTailThenTranscribesAndPastes() {
+    func testReleaseFinishesWithTheTailThenTranscribesAndPastes() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         let release = t0 + 2 * DictationClock.second
         XCTAssertEqual(session.handle(.gesture(.finish, at: release)), [
             .tone(.stop),
@@ -75,9 +75,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertTrue(session.isIdle)
     }
 
-    func testTheDoneToneNeedsTwoSecondsAfterTheStopTone() {
+    func testTheDoneToneNeedsTwoSecondsAfterTheStopTone() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         let release = t0 + DictationClock.second
         _ = session.handle(.gesture(.finish, at: release))
         _ = session.handle(.captured(session: id, clip: loud))
@@ -119,7 +119,7 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertEqual(session.capture?.phase, .finishing)
     }
 
-    func testAChordDiscardsWithoutAStopTone() {
+    func testAChordDiscardsWithoutAStopTone() throws {
         var session = machine()
         _ = session.handle(.gesture(.start, at: t0))
         XCTAssertEqual(session.handle(.gesture(.discard(.key), at: t0 + 20 * ms)), [
@@ -128,7 +128,7 @@ final class DictationSessionTests: XCTestCase {
             .report(job: 1, outcome: .discarded)
         ])
         var held = machine()
-        let id = recordedSession(&held)
+        let id = try recordedSession(&held)
         let effects = held.handle(.gesture(.discard(.key), at: t0 + 900 * ms))
         XCTAssertEqual(effects, [
             .retractStartTone,
@@ -140,10 +140,10 @@ final class DictationSessionTests: XCTestCase {
         ])
     }
 
-    func testCancelPathsPlayTheCancelToneOnlyForTheShortcutAndTheMenu() {
+    func testCancelPathsPlayTheCancelToneOnlyForTheShortcutAndTheMenu() throws {
         for (event, tone) in [(DictationSessionEvent.gesture(.cancel, at: t0 + 800 * ms), false), (.gesture(.cancelShortcut, at: t0 + 800 * ms), true), (.menuCancel(at: t0 + 800 * ms), true)] {
             var session = machine()
-            let id = recordedSession(&session)
+            let id = try recordedSession(&session)
             let effects = session.handle(event)
             XCTAssertEqual(effects.contains(.tone(.cancel)), tone, "\(event)")
             XCTAssertTrue(effects.contains(.indicator(.cancelled)))
@@ -243,22 +243,22 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertNil(session.capture)
     }
 
-    func testASilentClipIsDiscardedQuietlyAfterTheTail() {
+    func testASilentClipIsDiscardedQuietlyAfterTheTail() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         let effects = session.handle(.captured(session: id, clip: DictationClipStats(samples: 16_000, loudestDBFS: -50.5)))
         XCTAssertEqual(effects, [.cancelRecognizer(session: id), .discardClip(session: id), .indicator(.discarded), .report(job: id, outcome: .silent)])
         XCTAssertTrue(session.isIdle)
         var edge = machine()
-        let edgeID = recordedSession(&edge)
+        let edgeID = try recordedSession(&edge)
         _ = edge.handle(.gesture(.finish, at: t0 + DictationClock.second))
         XCTAssertEqual(edge.handle(.captured(session: edgeID, clip: DictationClipStats(samples: 16_000, loudestDBFS: -50))).first, .indicator(.submitted(job: edgeID)))
     }
 
-    func testAnEmptyTranscriptCompletesWithoutPasteOrTone() {
+    func testAnEmptyTranscriptCompletesWithoutPasteOrTone() throws {
         var session = DictationSessionMachine(plan: DictationEnginePlan(choice: .apple, primary: .speechTranscriber))
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: id, clip: loud))
         XCTAssertEqual(session.handle(.recognized(job: id, engine: .speechTranscriber, result: .success("   "))), [
@@ -269,9 +269,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertTrue(session.isIdle)
     }
 
-    func testAnEmptyTranscriptOfALoudClipRetriesOnWhisperOnceInAutomatic() {
+    func testAnEmptyTranscriptOfALoudClipRetriesOnWhisperOnceInAutomatic() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: id, clip: DictationClipStats(samples: 16_000, loudestDBFS: -40)))
         XCTAssertEqual(session.handle(.recognized(job: id, engine: .speechTranscriber, result: .success(""))), [.rerun(job: id, engine: .whisper)])
@@ -282,15 +282,15 @@ final class DictationSessionTests: XCTestCase {
             .report(job: id, outcome: .empty)
         ])
         var quiet = machine()
-        let quietID = recordedSession(&quiet)
+        let quietID = try recordedSession(&quiet)
         _ = quiet.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = quiet.handle(.captured(session: quietID, clip: DictationClipStats(samples: 16_000, loudestDBFS: -40.5)))
         XCTAssertEqual(quiet.handle(.recognized(job: quietID, engine: .speechTranscriber, result: .failure(.noSpeech))).last, .report(job: quietID, outcome: .empty))
     }
 
-    func testAnEngineFailureFallsBackToWhisperThenFailsWithTheFailureHUD() {
+    func testAnEngineFailureFallsBackToWhisperThenFailsWithTheFailureHUD() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: id, clip: loud))
         XCTAssertEqual(session.handle(.recognized(job: id, engine: .speechTranscriber, result: .failure(.failed("analyzer")))), [.rerun(job: id, engine: .whisper)])
@@ -301,15 +301,15 @@ final class DictationSessionTests: XCTestCase {
             .report(job: id, outcome: .failed("The agent isn't running."))
         ])
         var appleOnly = DictationSessionMachine(plan: DictationEnginePlan(choice: .apple, primary: .speechTranscriber))
-        let appleID = recordedSession(&appleOnly)
+        let appleID = try recordedSession(&appleOnly)
         _ = appleOnly.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = appleOnly.handle(.captured(session: appleID, clip: loud))
         XCTAssertTrue(appleOnly.handle(.recognized(job: appleID, engine: .speechTranscriber, result: .failure(.timedOut))).contains(.indicator(.jobFailed(job: appleID))))
     }
 
-    func testAnUndeterminedSpeechPermissionAsksOnceAndSendsTheClipToWhisper() {
+    func testAnUndeterminedSpeechPermissionAsksOnceAndSendsTheClipToWhisper() throws {
         var session = DictationSessionMachine(plan: DictationEnginePlan(choice: .automatic, primary: .speechRecognizer, fallback: .whisper))
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: id, clip: loud))
         XCTAssertEqual(session.handle(.recognized(job: id, engine: .speechRecognizer, result: .failure(.permissionUndetermined))), [.requestSpeechPermission, .rerun(job: id, engine: .whisper)])
@@ -328,9 +328,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertEqual(session.handle(.menuStart(at: t0 + 3 * DictationClock.second)), failure)
     }
 
-    func testAPressDuringTheTailStartsAfterThatClipFinishes() {
+    func testAPressDuringTheTailStartsAfterThatClipFinishes() throws {
         var session = machine()
-        let first = recordedSession(&session)
+        let first = try recordedSession(&session)
         let release = t0 + DictationClock.second
         _ = session.handle(.gesture(.finish, at: release))
         XCTAssertEqual(session.handle(.gesture(.start, at: release + 100 * ms)), [])
@@ -345,9 +345,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertTrue(session.deferred.isEmpty)
     }
 
-    func testAPressWhileTranscribingStartsANewSessionAndPastesKeepSubmissionOrder() {
+    func testAPressWhileTranscribingStartsANewSessionAndPastesKeepSubmissionOrder() throws {
         var session = machine()
-        let first = recordedSession(&session)
+        let first = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: first, clip: loud))
         let secondPress = t0 + 3 * DictationClock.second
@@ -367,9 +367,9 @@ final class DictationSessionTests: XCTestCase {
         XCTAssertEqual(session.jobs.map(\.phase), [.inserting, .inserting])
     }
 
-    func testAFailedPasteShowsTheFailureHUD() {
+    func testAFailedPasteShowsTheFailureHUD() throws {
         var session = machine()
-        let id = recordedSession(&session)
+        let id = try recordedSession(&session)
         _ = session.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = session.handle(.captured(session: id, clip: loud))
         _ = session.handle(.recognized(job: id, engine: .speechTranscriber, result: .success("text")))
@@ -379,7 +379,7 @@ final class DictationSessionTests: XCTestCase {
             .report(job: id, outcome: .inserted(.failed("clipboard")))
         ])
         var copied = machine()
-        let copiedID = recordedSession(&copied)
+        let copiedID = try recordedSession(&copied)
         _ = copied.handle(.gesture(.finish, at: t0 + DictationClock.second))
         _ = copied.handle(.captured(session: copiedID, clip: loud))
         _ = copied.handle(.recognized(job: copiedID, engine: .speechTranscriber, result: .success("text")))

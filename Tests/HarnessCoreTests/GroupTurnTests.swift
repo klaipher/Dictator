@@ -125,9 +125,9 @@ final class GroupTurnTests: XCTestCase {
         hermes.failing = nil
         hermes.answer = { _, _ in "ok" }
         _ = try link.message(chat: mia.memberKey(in: "12345-7"), text: "next")
-        XCTAssertTrue(content(hermes.requests.last!).contains("Kai answered in the group: Take the train."))
+        XCTAssertTrue(try content(XCTUnwrap(hermes.requests.last)).contains("Kai answered in the group: Take the train."))
         _ = try link.message(chat: kai.memberKey(in: "12345-7"), text: "next")
-        XCTAssertFalse(content(hermes.requests.last!).contains("answered in the group"), "a member gets no note of its own answer")
+        XCTAssertFalse(try content(XCTUnwrap(hermes.requests.last)).contains("answered in the group"), "a member gets no note of its own answer")
     }
 
     func testDiscussRoundAndLeadSummary() throws {
@@ -166,8 +166,8 @@ final class GroupTurnTests: XCTestCase {
         XCTAssertTrue(content(lead).contains("Mia: Mia adds one thing."))
         hermes.answer = { _, _ in "ok" }
         _ = try link.message(chat: members[3].memberKey(in: "777"), text: "next")
-        XCTAssertTrue(content(hermes.requests.last!).contains("Kai answered in the group: Kai says hi"), "a member outside the rounds keeps its notes")
-        XCTAssertTrue(content(hermes.requests.last!).contains("Mia answered in the group: Mia adds one thing."))
+        XCTAssertTrue(try content(XCTUnwrap(hermes.requests.last)).contains("Kai answered in the group: Kai says hi"), "a member outside the rounds keeps its notes")
+        XCTAssertTrue(try content(XCTUnwrap(hermes.requests.last)).contains("Mia answered in the group: Mia adds one thing."))
         let summary = try XCTUnwrap(stream.first { $0["summary"] as? Bool == true && $0["reply"] != nil })
         XCTAssertEqual(summary["agent"] as? Int, members[0].id)
         XCTAssertEqual(summary["reply"] as? String, "Summary by Kai")

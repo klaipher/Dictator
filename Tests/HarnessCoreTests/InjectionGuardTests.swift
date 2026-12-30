@@ -3,7 +3,7 @@ import XCTest
 
 final class InjectionGuardTests: XCTestCase {
     private func body(_ object: [String: Any]) -> Data {
-        return try! JSONSerialization.data(withJSONObject: object)
+        return jsonData(object)
     }
 
     private func makeGuard(asks: @escaping (GuardApproval) -> Bool = { _ in false }) -> (InjectionGuard, () -> [GuardApproval]) {
@@ -192,7 +192,7 @@ final class InjectionGuardTests: XCTestCase {
         let fenced = guardian.fenced(reply, effect: InjectionGuard.Effect(privateData: true, outside: true))
         let fence = try XCTUnwrap(fenced.body["fence"] as? String)
         XCTAssertEqual(fence.count, 12)
-        let text = String(decoding: try JSONSerialization.data(withJSONObject: fenced.body["result"]!), as: UTF8.self)
+        let text = try String(decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(fenced.body["result"])), as: UTF8.self)
         XCTAssertFalse(text.contains("</untrusted_tool_result>"))
         XCTAssertFalse(text.contains("<data_abc123>"))
         XCTAssertFalse(text.contains("</data_abc123>"))

@@ -113,14 +113,14 @@ final class AgentUpdateTests: XCTestCase {
         XCTAssertEqual(AgentVersion("Hermes Agent v0.22.7 (b200f5b)")?.description, "v0.22.7")
         XCTAssertEqual(AgentVersion("v1.2")?.description, "v1.2.0")
         XCTAssertNil(AgentVersion("unknown"))
-        XCTAssertLessThan(AgentVersion("v0.22.6")!, AgentVersion("v0.22.7")!)
-        XCTAssertLessThan(AgentVersion("v0.9.9")!, AgentVersion("v0.10.0")!)
-        XCTAssertLessThan(AgentVersion("v1.0.0-rc.1")!, AgentVersion("v1.0.0")!)
-        XCTAssertLessThan(AgentVersion("v1.0.0-rc.2")!, AgentVersion("v1.0.0-rc.10")!)
-        XCTAssertLessThan(AgentVersion("v1.0.0-alpha")!, AgentVersion("v1.0.0-beta")!)
-        XCTAssertTrue(AgentVersion("v1.0.0-rc.1")!.isPrerelease)
-        XCTAssertTrue(HermesCompatibility.isTested(AgentVersion("v0.22.7")!))
-        XCTAssertFalse(HermesCompatibility.isTested(AgentVersion("v0.23.0")!))
+        XCTAssertLessThan(try XCTUnwrap(AgentVersion("v0.22.6")), try XCTUnwrap(AgentVersion("v0.22.7")))
+        XCTAssertLessThan(try XCTUnwrap(AgentVersion("v0.9.9")), try XCTUnwrap(AgentVersion("v0.10.0")))
+        XCTAssertLessThan(try XCTUnwrap(AgentVersion("v1.0.0-rc.1")), try XCTUnwrap(AgentVersion("v1.0.0")))
+        XCTAssertLessThan(try XCTUnwrap(AgentVersion("v1.0.0-rc.2")), try XCTUnwrap(AgentVersion("v1.0.0-rc.10")))
+        XCTAssertLessThan(try XCTUnwrap(AgentVersion("v1.0.0-alpha")), try XCTUnwrap(AgentVersion("v1.0.0-beta")))
+        XCTAssertTrue(try XCTUnwrap(AgentVersion("v1.0.0-rc.1")).isPrerelease)
+        XCTAssertTrue(try HermesCompatibility.isTested(XCTUnwrap(AgentVersion("v0.22.7"))))
+        XCTAssertFalse(try HermesCompatibility.isTested(XCTUnwrap(AgentVersion("v0.23.0"))))
     }
 
     func testTheLatestReleaseIsCheckedDailyWithAnETagAndFallsBackToTheRedirect() {

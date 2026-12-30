@@ -2,17 +2,15 @@ import XCTest
 @testable import HarnessCore
 
 final class AlwaysAllowPermissionsTests: XCTestCase {
-    var root: URL!
-    var files: PermissionFiles!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("always-allow-\(UUID().uuidString)", isDirectory: true)
+    lazy var files = PermissionFiles(telegram: root.appendingPathComponent("telegram-permissions.json"), telegramMirror: root.appendingPathComponent("mirror/telegram-permissions.json"), mac: root.appendingPathComponent("mac-permissions.json"))
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("always-allow-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        files = PermissionFiles(telegram: root.appendingPathComponent("telegram-permissions.json"), telegramMirror: root.appendingPathComponent("mirror/telegram-permissions.json"), mac: root.appendingPathComponent("mac-permissions.json"))
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
     }
 
     override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func write(_ json: String) throws {

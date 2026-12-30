@@ -2,12 +2,12 @@ import XCTest
 @testable import HarnessCore
 
 final class SettingsTests: XCTestCase {
-    private var root: URL!
-    private var harness: Harness!
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("settings-\(UUID().uuidString)")
+    private var harness: Harness?
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("settings-\(UUID().uuidString)")
         let paths = HarnessPaths(root: root)
-        harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.settings.\(getpid())"))
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.settings.\(getpid())"))
+        self.harness = harness
         harness.handlesSignals = false
         try HarnessConfig.default.save(to: paths.config)
     }
@@ -19,6 +19,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testTheDailyLimitAcceptsUnlimitedOrASensibleNumber() throws {
+        let harness = try XCTUnwrap(harness)
         try harness.setDailyLimit(0)
         XCTAssertEqual(try harness.loadConfig().dailyRequestLimit, 0)
         try harness.setDailyLimit(500)
@@ -29,6 +30,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testVMResourcesStayWithinTheMacAndTheDiskOnlyGrows() throws {
+        let harness = try XCTUnwrap(harness)
         let limits = HarnessResources.limits
         let config = try harness.loadConfig()
         try harness.setResources(HarnessResources(cpus: 1, memoryMB: 2048, diskGB: config.diskGB + 8))
@@ -41,6 +43,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testLockdownKeepsTheVMOfflineAndCommandsAsking() throws {
+        let harness = try XCTUnwrap(harness)
         _ = try harness.setInternet(false)
         _ = try harness.setAutoApprove(false)
         XCTAssertTrue(try harness.setInternet(true))
@@ -57,6 +60,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testLockdownTurnedOnWhileAKeyIsCheckedStaysOn() throws {
+        let harness = try XCTUnwrap(harness)
         let checking = DispatchSemaphore(value: 0)
         let answer = DispatchSemaphore(value: 0)
         harness.keyValidator = LLMKeyValidator(fetch: { _ in
@@ -65,7 +69,7 @@ final class SettingsTests: XCTestCase {
             return (200, Data(#"{"data":[{"id":"gpt-5.5"}]}"#.utf8))
         })
         XCTAssertTrue(try harness.loadConfig().internet)
-        let harness = harness!
+        let harness = try XCTUnwrap(harness)
         let done = DispatchSemaphore(value: 0)
         var status = 0
         Thread {
@@ -85,6 +89,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testLockdownThatCouldNotBeSavedIsNotEnforcedOrLiftedInMemory() throws {
+        let harness = try XCTUnwrap(harness)
         XCTAssertFalse(harness.isLockdown)
         let folder = harness.paths.config.deletingLastPathComponent()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
@@ -97,11 +102,12 @@ final class SettingsTests: XCTestCase {
     }
 
     func testReviewPrioritySpeedAndApprovals() throws {
+        let harness = try XCTUnwrap(harness)
         try harness.setReviewReports(false)
         XCTAssertFalse(try harness.loadConfig().reviewReports)
         XCTAssertThrowsError(try harness.setPriority(true), "priority speed is only for the ChatGPT plan")
         var config = try harness.loadConfig()
-        config.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try config.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         try config.save(to: harness.paths.config)
         XCTAssertTrue(try harness.setPriority(true))
         XCTAssertEqual(try harness.loadConfig().serviceTier, "priority")
@@ -123,6 +129,7 @@ final class SettingsTests: XCTestCase {
     }
 
     func testAChatCommandChangingTheVMIsCheckedAndCantCrashIt() throws {
+        let harness = try XCTUnwrap(harness)
         _ = try harness.setInternet(false)
         harness.confirmMacScript = { _ in false }
         guard case .failure = harness.changeVM(cpus: nil, memoryGB: nil, internet: true) else {

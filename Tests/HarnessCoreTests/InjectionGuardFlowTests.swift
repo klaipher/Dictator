@@ -24,7 +24,7 @@ final class FakeIntegrityVM {
             controls.append(mode)
             sweptWindows.append(((try? JSONSerialization.jsonObject(with: input ?? Data())) as? [String: Any])?["id"] as? String ?? "")
             frozen = !programs.isEmpty
-            let data = try! JSONSerialization.data(withJSONObject: ["programs": programs])
+            let data = jsonData(["programs": programs])
             return .success(String(decoding: data, as: UTF8.self))
         }
         if mode == "kill" {
@@ -56,7 +56,7 @@ final class FakeIntegrityVM {
                 objects[digest] = content
                 entries[path] = ["t": path == IntegrityWatch.crontab ? "c" : "f", "m": 0o644, "h": digest, "s": content.utf8.count, "k": "", "o": true]
             }
-            let data = try! JSONSerialization.data(withJSONObject: ["entries": entries, "truncated": [String]()])
+            let data = jsonData(["entries": entries, "truncated": [String]()])
             return .success("noise from a profile\n" + String(decoding: data, as: UTF8.self))
         }
         let plan = ((try? JSONSerialization.jsonObject(with: input ?? Data())) as? [String: Any])?["items"] as? [[String: Any]] ?? []
@@ -76,7 +76,7 @@ final class FakeIntegrityVM {
             done.append(path)
         }
         restores.append(done)
-        let data = try! JSONSerialization.data(withJSONObject: ["done": done, "failed": failed])
+        let data = jsonData(["done": done, "failed": failed])
         return .success(String(decoding: data, as: UTF8.self))
     }
 }
@@ -156,7 +156,7 @@ final class GuardFlow {
     }
 
     func body(_ object: [String: Any]) -> Data {
-        return try! JSONSerialization.data(withJSONObject: object)
+        return jsonData(object)
     }
 
     func owner(_ text: String) {

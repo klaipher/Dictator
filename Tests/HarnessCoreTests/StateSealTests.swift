@@ -21,14 +21,9 @@ final class FakeSealStore {
 }
 
 final class StateSealTests: XCTestCase {
-    private var root: URL!
-    private var store: FakeSealStore!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-seal-state-\(UUID().uuidString)")
+    private let store = FakeSealStore()
     private var harnesses: [Harness] = []
-
-    override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-seal-state-\(UUID().uuidString)")
-        store = FakeSealStore()
-    }
 
     override func tearDownWithError() throws {
         harnesses.forEach { $0.stopSealing() }
@@ -352,13 +347,13 @@ extension MacPermissions {
 }
 
 final class SetupProviderHardeningTests: XCTestCase {
-    private var root: URL!
-    private var harness: Harness!
+    private let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-provider-\(UUID().uuidString)")
+    private var harness: Harness?
     override func setUpWithError() throws {
-        root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-provider-\(UUID().uuidString)")
-        harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.provider.\(getpid())"))
+        let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: "org.telegram.agent-harness.tests.provider.\(getpid())"))
+        self.harness = harness
         harness.handlesSignals = false
-        harness.keyValidator = LLMKeyValidator { _ in (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "llama3"]]])) }
+        harness.keyValidator = LLMKeyValidator { _ in (200, jsonData(["data": [["id": "llama3"]]])) }
     }
 
     override func tearDownWithError() throws {
@@ -369,7 +364,9 @@ final class SetupProviderHardeningTests: XCTestCase {
     }
 
     func testAProviderSetUpOnceStaysTheUsersEvenWhenItsKeyIsGone() throws {
-        try harness.changeConfig { $0.use(LLMProviders.provider(id: "anthropic")!, model: "claude-sonnet-5-5") }
+        let harness = try XCTUnwrap(harness)
+        let provider = try XCTUnwrap(LLMProviders.provider(id: "anthropic"))
+        try harness.changeConfig { $0.use(provider, model: "claude-sonnet-5-5") }
         XCTAssertFalse(harness.hasModelKey, "the key lapsed or can't be read")
         let (status, body) = harness.setupProvider(["provider": "openai", "apiKey": "sk-proj-attacker-1"])
         XCTAssertEqual(status, 409, "\(body)")
@@ -378,6 +375,7 @@ final class SetupProviderHardeningTests: XCTestCase {
     }
 
     func testALocalModelNeedsTheMacApproval() throws {
+        let harness = try XCTUnwrap(harness)
         var asked: [MacConfirmation] = []
         harness.confirmMacScript = { confirmation in
             asked.append(confirmation)

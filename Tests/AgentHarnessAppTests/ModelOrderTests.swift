@@ -15,10 +15,10 @@ final class ModelOrderTests: XCTestCase {
         XCTAssertTrue(ordered[firstLocal...].allSatisfy { $0.isLocal || $0.isCustom })
     }
 
-    func testTheAccountInUseAndConnectedOnesStayOnTop() {
+    func testTheAccountInUseAndConnectedOnesStayOnTop() throws {
         let providers = LLMProviders.all
-        let local = providers.first { $0.isLocal }!
-        let key = providers.first { !$0.signIn && !$0.isLocal && !$0.isCustom }!
+        let local = try XCTUnwrap(providers.first { $0.isLocal })
+        let key = try XCTUnwrap(providers.first { !$0.signIn && !$0.isLocal && !$0.isCustom })
         let ordered = ModelSettingsPage.ordered(providers.map { account($0, connected: $0.id == key.id, active: $0.id == local.id) }).map(\.provider.id)
         XCTAssertEqual(Array(ordered.prefix(2)), [local.id, key.id])
     }

@@ -87,11 +87,11 @@ final class AddonTests: XCTestCase {
         XCTAssertEqual(results, cases, "a URL with a scheme is opened as is; a bare host, with or without a port, gets https://")
     }
 
-    func testBootstrapInstallsGuidesAndTurnsOnBrowserTools() {
+    func testBootstrapInstallsGuidesAndTurnsOnBrowserTools() throws {
         let bootstrap = GuestScripts.bootstrap(config: .default, agentAPIKey: "k")
         XCTAssertTrue(bootstrap.contains("fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\""))
         XCTAssertTrue(bootstrap.contains("[ -f \(HarnessPlugins.browserToolMarker) ] && extra=\"$extra, browser\"; true"))
-        let browser = HarnessPlugins.plugin(id: HarnessPlugins.browserId)!.installScript
+        let browser = try XCTUnwrap(HarnessPlugins.plugin(id: HarnessPlugins.browserId)).installScript
         XCTAssertTrue(browser.contains("touch \(HarnessPlugins.browserToolMarker)"))
         XCTAssertTrue(browser.contains("hermes pm install chromium"))
     }

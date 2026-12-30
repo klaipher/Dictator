@@ -142,7 +142,7 @@ final class LocalWebWidgetStateTests: LocalAgentTestCase {
     private final class Loader: NSObject, WKNavigationDelegate {
         var finished: (() -> Void)?
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             finished?()
             finished = nil
         }

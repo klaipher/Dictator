@@ -375,7 +375,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
         }
         calls.append("page \(limit) \(before.map(String.init) ?? "-")")
         let before = before.map { strays[$0] ?? $0 }
-        return Array(history.filter { before == nil || $0.id < before! }.suffix(limit))
+        return Array(history.filter { message in before.map { message.id < $0 } ?? true }.suffix(limit))
     }
 
     var topicHistory: [Int64: [LocalAgentMessage]] = [:]
@@ -385,7 +385,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
             return topic == nil ? messages(in: chat, limit: limit, before: before) : []
         }
         calls.append("topic \(topic) page \(limit) \(before.map(String.init) ?? "-")")
-        return Array(history.filter { before == nil || $0.id < before! }.suffix(limit))
+        return Array(history.filter { message in before.map { message.id < $0 } ?? true }.suffix(limit))
     }
 
     func messages(in chat: LocalAgentChat, limit: Int, after: Int32?, topic: Int64?) -> [LocalAgentMessage]? {
@@ -393,7 +393,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
         if let after, !history.contains(where: { $0.id == after }) {
             return nil
         }
-        return Array(history.filter { after == nil || $0.id > after! }.prefix(limit))
+        return Array(history.filter { message in after.map { message.id > $0 } ?? true }.prefix(limit))
     }
 
     func summarize(_ messageId: Int32, in chat: LocalAgentChat, language: String?) -> Result<String, LocalAgentActionError> {
@@ -543,7 +543,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
             return nil
         }
         let events: [[String: Any]] = [["by": "Bob", "action": "deleted a message: “spam”"], ["by": "Carol", "action": "joined"]]
-        return Array(events.filter { query == nil || ($0["action"] as? String)?.contains(query!) == true }.prefix(limit))
+        return Array(events.filter { event in query.map { (event["action"] as? String)?.contains($0) == true } ?? true }.prefix(limit))
     }
 
     func setChatOptions(_ chat: LocalAgentChat, historyForNewMembers: Bool?, signatures: Bool?) -> String? {
@@ -675,12 +675,12 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     var translation: LocalAgentChatTranslation? = LocalAgentChatTranslation(from: "ru", to: "en", enabled: false, tone: "neutral", barHidden: false, premium: true)
 
     func appSettings() -> [LocalAgentAppSettingValue]? {
-        return [LocalAgentAppSettingValue(key: "power.saving", group: "Power saving", title: "Power saving mode", value: settingValues["power.saving"]!, options: nil), LocalAgentAppSettingValue(key: "calls.microphone", group: "Calls", title: "Microphone", value: settingValues["calls.microphone"]!, options: ["default", "MacBook Microphone"])]
+        return [LocalAgentAppSettingValue(key: "power.saving", group: "Power saving", title: "Power saving mode", value: settingValues["power.saving", default: false], options: nil), LocalAgentAppSettingValue(key: "calls.microphone", group: "Calls", title: "Microphone", value: settingValues["calls.microphone", default: "default"], options: ["default", "MacBook Microphone"])]
     }
 
     func setAppSettings(_ values: [String: Any]) -> String? {
         settingValues.merge(values) { $1 }
-        calls.append("settings " + values.keys.sorted().map { "\($0)=\(values[$0]!)" }.joined(separator: " "))
+        calls.append("settings " + values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
         return nil
     }
 
@@ -914,7 +914,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
     }
 
     func updateLiveLocation(in chat: LocalAgentChat, latitude: Double?, longitude: Double?, stop: Bool) -> String? {
-        calls.append(stop ? "live stop \(chat.id)" : "live move \(chat.id) \(latitude!),\(longitude!)")
+        calls.append(stop ? "live stop \(chat.id)" : "live move \(chat.id) \(latitude.map { "\($0)" } ?? "-"),\(longitude.map { "\($0)" } ?? "-")")
         return nil
     }
 
@@ -990,7 +990,7 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
         guard chat.kind == .group else {
             return nil
         }
-        let matching = joinRequests.filter { query == nil || $0.user.title.localizedCaseInsensitiveContains(query!) }
+        let matching = joinRequests.filter { request in query.map { request.user.title.localizedCaseInsensitiveContains($0) } ?? true }
         return (Array(matching.prefix(limit)), matching.count)
     }
 
@@ -1098,13 +1098,8 @@ final class EngineEnvironment: LocalAgentEnvironment, @unchecked Sendable {
 }
 
 final class LocalAgentEngineActionTests: LocalAgentTestCase {
-    private var environment: EngineEnvironment!
-    private var dispatcher: LocalAgentActionDispatcher!
-
-    override func setUp() {
-        environment = EngineEnvironment()
-        dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
-    }
+    private let environment = EngineEnvironment()
+    private lazy var dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
 
     func testAmbiguousChatListsOnlyPermittedCandidatesAndReadsNothing() throws {
         environment.titledChats = [.user, .group, .secret, .service, .channel].enumerated().map { index, kind in
@@ -1448,7 +1443,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertNotNil(try dispatcher.perform(action: "notification_settings", params: [:]).get() as? [String: Any])
         XCTAssertNotNil(dispatcher.perform(action: "set_notifications", params: ["scope": "bots", "enabled": false]).failureValue)
         XCTAssertNotNil(dispatcher.perform(action: "set_notifications", params: ["scope": "groups"]).failureValue)
-        XCTAssertTrue("\(dispatcher.perform(action: "set_notifications", params: ["chat": "-1001234", "previews": false]).failureValue!)".contains("chat_settings"))
+        XCTAssertTrue(try "\(XCTUnwrap(dispatcher.perform(action: "set_notifications", params: ["chat": "-1001234", "previews": false]).failureValue))".contains("chat_settings"))
         _ = try dispatcher.perform(action: "set_notifications", params: ["scope": "groups", "enabled": false]).get()
         _ = try dispatcher.perform(action: "set_notifications", params: ["contacts_joined": false]).get()
         XCTAssertEqual(environment.calls, ["notifications groups false - -", "notifications - - - false"])
@@ -2207,7 +2202,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let topic = (1 ... 250).map { LocalAgentMessage(id: Int32(1000 + $0), date: start + Int32($0) * 3600, from: "Bob", outgoing: false, text: "topic \($0)") }
         environment.topicHistory = [9: topic]
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(start + 100 * 3600)))
-        let day = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let day = try String(format: "%04d-%02d-%02d", XCTUnwrap(parts.year), XCTUnwrap(parts.month), XCTUnwrap(parts.day))
         let until = try XCTUnwrap(LocalAgentActionDispatcher.endOfDay(day))
         let found = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: ["chat": "-100", "topic": 9, "date": day, "limit": 5]).get() as? [String: Any])
         XCTAssertEqual((found["messages"] as? [[String: Any]])?.compactMap { $0["text"] as? String }, topic.filter { $0.date <= until }.suffix(5).map(\.text), "the day is looked for in the topic's own messages")
@@ -2221,7 +2216,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         let unsent = LocalAgentMessage(id: 3, date: start + 3 * 86400, from: "Me", outgoing: true, text: "never sent", details: LocalAgentMessageDetails(sending: true))
         environment.history = sent + [unsent]
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(start)))
-        let day = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let day = try String(format: "%04d-%02d-%02d", XCTUnwrap(parts.year), XCTUnwrap(parts.month), XCTUnwrap(parts.day))
         let found = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: ["chat": "-100", "date": day, "limit": 20]).get() as? [String: Any])
         XCTAssertEqual((found["messages"] as? [[String: Any]])?.compactMap { $0["text"] as? String }, (42 ... 60).map { "line \($0)" }, "the message that was never sent was written after that day")
         XCTAssertEqual(found["next_before"] as? Int, 142, "the page was full, so the chat goes on before it")
@@ -2230,9 +2225,9 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
     func testADayIsFoundByReadingBackWhenTelegramCannotJumpToIt() throws {
         let start: Int32 = 1_700_000_000
         environment.history = (1 ... 250).map { LocalAgentMessage(id: Int32($0), date: start + Int32($0) * 3600, from: "Bob", outgoing: false, text: "line \($0)") }
-        func day(_ timestamp: Int32) -> String {
+        func day(_ timestamp: Int32) throws -> String {
             let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
-            return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+            return try String(format: "%04d-%02d-%02d", XCTUnwrap(parts.year), XCTUnwrap(parts.month), XCTUnwrap(parts.day))
         }
         func expected(_ date: String, _ limit: Int) throws -> [String] {
             let until = try XCTUnwrap(LocalAgentActionDispatcher.endOfDay(date))
@@ -2245,13 +2240,13 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
             return try XCTUnwrap((try result.get() as? [String: Any])?["messages"] as? [[String: Any]]).compactMap { $0["text"] as? String }
         }
 
-        let far = day(start + 100 * 3600)
+        let far = try day(start + 100 * 3600)
         XCTAssertEqual(try texts(read(far)), try expected(far, 5), "the first message after that day is found two pages back")
         XCTAssertEqual(try expected(far, 5).count, 5)
         XCTAssertEqual(environment.calls.filter { $0.hasPrefix("page") }.prefix(3), ["page 5 -", "page 100 246", "page 100 146"])
 
         environment.calls = []
-        let near = day(start + 246 * 3600 - 86400)
+        let near = try day(start + 246 * 3600 - 86400)
         XCTAssertEqual(try texts(read(near, limit: 30)), try expected(near, 30))
         XCTAssertEqual(environment.calls.filter { $0.hasPrefix("page") }.count, 2, "when the day ends inside the newest page, nothing more is read to find it: \(environment.calls)")
 
@@ -2445,7 +2440,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
             return XCTFail("someone else's bot is refused before anything loads")
         }
         XCTAssertEqual(environment.confirmations.count, asked, "a refused bot asks nothing")
-        XCTAssertTrue("\(dispatcher.perform(action: "fact_check", params: ["chat": "-100", "message_id": 7, "text": "x"]).failureValue!)".contains("fact checkers"))
+        XCTAssertTrue(try "\(XCTUnwrap(dispatcher.perform(action: "fact_check", params: ["chat": "-100", "message_id": 7, "text": "x"]).failureValue))".contains("fact checkers"))
     }
 
     private func starsLedger(count: Int, newest: Date) -> [LocalAgentStarsTransaction] {
@@ -2509,7 +2504,7 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertEqual(redacted["hidden"] as? Int, 2)
 
         environment.earningsAccessByChat["-1001234"] = LocalAgentEarningsAccess(stars: false, ton: true)
-        let starsRefused = "\(dispatcher.perform(action: "stars_history", params: ["chat": "-1001234"]).failureValue!)"
+        let starsRefused = try "\(XCTUnwrap(dispatcher.perform(action: "stars_history", params: ["chat": "-1001234"]).failureValue))"
         XCTAssertTrue(starsRefused.contains("currency ton works"), starsRefused)
         _ = try dispatcher.perform(action: "stars_history", params: ["chat": "-1001234", "currency": "ton"]).get()
         XCTAssertEqual(environment.calls.last, "stars -1001234 ton all")

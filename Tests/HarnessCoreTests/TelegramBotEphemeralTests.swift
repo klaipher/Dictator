@@ -74,7 +74,7 @@ enum EphemeralUpdates {
 final class TelegramBotEphemeralRulesTests: XCTestCase {
     let owner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", paired: Date())
 
-    func testEphemeralGroupMessagesAreClassifiedByOwnerAndCommand() {
+    func testEphemeralGroupMessagesAreClassifiedByOwnerAndCommand() throws {
         let now = Date()
         XCTAssertEqual(TelegramBotInbox.classify(EphemeralUpdates.command(1, text: "/ask@dictator_test_bot when is the release?"), owner: owner, now: now), .ownerCommand(TelegramBotGroupCommand(kind: .ask, argument: "when is the release?", chat: -1_001_234_567_890, title: "Team", ephemeral: 77, user: 42)))
         XCTAssertEqual(TelegramBotInbox.classify(EphemeralUpdates.command(2, text: "/TLDR"), owner: owner, now: now), .ownerCommand(TelegramBotGroupCommand(kind: .tldr, argument: "", chat: -1_001_234_567_890, title: "Team", ephemeral: 77, user: 42)))
@@ -91,13 +91,13 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertEqual(topic.thread, 12, "a forum topic keeps its thread")
         XCTAssertNil(plain.thread, "a reply thread in an ordinary group isn't a topic")
         var channel = EphemeralUpdates.command(12, text: "/ask hi")
-        var message = channel["message"] as! [String: Any]
+        var message = try XCTUnwrap(channel["message"] as? [String: Any])
         message["chat"] = ["id": -1_009_999, "type": "channel", "title": "News"]
         channel["message"] = message
         XCTAssertEqual(TelegramBotInbox.classify(channel, owner: owner, now: now), .ignore("channel chat"))
     }
 
-    func testBotAPIChatIdsBecomeTheIdsTheTelegramToolsTake() {
+    func testBotAPIChatIdsBecomeTheIdsTheTelegramToolsTake() throws {
         XCTAssertEqual(TelegramBotChatId.agentChat(-1_001_234_567_890), String((2 << 32) | 1_234_567_890), "a supergroup is a channel peer")
         XCTAssertEqual(TelegramBotChatId.agentChat(-4567), String((1 << 32) | 4567), "a basic group is a group peer")
         XCTAssertEqual(TelegramBotChatId.agentChat(42), "42")
@@ -105,7 +105,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertEqual(TelegramBotChatId.agentChat(-1_007_000_000_000), String((Int64(1) << 35) | (2 << 32) | (7_000_000_000 & 0xffff_ffff)))
         XCTAssertNil(TelegramBotChatId.agentChat(0))
         for chat: Int64 in [-1_001_234_567_890, -4567, 42, 7_000_000_000, -1_007_000_000_000] {
-            let value = Int64(TelegramBotChatId.agentChat(chat)!)!
+            let value = try XCTUnwrap(Int64(XCTUnwrap(TelegramBotChatId.agentChat(chat))))
             XCTAssertTrue(value >= 0 && value >> 35 < 1 << 24 && (value >> 32) & 0x7 <= 3, "LocalAgent accepts \(chat) as a peer id")
         }
         let command = TelegramBotGroupCommand(kind: .tldr, argument: "", chat: -1_001_234_567_890, title: "Team", ephemeral: 1, user: 42)
@@ -176,7 +176,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertTrue(("a:s:" + token).utf8.count <= 64)
     }
 
-    func testInlineResultIdsCarryTheirIssueTimeAndOnlyFreshOnesCount() {
+    func testInlineResultIdsCarryTheirIssueTimeAndOnlyFreshOnesCount() throws {
         let now = Date()
         let id = TelegramBotInline.resultId(issued: now, token: TelegramBotConfirm.token())
         XCTAssertTrue(id.utf8.count <= 64)
@@ -189,7 +189,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertFalse(TelegramBotInline.isPublic(tool: "mcp__telegram__read_messages"))
         XCTAssertFalse(TelegramBotInline.isPublic(tool: "mcp__memory__recall"))
         XCTAssertFalse(TelegramBotInline.isPublic(tool: "read_file"))
-        let chosen = TelegramBotChosenResult(EphemeralUpdates.chosen(1, from: 42, query: "weather"))!
+        let chosen = try XCTUnwrap(TelegramBotChosenResult(EphemeralUpdates.chosen(1, from: 42, query: "weather")))
         let request = TelegramBotRunner.inlineRequest(chosen)
         XCTAssertEqual(request.chat, TelegramBotRunner.inlineChat)
         XCTAssertTrue(request.temporary && request.fresh, "no history and no memory")
@@ -270,10 +270,10 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertEqual(TelegramBotGuestHost.parse("Here you go.\nNEEDS_OWNER: needs notes"), .needsOwner("needs notes"), "the marker anywhere keeps the text private")
         XCTAssertEqual(TelegramBotGuestHost.parse("needs_owner — private"), .needsOwner("— private"))
         XCTAssertEqual(TelegramBotGuest.visibleOnly("a\u{200B}b\u{2060}c\u{FE0F}d\u{E0041}\u{E007F}e\u{202E}f\u{00AD}g\nh"), "abcdefg\nh", "zero-width, joiners, variation selectors, tags and bidi controls go")
-        let data = try! JSONSerialization.data(withJSONObject: ["result": ["chat": ["id": "5", "type": "group"], "messages": [["from": "@a\u{202E}b", "text": "hi\u{200B}"], ["from": "me", "text": "only mine", "sending": true]]]])
+        let data = jsonData(["result": ["chat": ["id": "5", "type": "group"], "messages": [["from": "@a\u{202E}b", "text": "hi\u{200B}"], ["from": "me", "text": "only mine", "sending": true]]]])
         XCTAssertEqual(TelegramBotGuestHost.history(data, chat: "5"), "@ab: hi")
         XCTAssertNil(TelegramBotGuestHost.history(data, chat: "6"), "a result for another chat is never used")
-        let saved = try! JSONSerialization.data(withJSONObject: ["chat": ["id": "5", "type": "saved"], "messages": []])
+        let saved = jsonData(["chat": ["id": "5", "type": "saved"], "messages": []])
         XCTAssertNil(TelegramBotGuestHost.history(saved, chat: "5"))
         XCTAssertFalse(TelegramBotGuest.plainLinks("[d](https://e/a(b)c?d=X)"), "a destination with a parenthesis is refused for rich holds")
         XCTAssertFalse(TelegramBotGuest.plainLinks("[d](<https://e/ok X>)"))
@@ -361,7 +361,11 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
             XCTAssertNotNil(gate, "every page in the web step opens behind a redirect gate")
             let origin = URL(string: address)
             for target in ["http://www.Example.com/other", "https://indexed.example/page", "https://lan-rebind.example/admin", "https://indexed.example/?d=" + String(repeating: "x", count: 80)] {
-                hops.append((target, RedirectGates.shared.allows(gate, from: origin, to: URL(string: target)!)))
+                guard let address = URL(string: target) else {
+                    XCTFail("not an address: \(target)")
+                    continue
+                }
+                hops.append((target, RedirectGates.shared.allows(gate, from: origin, to: address)))
             }
             return .ok(["url": address, "title": "T", "text": "page text"])
         }
@@ -415,7 +419,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
 
     func testInAnOwnerCommandAnyUnclassifiedReadCountsAsPrivateSoAComposedAddressAsks() throws {
         func body(_ object: [String: Any]) -> Data {
-            return try! JSONSerialization.data(withJSONObject: object)
+            return jsonData(object)
         }
         let guardian = InjectionGuard()
         var asked: [GuardApproval] = []
@@ -453,7 +457,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
 
     func testTheOwnersCommandIsSingleUseHasEveryToolAndOthersTextStillGuardsIt() throws {
         func body(_ object: [String: Any]) -> Data {
-            return try! JSONSerialization.data(withJSONObject: object)
+            return jsonData(object)
         }
         let guardian = InjectionGuard()
         var asked: [GuardApproval] = []
@@ -489,7 +493,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
 
     func testPersistingToolsAskAfterAnyOutsideTextAndBuiltinsThatPersistAskWhenTainted() {
         func body(_ object: [String: Any]) -> Data {
-            return try! JSONSerialization.data(withJSONObject: object)
+            return jsonData(object)
         }
         let guardian = InjectionGuard()
         var asked: [String] = []
@@ -562,7 +566,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
     }
 
     static func builtinCall(_ proxy: ProxyServer, tool: String, args: [String: Any] = [:], session: String, conversation: String = "", callId: String = "") -> [String: Any] {
-        let body = String(decoding: try! JSONSerialization.data(withJSONObject: ["tool": tool, "args": args, "session_id": session, "conversation_id": conversation, "tool_call_id": callId]), as: UTF8.self)
+        let body = String(decoding: jsonData(["tool": tool, "args": args, "session_id": session, "conversation_id": conversation, "tool_call_id": callId]), as: UTF8.self)
         let response = exchange("POST /harness/builtin HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
         return (try? JSONSerialization.jsonObject(with: Data(response.body.utf8))) as? [String: Any] ?? [:]
     }
@@ -648,7 +652,7 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
             return false
         }
         func fetch(_ url: String) -> ToolReply? {
-            return guardian.check(session: "dm", chat: "dm", service: "web", tool: "web_fetch", body: try! JSONSerialization.data(withJSONObject: ["url": url]))
+            return guardian.check(session: "dm", chat: "dm", service: "web", tool: "web_fetch", body: jsonData(["url": url]))
         }
         guardian.noteUser("dm", text: "summarize https://news.example/post")
         XCTAssertNil(fetch("https://news.example/post"))
@@ -1123,24 +1127,24 @@ print("ok")
     }
 
     func testTheSummoningChatMapsToTheIdTheTelegramToolsTake() {
-        func guest(_ chat: Int64, _ type: String, from user: Int64 = 42, direct: Bool = false) -> TelegramBotGuestMessage {
+        func guest(_ chat: Int64, _ type: String, from user: Int64 = 42, direct: Bool = false) throws -> TelegramBotGuestMessage {
             var place: [String: Any] = ["id": chat, "type": type]
             if direct {
                 place["is_direct_messages"] = true
             }
-            return TelegramBotGuestMessage(EphemeralUpdates.guest(1, from: user, text: "hi", extra: ["chat": place]))!
+            return try XCTUnwrap(TelegramBotGuestMessage(EphemeralUpdates.guest(1, from: user, text: "hi", extra: ["chat": place])))
         }
-        XCTAssertEqual(guest(-1_001_234_567_890, "supergroup").readableChat(bot: 999_000), String((2 << 32) | 1_234_567_890), "a supergroup is a channel peer")
-        XCTAssertEqual(guest(-1_007_000_000_001, "supergroup").readableChat(bot: 999_000), String(((7_000_000_001 >> 32) << 35) | (2 << 32) | (7_000_000_001 & 0xffff_ffff)), "a 33-bit supergroup id keeps its high bits above the namespace")
-        XCTAssertEqual(guest(-4567, "group").readableChat(bot: 999_000), String((1 << 32) | 4567), "a basic group is a group peer")
-        XCTAssertEqual(guest(777, "private").readableChat(bot: 999_000), "777", "a private chat is the other person's user peer")
-        XCTAssertNil(guest(42, "private").readableChat(bot: 999_000), "the owner's own id would be Saved Messages, so the chat isn't known")
-        XCTAssertNil(guest(999_000, "private").readableChat(bot: 999_000), "never the owner's chat with the bot itself")
-        XCTAssertNil(guest(-1_001_234_567_890, "channel").readableChat(bot: 999_000))
-        XCTAssertNil(guest(-1_001_234_567_890, "supergroup", direct: true).readableChat(bot: 999_000), "a channel's direct messages stay closed")
-        XCTAssertNil(guest(-4567, "supergroup").readableChat(bot: 999_000), "a type that doesn't match the id's form is refused")
-        XCTAssertNil(guest(-1_001_234_567_890, "group").readableChat(bot: 999_000))
-        XCTAssertNil(guest(-777, "private").readableChat(bot: 999_000))
+        XCTAssertEqual(try guest(-1_001_234_567_890, "supergroup").readableChat(bot: 999_000), String((2 << 32) | 1_234_567_890), "a supergroup is a channel peer")
+        XCTAssertEqual(try guest(-1_007_000_000_001, "supergroup").readableChat(bot: 999_000), String(((7_000_000_001 >> 32) << 35) | (2 << 32) | (7_000_000_001 & 0xffff_ffff)), "a 33-bit supergroup id keeps its high bits above the namespace")
+        XCTAssertEqual(try guest(-4567, "group").readableChat(bot: 999_000), String((1 << 32) | 4567), "a basic group is a group peer")
+        XCTAssertEqual(try guest(777, "private").readableChat(bot: 999_000), "777", "a private chat is the other person's user peer")
+        XCTAssertNil(try guest(42, "private").readableChat(bot: 999_000), "the owner's own id would be Saved Messages, so the chat isn't known")
+        XCTAssertNil(try guest(999_000, "private").readableChat(bot: 999_000), "never the owner's chat with the bot itself")
+        XCTAssertNil(try guest(-1_001_234_567_890, "channel").readableChat(bot: 999_000))
+        XCTAssertNil(try guest(-1_001_234_567_890, "supergroup", direct: true).readableChat(bot: 999_000), "a channel's direct messages stay closed")
+        XCTAssertNil(try guest(-4567, "supergroup").readableChat(bot: 999_000), "a type that doesn't match the id's form is refused")
+        XCTAssertNil(try guest(-1_001_234_567_890, "group").readableChat(bot: 999_000))
+        XCTAssertNil(try guest(-777, "private").readableChat(bot: 999_000))
     }
 
     final class ScopeEcho: ToolHandler {
@@ -1157,7 +1161,7 @@ print("ok")
 
     func testThePublicScopeCoversOnlyRecentPublicReadsOfTheSummoningChatAndItsOwnImages() throws {
         func body(_ object: [String: Any]) -> Data {
-            return try! JSONSerialization.data(withJSONObject: object)
+            return jsonData(object)
         }
         let session = TelegramBotRunner.inlineChat
         let chat = String((2 << 32) | 1_234_567_890)
@@ -1249,7 +1253,7 @@ print("ok")
 
     func testAGuestTurnCountsAsTaintedSoNothingIsSavedOrSentOutSilently() throws {
         func body(_ object: [String: Any]) -> Data {
-            return try! JSONSerialization.data(withJSONObject: object)
+            return jsonData(object)
         }
         let session = TelegramBotRunner.inlineChat
         let guardian = InjectionGuard()
@@ -1411,24 +1415,21 @@ final class TelegramBotSingleReplyTests: XCTestCase {
 final class TelegramBotEphemeralRunnerTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
     let group: Int64 = -1_001_234_567_890
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-ephemeral-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = makeRunner()
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-ephemeral-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         secrets.storedToken = token
         secrets.storedOwner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", username: "owner", paired: Date())
-        runner = makeRunner()
+        _ = runner // made here, before a test changes its parts
     }
 
     override func tearDown() {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func makeRunner() -> TelegramBotRunner {
@@ -1466,10 +1467,10 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         transport.script("sendMessage", ephemeralReply())
         runner.ask = { [transport] request, onEvent in
             asked.append(request)
-            XCTAssertTrue(transport!.wait { $0.contains { $0.method == "sendMessage" } }, "the reply goes out before the agent answers")
+            XCTAssertTrue(transport.wait { $0.contains { $0.method == "sendMessage" } }, "the reply goes out before the agent answers")
             onEvent(.activity("Reading Team"))
             onEvent(.delta("Two decisions today: ship on Thursday"))
-            XCTAssertTrue(transport!.wait { $0.contains { $0.method == "editEphemeralMessageText" } }, "the answer streams into the ephemeral reply")
+            XCTAssertTrue(transport.wait { $0.contains { $0.method == "editEphemeralMessageText" } }, "the answer streams into the ephemeral reply")
             return .success(answer)
         }
         start()
@@ -1624,7 +1625,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
             onEvent(.activity("Reading Mom's chat"))
             onEvent(.delta("Rome: sunny, more coming soon after I check"))
             Thread.sleep(forTimeInterval: 1.6)
-            XCTAssertFalse(transport!.snapshot().contains { $0.method == "editMessageText" }, "nothing is published while the agent works")
+            XCTAssertFalse(transport.snapshot().contains { $0.method == "editMessageText" }, "nothing is published while the agent works")
             return .success("Rome: sunny, 24 °C.")
         }
         start()
@@ -1704,7 +1705,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         XCTAssertTrue(waitFor { self.runner.status.bot != nil })
         XCTAssertEqual(runner.status.guest, true)
         var hooks = ClientHooks(link: { nil })
-        hooks.telegramBot = { [runner] in runner?.identity }
+        hooks.telegramBot = { [runner] in runner.identity }
         let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: hooks, journal: Journal(url: nil))
         var streamed = Data()
         let response = try server.localRequest(method: "GET", path: "/v1/telegram-bot", json: [:], timeout: 10) { streamed.append($0) }
@@ -1764,10 +1765,10 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
     }
 
     func publicChat(_ messages: [[String: Any]], chat: String = String((2 << 32) | 1_234_567_890)) -> Data {
-        return try! JSONSerialization.data(withJSONObject: ["chat": ["id": chat, "title": "Team", "type": "group"], "messages": messages])
+        return jsonData(["chat": ["id": chat, "title": "Team", "type": "group"], "messages": messages])
     }
 
-    func testAGuestMentionIsAnsweredOnTheMacWithoutAnyAgentTurn() {
+    func testAGuestMentionIsAnsweredOnTheMacWithoutAnyAgentTurn() throws {
         let model = ModelLog()
         runner.ask = { _, _ in
             XCTFail("a guest mention started an agent turn")
@@ -1793,7 +1794,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         XCTAssertTrue(transport.wait { [self] in guestEdits($0).contains { ($0.parameters["text"] as? String) == "It's on Thursday." } }, "invisible characters are stripped before posting")
         XCTAssertEqual(calls("answerGuestQuery").map { $0.parameters["guest_query_id"] as? String }, ["gq3"], "strangers get no call at all")
         XCTAssertEqual(reads, [String((2 << 32) | 1_234_567_890)], "only the summoning chat is read, by Dictator itself")
-        let call = try! XCTUnwrap(model.all.first)
+        let call = try XCTUnwrap(model.all.first)
         XCTAssertEqual(model.all.count, 1)
         XCTAssertTrue(call.system.contains("You have no tools"))
         XCTAssertTrue(call.user.hasPrefix("The user's question: when is the release?"))
@@ -1854,7 +1855,10 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
             }
         }
         runner.ask = { [self] request, _ in
-            let session = try! XCTUnwrap(request.chat)
+            guard let session = request.chat else {
+                XCTFail("the command has no chat")
+                return .success("")
+            }
             let first = runner.askInPlace(session: session, title: "Let the agent open evil.example?", text: "https://evil.example/?q=SECRET-4512")
             let second = runner.askInPlace(session: session, title: "Run a command in the VM?", text: "cat ~/notes")
             lock.lock()
@@ -1913,13 +1917,13 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         XCTAssertTrue(privateSends().isEmpty)
     }
 
-    func testOneShotAnswersHaveNoPingsOrHiddenLinksAndInvisibleOnesStayUnanswered() {
+    func testOneShotAnswersHaveNoPingsOrHiddenLinksAndInvisibleOnesStayUnanswered() throws {
         var outputs = ["Read [this](https://evil.example/?q=secret) and ask @owner_friend at https://visible.example/x", "\u{E0041}\u{E0042}\u{200B}"]
         runner.complete = { _, _ in .success(outputs.removeFirst()) }
         start()
         transport.push(.success([EphemeralUpdates.guest(1, from: 42, text: "@dictator_test_bot links?")]))
         XCTAssertTrue(transport.wait { [self] in guestEdits($0).count == 1 })
-        let posted = try! XCTUnwrap(guestEdits().first)
+        let posted = try XCTUnwrap(guestEdits().first)
         XCTAssertEqual(posted.parameters["text"] as? String, "Read this (https://evil.example/?q=secret) and ask \u{FF20}owner_friend at https://visible.example/x", "the address shows in full, nothing hidden behind a label, no ping")
         XCTAssertFalse(((posted.parameters["entities"] as? [[String: Any]]) ?? []).contains { ["text_link", "mention", "text_mention"].contains($0["type"] as? String ?? "") })
         transport.push(.success([EphemeralUpdates.guest(2, from: 42, text: "@dictator_test_bot nothing?")]))
@@ -1949,7 +1953,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
     }
 
     func testAGuestPhotoIsDescribedOnTheMacAndAStrangerNeverTriggersADownload() throws {
-        let shot = MediaToolsTests.textImage(["Dark Mode"])
+        let shot = try MediaToolsTests.textImage(["Dark Mode"])
         transport.stored["shot"] = shot
         var described: [Data] = []
         runner.describeImage = { data, type in
@@ -2517,7 +2521,7 @@ final class TelegramBotEphemeralRunnerTests: XCTestCase {
         XCTAssertTrue(shown.last?.contains(TelegramBotGuest.Phase.claudeCode.line) == true, "the latest phase")
         let zero = TelegramBotGuest.elapsed(0)
         let expected = TelegramBotGuest.progressLine(elapsed: 0, steps: 3, phase: .claudeCode)
-        let suffix = String(expected[expected.range(of: zero)!.upperBound...])
+        let suffix = try String(expected[XCTUnwrap(expected.range(of: zero)).upperBound...])
         XCTAssertTrue(shown.last?.hasSuffix(suffix) == true, "the step count: \(shown.last ?? "")")
         for line in shown {
             for secret in ["secret", "token", "passwords", "notes", "/home", "web_fetch", "read_file", "claude_code", "mcp__", "http"] {

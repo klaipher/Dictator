@@ -75,8 +75,9 @@ final class MacNotesTests: XCTestCase {
         XCTAssertTrue(fixture.prompts.allSatisfy { $0.memoryKey == nil })
 
         var permissions = MacPermissions()
+        let notes = try XCTUnwrap(fixture.proxy.macApps[.notes])
         let broker = MacScriptBroker(permissions: { permissions }, journal: Journal(url: nil), createNote: { title, text in
-            self.fixture.proxy.macApps[.notes]!.call("notes_create", ToolArguments(["folder_id": "default", "title": title, "text": text]))
+            notes.call("notes_create", ToolArguments(["folder_id": "default", "title": title, "text": text]))
         }) { _ in XCTFail("The connected plugin asks once"); return false }
         let data = try JSONSerialization.data(withJSONObject: ["title": "T", "text": content])
         permissions.scripts["create_note"] = "allow"

@@ -442,23 +442,20 @@ final class TelegramBotRulesTests: XCTestCase {
 final class TelegramBotRunnerTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
     let otherToken = "987654321:BBEexampleexampleexampleexample_-y"
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
-    var journal: Journal!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var journal = Journal(url: root.appendingPathComponent("journal.log"))
+    lazy var runner = makeRunner()
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
-        runner = makeRunner()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
+        _ = runner // made here, before a test changes its parts
     }
 
     override func tearDown() {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func makeRunner() -> TelegramBotRunner {
@@ -806,13 +803,12 @@ final class TelegramBotHarnessTests: XCTestCase {
 
 final class TelegramBotStreamTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var transport: FakeBotTransport!
+    let transport = FakeBotTransport()
     var clock = Date(timeIntervalSince1970: 1_800_000_000)
     var slept: [TimeInterval] = []
     var allowed = true
 
     override func setUp() {
-        transport = FakeBotTransport()
         clock = Date(timeIntervalSince1970: 1_800_000_000)
         slept = []
         allowed = true
@@ -829,7 +825,11 @@ final class TelegramBotStreamTests: XCTestCase {
         clock = clock.addingTimeInterval(seconds)
     }
 
-    static let notModified = TelegramBotAPIError.from(status: 400, body: Data(#"{"ok":false,"error_code":400,"description":"Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message"}"#.utf8))!
+    static var notModified: TelegramBotAPIError {
+        get throws {
+            try XCTUnwrap(TelegramBotAPIError.from(status: 400, body: Data(#"{"ok":false,"error_code":400,"description":"Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message"}"#.utf8)))
+        }
+    }
 
     func testTheFirstMessageGoesOutAfterAMomentOrOnceThereIsEnoughText() {
         let stream = makeStream()
@@ -905,14 +905,14 @@ final class TelegramBotStreamTests: XCTestCase {
     }
 
     func testNotModifiedIsSuccessAndARefusedEditStopsTheStreamingEdits() throws {
-        transport.script("editMessageText", .failure(TelegramBotStreamTests.notModified))
+        try transport.script("editMessageText", .failure(TelegramBotStreamTests.notModified))
         try TelegramBotAPI(transport: transport, token: token).editMessageText(chat: 42, message: 7, text: "same").get()
         XCTAssertEqual(transport.edits().map(\.message), [7])
 
         let stream = makeStream()
         let start = String(repeating: "x", count: 45)
         stream.append(start)
-        transport.script("editMessageText", .failure(TelegramBotStreamTests.notModified), .failure(.refused(code: 400, description: "Bad Request: message to edit not found")))
+        try transport.script("editMessageText", .failure(TelegramBotStreamTests.notModified), .failure(.refused(code: 400, description: "Bad Request: message to edit not found")))
         stream.append(" more")
         advance(1.3)
         stream.pump()
@@ -1042,33 +1042,30 @@ final class TelegramBotStreamTests: XCTestCase {
 
 final class TelegramBotStreamingRunnerTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-stream-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-stream-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         secrets.storedToken = token
         secrets.storedOwner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", username: "owner", paired: Date())
-        runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
+        _ = runner // made here, before a test changes its parts
     }
 
     override func tearDown() {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func testTheAnswerStreamsIntoOneMessageThatIsEditedAndEndsWithTheFinalText() {
         let opening = "Looking at your calendar for this afternoon now"
         runner.ask = { [transport] _, onEvent in
             onEvent(.delta(opening))
-            XCTAssertTrue(transport!.wait { $0.contains { $0.method == "sendMessage" } }, "the first text goes out while the agent still works")
+            XCTAssertTrue(transport.wait { $0.contains { $0.method == "sendMessage" } }, "the first text goes out while the agent still works")
             onEvent(.delta(": a standup"))
-            XCTAssertTrue(transport!.wait { $0.contains { $0.method == "editMessageText" } }, "and then it is edited as it grows")
+            XCTAssertTrue(transport.wait { $0.contains { $0.method == "editMessageText" } }, "and then it is edited as it grows")
             onEvent(.delta(" and a review"))
             return .success(opening + ": a standup and a review at 4.")
         }
@@ -1086,7 +1083,7 @@ final class TelegramBotStreamingRunnerTests: XCTestCase {
         let partial = "Working on it: first I check the inbox, then the calendar"
         runner.ask = { [transport] _, onEvent in
             onEvent(.delta(partial))
-            XCTAssertTrue(transport!.wait { $0.contains { $0.method == "sendMessage" } })
+            XCTAssertTrue(transport.wait { $0.contains { $0.method == "sendMessage" } })
             return .failure(HarnessFailure(TelegramBotTurn.stopped))
         }
         runner.setEnabled(true)
@@ -1309,21 +1306,17 @@ final class TelegramBotOutgoingMediaTests: XCTestCase {
 
 final class TelegramBotMediaRunnerTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-media-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1, albumWait: 0.3)
     var requests: [TelegramBotRequest] = []
     let lock = NSLock()
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-media-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         secrets.storedToken = token
         secrets.storedOwner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", username: "owner", paired: Date())
-        runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1, albumWait: 0.3)
         requests = []
         runner.ask = { [weak self] request, _ in
             self?.lock.lock()
@@ -1335,7 +1328,7 @@ final class TelegramBotMediaRunnerTests: XCTestCase {
 
     override func tearDown() {
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     var asked: [TelegramBotRequest] {
@@ -1409,13 +1402,13 @@ final class TelegramBotMediaRunnerTests: XCTestCase {
         XCTAssertEqual(TelegramBotTurn.request(request)["files_from"] as? String, UploadStore.fromOthers)
     }
 
-    func testAVoiceNoteGoesToTranscriptionLikeTheAssistantsVoiceMessages() {
+    func testAVoiceNoteGoesToTranscriptionLikeTheAssistantsVoiceMessages() throws {
         transport.stored["o1"] = Data([9, 9])
         runner.macLanguages = { ["en-GB", "ru-RU", "ru", "en"] }
         start()
         var update = BotUpdates.message(1, text: nil, extra: ["voice": ["file_id": "o1", "duration": 3, "mime_type": "audio/ogg"]])
-        var message = update["message"] as! [String: Any]
-        var from = message["from"] as! [String: Any]
+        var message = try XCTUnwrap(update["message"] as? [String: Any])
+        var from = try XCTUnwrap(message["from"] as? [String: Any])
         from["language_code"] = "en"
         message["from"] = from
         update["message"] = message
@@ -1691,11 +1684,10 @@ final class TelegramBotFormatTests: XCTestCase {
 
 final class TelegramBotFormattedStreamTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var transport: FakeBotTransport!
+    let transport = FakeBotTransport()
     var clock = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUp() {
-        transport = FakeBotTransport()
         clock = Date(timeIntervalSince1970: 1_800_000_000)
     }
 
@@ -1707,15 +1699,15 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         return call.parameters["entities"] as? [[String: Any]] ?? []
     }
 
-    func testStreamedMessagesCarryEntitiesAndOnlyClosedSpans() {
+    func testStreamedMessagesCarryEntitiesAndOnlyClosedSpans() throws {
         let stream = makeStream()
         stream.append("Here is the **important part of the answer")
         XCTAssertEqual(transport.sent().last?.text, "Here is the **important part of the answer")
-        XCTAssertTrue(entities(transport.snapshot().last!).isEmpty, "an open span is plain text")
+        XCTAssertTrue(try entities(XCTUnwrap(transport.snapshot().last)).isEmpty, "an open span is plain text")
         stream.append("** and `code`")
         clock = clock.addingTimeInterval(1.3)
         stream.pump()
-        let edit = transport.snapshot().last!
+        let edit = try XCTUnwrap(transport.snapshot().last)
         XCTAssertEqual(edit.method, "editMessageText")
         XCTAssertEqual(edit.parameters["text"] as? String, "Here is the important part of the answer and code")
         XCTAssertEqual(entities(edit).map { $0["type"] as? String }, ["bold", "code"])
@@ -1753,8 +1745,8 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
                 XCTAssertLessThanOrEqual(end, (send.parameters["text"] as? String ?? "").utf16.count)
             }
         }
-        XCTAssertEqual(entities(sends.last!).first?["type"] as? String, "pre")
-        XCTAssertEqual(entities(sends.last!).first?["language"] as? String, "swift", "the code block reopens with its language")
+        XCTAssertEqual(try entities(XCTUnwrap(sends.last)).first?["type"] as? String, "pre")
+        XCTAssertEqual(try entities(XCTUnwrap(sends.last)).first?["language"] as? String, "swift", "the code block reopens with its language")
     }
 
     func thinkingBlocks(_ call: FakeBotTransport.Call) -> [[String: String]] {
@@ -1834,8 +1826,8 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         assertNoDoubledEllipsis()
     }
 
-    func testARefusedRichDraftFallsBackToAPlainDraftAtOnce() {
-        transport.script("sendRichMessageDraft", .failure(TelegramBotAPIError.from(status: 404, body: Data(#"{"ok":false,"error_code":404,"description":"Not Found: method not found"}"#.utf8))!))
+    func testARefusedRichDraftFallsBackToAPlainDraftAtOnce() throws {
+        try transport.script("sendRichMessageDraft", .failure(XCTUnwrap(TelegramBotAPIError.from(status: 404, body: Data(#"{"ok":false,"error_code":404,"description":"Not Found: method not found"}"#.utf8)))))
         let stream = makeStream(thinking: true)
         stream.pump()
         let plain = { self.transport.snapshot().filter { $0.method == "sendMessageDraft" } }
@@ -1846,7 +1838,7 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         clock = clock.addingTimeInterval(1.3)
         stream.pump()
         XCTAssertEqual(plain().last?.parameters["text"] as? String, TelegramBotThinking.draftTitle + "\n🔍 Searching the web")
-        XCTAssertEqual(entities(plain().last!).map { $0["type"] as? String }, ["italic", "blockquote"])
+        XCTAssertEqual(try entities(XCTUnwrap(plain().last)).map { $0["type"] as? String }, ["italic", "blockquote"])
         XCTAssertEqual(transport.snapshot().filter { $0.method == "sendRichMessageDraft" }.count, 1, "rich drafts aren't tried again")
         XCTAssertTrue(transport.sent().isEmpty)
         assertNoDoubledEllipsis()
@@ -1919,7 +1911,7 @@ final class TelegramBotFormattedStreamTests: XCTestCase {
         let stream = makeStream(rich: true)
         stream.finish("| a | b |\n|---|---|\n| 1 | 2 |")
         XCTAssertEqual(transport.sent().map(\.text), ["a | b\n--+--\n1 | 2"])
-        XCTAssertEqual(entities(transport.snapshot().last!).first?["type"] as? String, "pre")
+        XCTAssertEqual(try entities(XCTUnwrap(transport.snapshot().last)).first?["type"] as? String, "pre")
         XCTAssertTrue(transport.deleted().isEmpty)
         let plain = makeStream(rich: true)
         plain.finish("Just a short **answer**.")
@@ -1943,25 +1935,20 @@ final class TelegramBotRichChoiceTests: XCTestCase {
 
 final class TelegramBotConfirmationTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var root: URL!
-    var transport: FakeBotTransport!
-    var secrets: MemoryBotSecrets!
-    var runner: TelegramBotRunner!
-    var journalURL: URL!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-confirm-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: journalURL), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
+    lazy var journalURL = root.appendingPathComponent("journal.log")
     let gate = DispatchSemaphore(value: 0)
     let inTurn = DispatchSemaphore(value: 0)
     let lock = NSLock()
     var answers: [Bool] = []
 
     override func setUp() {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-confirm-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        transport = FakeBotTransport()
-        secrets = MemoryBotSecrets()
+        attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         secrets.storedToken = token
         secrets.storedOwner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", username: "owner", paired: Date())
-        journalURL = root.appendingPathComponent("journal.log")
-        runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: journalURL), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
         answers = []
         runner.ask = { [inTurn, gate] _, _ in
             inTurn.signal()
@@ -1973,7 +1960,7 @@ final class TelegramBotConfirmationTests: XCTestCase {
     override func tearDown() {
         gate.signal()
         runner.shutdown()
-        try? FileManager.default.removeItem(at: root)
+        FileManager.default.removeIfPresent(at: root)
     }
 
     func waitFor(_ timeout: TimeInterval = 5, _ check: () -> Bool) -> Bool {
@@ -2262,12 +2249,13 @@ final class TelegramBotConfirmationTests: XCTestCase {
 
     func testAMacAnswerWhileTheQuestionIsRegisteredEndsOnTheMac() throws {
         startTurn()
-        var desk: TelegramBotConfirmDesk!
-        desk = TelegramBotConfirmDesk { ask, onAnswer, onUnposted in
+        var made: TelegramBotConfirmDesk?
+        let desk = TelegramBotConfirmDesk { ask, onAnswer, onUnposted in
             let handle = self.runner.ask(ask, onAnswer: onAnswer, onUnposted: onUnposted)
-            XCTAssertEqual(desk.resolve(["id": "racing-mac-0001", "approved": true]).1["ok"] as? Bool, true)
+            XCTAssertEqual(made?.resolve(["id": "racing-mac-0001", "approved": true]).1["ok"] as? Bool, true)
             return handle
         }
+        made = desk
         let reply = desk.confirm(["id": "racing-mac-0001", "kind": "send_message", "title": "Send as you?", "text": "hello", "action": "Send"])
         XCTAssertEqual(reply.1["answer"] as? String, "mac")
         Thread.sleep(forTimeInterval: 0.3)

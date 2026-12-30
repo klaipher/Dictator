@@ -14,7 +14,7 @@ final class ToolLearningTests: XCTestCase {
         if !tools.isEmpty {
             object["tools"] = tools
         }
-        return try! JSONSerialization.data(withJSONObject: object)
+        return jsonData(object)
     }
 
     private func bridged(_ id: String, _ name: String, _ arguments: String, _ output: String) -> Call {
@@ -350,7 +350,7 @@ final class ToolLearningTests: XCTestCase {
         XCTAssertTrue(learning.lessons.isEmpty)
     }
 
-    func testRouterTimingsReachTheReport() {
+    func testRouterTimingsReachTheReport() throws {
         let learning = ToolLearning(url: nil, catalog: [:])
         let router = ToolRouter()
         final class Echo: ToolHandler {
@@ -365,7 +365,7 @@ final class ToolLearningTests: XCTestCase {
             seen.append((service, tool, reply.body["ok"] as? Bool ?? false))
             learning.observe(service: service, tool: tool, seconds: 2, ok: reply.body["ok"] as? Bool != false)
         }
-        let name = ToolCatalog.service("media")!.names.first!
+        let name = try XCTUnwrap(XCTUnwrap(ToolCatalog.service("media")).names.first)
         _ = router.call(service: "media", tool: name, body: Data("{}".utf8))
         XCTAssertEqual(seen.count, 1)
         XCTAssertEqual(seen.first?.0, "media")
@@ -638,9 +638,9 @@ final class ToolLearningTests: XCTestCase {
         XCTAssertTrue(hint.contains("telegram_batch"))
     }
 
-    func testHermesLeavesRetriesToTheHarnessOnlyForChatGPT() {
+    func testHermesLeavesRetriesToTheHarnessOnlyForChatGPT() throws {
         var chatGPT = HarnessConfig.default
-        chatGPT.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try chatGPT.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         let plan = GuestScripts.bootstrap(config: chatGPT, agentAPIKey: "agent-key-0123456789")
         XCTAssertTrue(plan.contains("hermes config set agent.api_max_retries 1 || true"))
         XCTAssertTrue(plan.contains("hermes config set agent.auto_recovery_cycles 0 || true"))

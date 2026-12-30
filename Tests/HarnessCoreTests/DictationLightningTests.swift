@@ -21,7 +21,7 @@ final class DictationLightningTests: XCTestCase {
             let sparks = DictationLightning.sparks(centre: centre, width: 48, height: 18, count: 13, seed: 9, step: step)
             XCTAssertEqual(sparks.count, 13)
             for spark in sparks {
-                XCTAssertLessThan(hypot(spark.points.last!.x - spark.points[0].x, spark.points.last!.y - spark.points[0].y), 24)
+                XCTAssertLessThan(try hypot(XCTUnwrap(spark.points.last).x - spark.points[0].x, XCTUnwrap(spark.points.last).y - spark.points[0].y), 24)
                 for point in spark.points {
                     XCTAssertTrue(word.insetBy(dx: -22, dy: -22).contains(point))
                 }
@@ -87,13 +87,13 @@ final class DictationLightningTests: XCTestCase {
         for step in 0..<DictationLightning.steps {
             for spark in DictationLightning.sparks(centre: centre, width: 60, height: 18, count: 13, seed: 2, step: step) where abs(spark.points[0].y - centre.y) < 7.5 && abs(spark.points[0].x - centre.x) < 29 {
                 across += 1
-                XCTAssertLessThanOrEqual(spark.points.last!.x, centre.x + 30 + 1e-9)
+                XCTAssertLessThanOrEqual(try XCTUnwrap(spark.points.last).x, centre.x + 30 + 1e-9)
             }
         }
         XCTAssertGreaterThan(across, 10)
     }
 
-    func testTheWordDissolvesIntoAFewFineParticlesFromItsGlyphs() {
+    func testTheWordDissolvesIntoAFewFineParticlesFromItsGlyphs() throws {
         let centre = CGPoint(x: 200, y: 100)
         let dust = DictationLightning.dissolve(centre: centre, width: 50, height: 18, count: 16, seed: 4)
         XCTAssertEqual(dust.count, 16)
@@ -102,7 +102,7 @@ final class DictationLightningTests: XCTestCase {
             XCTAssertLessThanOrEqual(abs(grain.start.y - centre.y), 5.8 + 1e-9)
             XCTAssertLessThan(grain.size, 0.8)
             XCTAssertLessThanOrEqual(grain.life, 0.36 + 1e-9)
-            let end = grain.track().last!.position
+            let end = try XCTUnwrap(grain.track().last).position
             XCTAssertGreaterThan(hypot(end.x - centre.x, end.y - centre.y), hypot(grain.start.x - centre.x, grain.start.y - centre.y) - 4)
         }
         XCTAssertEqual(dust, DictationLightning.dissolve(centre: centre, width: 50, height: 18, count: 16, seed: 4))

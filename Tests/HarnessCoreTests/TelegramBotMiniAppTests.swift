@@ -259,7 +259,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
         var confirmations: [MacConfirmation] = []
         controls.confirm = { confirmations.append($0); return true }
         let handler = HarnessToolHandler(controls: controls, journal: Journal(url: nil))
-        let reply = handler.call("set_bot_menu_app", body: try! JSONSerialization.data(withJSONObject: ["url": "https://app5.tgcloud.ai/"]))
+        let reply = handler.call("set_bot_menu_app", body: jsonData(["url": "https://app5.tgcloud.ai/"]))
         XCTAssertEqual(reply.body["ok"] as? Bool, true, "\(reply.body)")
         XCTAssertEqual(confirmations.map(\.script), ["harness"])
     }
@@ -425,7 +425,7 @@ final class TelegramBotMiniAppTests: XCTestCase {
         XCTAssertEqual(info["serverless_app"] as? String, "app77")
         XCTAssertEqual(info["serverless_token"] as? Bool, true)
         XCTAssertFalse("\(info)".contains("SeCrEt"), "the token itself never goes to the VM")
-        let files = try XCTUnwrap((run("mini_app_files", ["spec_json": MiniAppTemplate.files["tables.json"]!], transport: transport).reply.body["result"] as? [String: Any])?["files"] as? [String: String])
+        let files = try XCTUnwrap((run("mini_app_files", ["spec_json": XCTUnwrap(MiniAppTemplate.files["tables.json"])], transport: transport).reply.body["result"] as? [String: Any])?["files"] as? [String: String])
         XCTAssertEqual(files["tgcloud/lib/owner.js"], "export const OWNER_ID = 4242;\n")
         XCTAssertEqual(files["tgcloud/lib/guard.js"], MiniAppTemplate.guardSource)
         XCTAssertEqual(files["tgcloud/schema.js"], MiniAppTemplate.files["tgcloud/schema.js"])

@@ -88,7 +88,7 @@ final class DictationFlightPathTests: XCTestCase {
         XCTAssertTrue(dust.allSatisfy { $0.size <= 0.85 && $0.size >= 0.35 })
         let track = dust[1].track()
         XCTAssertEqual(track.count, DictationDust.steps + 1)
-        XCTAssertLessThan(hypot(track.last!.velocity.dx, track.last!.velocity.dy), hypot(track[0].velocity.dx, track[0].velocity.dy) / 3)
+        XCTAssertLessThan(try hypot(XCTUnwrap(track.last).velocity.dx, XCTUnwrap(track.last).velocity.dy), hypot(track[0].velocity.dx, track[0].velocity.dy) / 3)
         XCTAssertEqual(DictationDust.alpha(at: 0, life: 1), 1)
         XCTAssertEqual(DictationDust.alpha(at: 1, life: 1), 0)
         XCTAssertEqual(DictationDust.flash(at: 0), 1)

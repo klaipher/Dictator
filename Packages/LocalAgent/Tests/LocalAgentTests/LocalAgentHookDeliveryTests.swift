@@ -2,17 +2,16 @@ import XCTest
 @testable import LocalAgent
 
 final class LocalAgentHookDeliveryTests: LocalAgentTestCase {
-    private var directory: URL!
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("hook-outbox-\(UUID().uuidString)", isDirectory: true)
 
     override func setUp() {
         super.setUp()
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("hook-outbox-\(UUID().uuidString)", isDirectory: true)
         AIAssistantTestStorage.configure(directory)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
     }
 
     override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
+        FileManager.default.removeIfPresent(at: directory)
         super.tearDown()
     }
 

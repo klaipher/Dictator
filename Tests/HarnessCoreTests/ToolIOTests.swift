@@ -3,7 +3,7 @@ import XCTest
 
 final class ToolIOTests: XCTestCase {
     private func body(_ messages: [[String: Any]]) -> Data {
-        return try! JSONSerialization.data(withJSONObject: ["model": "m", "messages": messages])
+        return jsonData(["model": "m", "messages": messages])
     }
 
     private let round: [[String: Any]] = [
@@ -85,9 +85,9 @@ final class ToolIOTests: XCTestCase {
         XCTAssertTrue(window.shouldReport(now: start))
         XCTAssertFalse(window.shouldReport(now: start.addingTimeInterval(60)))
         XCTAssertTrue(window.allow(now: start.addingTimeInterval(3601)))
-        let memoryCall = try! JSONSerialization.data(withJSONObject: ["model": AgentLane.fast.route, "messages": []])
-        let agentFast = try! JSONSerialization.data(withJSONObject: ["model": AgentLane.fast.route, "messages": [], "tools": []])
-        let agent = try! JSONSerialization.data(withJSONObject: ["model": "hermes-agent", "messages": []])
+        let memoryCall = jsonData(["model": AgentLane.fast.route, "messages": []])
+        let agentFast = jsonData(["model": AgentLane.fast.route, "messages": [], "tools": []])
+        let agent = jsonData(["model": "hermes-agent", "messages": []])
         XCTAssertTrue(ProxyServer.isBackgroundMemoryCall(memoryCall))
         XCTAssertFalse(ProxyServer.isBackgroundMemoryCall(agentFast))
         XCTAssertFalse(ProxyServer.isBackgroundMemoryCall(agent))

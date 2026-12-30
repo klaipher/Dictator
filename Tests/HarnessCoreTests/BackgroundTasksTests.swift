@@ -244,7 +244,7 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         XCTAssertTrue(content?.contains("Background task #1 \"Weather bot\" finished") == true)
         XCTAssertTrue(content?.hasSuffix("what happened?") == true)
         _ = try link.message(chat: "42", text: "again")
-        let again = ((try JSONSerialization.jsonObject(with: hermes.requests.last!.body) as? [String: Any])?["messages"] as? [[String: Any]])?.last?["content"] as? String
+        let again = ((try JSONSerialization.jsonObject(with: XCTUnwrap(hermes.requests.last).body) as? [String: Any])?["messages"] as? [[String: Any]])?.last?["content"] as? String
         XCTAssertEqual(again, "again")
     }
 

@@ -126,9 +126,9 @@ final class TelegramRouterTests: XCTestCase {
         XCTAssertFalse(TelegramRouter.isAnswer("I think you want messages"))
     }
 
-    func testFiltersAndQuestionsAboutAllChatsAreChecked() {
-        let zone = TimeZone(identifier: "UTC")!
-        let today = ISO8601DateFormatter().date(from: "2026-03-12T10:00:00Z")!
+    func testFiltersAndQuestionsAboutAllChatsAreChecked() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let today = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-03-12T10:00:00Z"))
         let names = ["Work", "Anna Petrova"]
         func decide(_ raw: String, _ text: String = "show 30 from Work") -> TelegramRouter.Decision? {
             TelegramRouter.decision(from: raw, text: text, chats: names, today: today, timeZone: zone)

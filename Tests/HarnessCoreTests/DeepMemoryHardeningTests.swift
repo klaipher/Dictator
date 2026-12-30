@@ -289,8 +289,8 @@ final class ServiceGuardRulesTests: XCTestCase {
 final class RootScriptTemporaryPathTests: XCTestCase {
     private let hermesOnly = ["/tmp/harness-bootstrap.sh", "/tmp/harness-prepare.sh"]
 
-    private func fixedTemporaryPaths(_ script: String) -> [String] {
-        let pattern = try! NSRegularExpression(pattern: #"(/tmp|/var/tmp)/[A-Za-z0-9._-]+"#)
+    private func fixedTemporaryPaths(_ script: String) throws -> [String] {
+        let pattern = try NSRegularExpression(pattern: #"(/tmp|/var/tmp)/[A-Za-z0-9._-]+"#)
         let range = NSRange(script.startIndex..., in: script)
         return pattern.matches(in: script, range: range).compactMap { Range($0.range, in: script).map { String(script[$0]) } }
             .filter { !$0.contains("XXXX") && !hermesOnly.contains($0) }
@@ -306,7 +306,7 @@ final class RootScriptTemporaryPathTests: XCTestCase {
         scripts["userdata"] = GuestScripts.userData(config: .default)
         scripts["service guard"] = EgressGuest.serviceBootScript
         for (name, script) in scripts {
-            XCTAssertEqual(fixedTemporaryPaths(script), [], name)
+            XCTAssertEqual(try fixedTemporaryPaths(script), [], name)
         }
     }
 

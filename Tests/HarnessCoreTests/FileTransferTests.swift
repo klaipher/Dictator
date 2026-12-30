@@ -247,7 +247,7 @@ final class FileTransferTests: XCTestCase {
         let done = expectation(description: "call")
         var outcome: ActionOutcome?
         DispatchQueue.global().async {
-            let params = try! JSONSerialization.data(withJSONObject: ["chat": "me", "name": "a.bin", "data": data.base64EncodedString()])
+            let params = jsonData(["chat": "me", "name": "a.bin", "data": data.base64EncodedString()])
             outcome = broker.call(action: "send_file", paramsJSON: params)
             done.fulfill()
         }

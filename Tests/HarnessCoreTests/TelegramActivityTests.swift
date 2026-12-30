@@ -73,9 +73,9 @@ final class TelegramActivityTests: XCTestCase {
         XCTAssertEqual(TelegramActivityLog.read(url).total, 1, "Telegram's next append lands in the cleared file")
     }
 
-    func testEntriesAreGroupedByDayInOrder() {
+    func testEntriesAreGroupedByDayInOrder() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let snapshot = TelegramActivityLog.parse(Data(lines.joined(separator: "\n").utf8))
         let days = TelegramActivityLog.days(snapshot.entries, calendar: calendar)
         XCTAssertEqual(days.count, 2)

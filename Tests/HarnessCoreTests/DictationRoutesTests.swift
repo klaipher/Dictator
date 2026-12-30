@@ -5,7 +5,7 @@ final class DictationRoutesTests: XCTestCase {
     let ms = DictationClock.millisecond
 
     func body(_ object: [String: Any]) -> Data {
-        try! JSONSerialization.data(withJSONObject: object)
+        jsonData(object)
     }
 
     func testRoutesParseTheirBodies() {

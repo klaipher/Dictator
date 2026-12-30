@@ -2,7 +2,7 @@ import XCTest
 @testable import HarnessCore
 
 final class AgentLinkRemoteTransportTests: XCTestCase {
-    private var gateway: FakeRemoteGateway!
+    private var gateway: FakeRemoteGateway?
     override func setUpWithError() throws {
         gateway = try FakeRemoteGateway()
     }
@@ -69,6 +69,7 @@ final class AgentLinkRemoteTransportTests: XCTestCase {
     }
 
     func testSessionHeadersAreSentAndTheGatewayEchoIsReRegistered() throws {
+        let gateway = try XCTUnwrap(gateway)
         let gw = try XCTUnwrap(gateway)
         let link = try makeLink(key: Harness.randomKey())
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
@@ -90,6 +91,7 @@ final class AgentLinkRemoteTransportTests: XCTestCase {
     }
 
     func testRunIdFromTheChatcmplChunkDrivesTheStopRequest() throws {
+        let gateway = try XCTUnwrap(gateway)
         let gw = try XCTUnwrap(gateway)
         let link = try makeLink(key: Harness.randomKey())
         XCTAssertTrue(link.waitUntilReady(timeout: 5))
@@ -108,6 +110,7 @@ final class AgentLinkRemoteTransportTests: XCTestCase {
     }
 
     func testResetStartsANewSessionAndTheSweepDeletesTheOldOneOnTheGateway() throws {
+        let gateway = try XCTUnwrap(gateway)
         let gw = try XCTUnwrap(gateway)
         let link = try makeLink(key: Harness.randomKey())
         XCTAssertTrue(link.waitUntilReady(timeout: 5))

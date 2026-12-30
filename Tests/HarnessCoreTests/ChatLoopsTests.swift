@@ -10,15 +10,19 @@ final class ChatLoopsTests: XCTestCase {
         var replies: [Result<String, HarnessFailure>] = []
         var during: ((ChatLoops, ChatLoop) -> Void)?
         var jitter: (Int) -> Int = { $0 }
-        var loops: ChatLoops!
+        private let url: URL?
+        private(set) lazy var loops: ChatLoops = ChatLoops(url: url, journal: Journal(url: nil), now: { [weak self] in self?.clock ?? Date() }, jitter: { [weak self] in self?.jitter($0) ?? $0 }, isBusy: { [weak self] in self?.busy.contains($0) == true }, dispatch: { $0() }, run: { [weak self] loop, prompt in
+            guard let self else { return .success("") }
+            self.prompts.append(prompt)
+            self.during?(self.loops, loop)
+            return self.replies.isEmpty ? .success("news") : self.replies.removeFirst()
+        }, deliver: { [weak self] chat, text in
+            self?.posts.append((chat, text))
+        })
+
         init(url: URL? = nil) {
-            loops = ChatLoops(url: url, journal: Journal(url: nil), now: { [unowned self] in self.clock }, jitter: { [unowned self] in self.jitter($0) }, isBusy: { [unowned self] in self.busy.contains($0) }, dispatch: { $0() }, run: { [unowned self] loop, prompt in
-                self.prompts.append(prompt)
-                self.during?(self.loops, loop)
-                return self.replies.isEmpty ? .success("news") : self.replies.removeFirst()
-            }, deliver: { [unowned self] chat, text in
-                self.posts.append((chat, text))
-            })
+            self.url = url
+            _ = loops // made here: it reads the file at the start
         }
 
         func advance(_ seconds: TimeInterval) {

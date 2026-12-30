@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class LoomModalsTests: XCTestCase {
-    private let now = ISO8601DateFormatter().date(from: "2026-11-12T16:00:00Z")!
+    private let now = Date(timeIntervalSince1970: 1_794_499_200) // 2026-11-12T16:00:00Z
 
     override func setUpWithError() throws {
         try super.setUpWithError()

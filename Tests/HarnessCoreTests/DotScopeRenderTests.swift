@@ -61,10 +61,12 @@ final class DotScopeRenderTests: XCTestCase {
         XCTAssertEqual(flat.floats[60 / 4], 0)
     }
 
-    func testTheWindowFitsTheLargestPlate() {
-        let largest = { (key: String) in DotScopeKnob.all.first { $0.key == key }!.max }
-        XCTAssertLessThanOrEqual(max(largest("dot-width"), largest("dot-processing-width")) + 24, Float(HUDContent.window.width))
-        XCTAssertLessThanOrEqual(largest("dot-height") / 2 + 19, Float(HUDContent.window.height) / 2)
+    func testTheWindowFitsTheLargestPlate() throws {
+        func largest(_ key: String) throws -> Float {
+            try XCTUnwrap(DotScopeKnob.all.first { $0.key == key }).max
+        }
+        XCTAssertLessThanOrEqual(try max(largest("dot-width"), largest("dot-processing-width")) + 24, Float(HUDContent.window.width))
+        XCTAssertLessThanOrEqual(try largest("dot-height") / 2 + 19, Float(HUDContent.window.height) / 2)
     }
 
     func testOffscreenReplayOfADictation() throws {
@@ -134,7 +136,7 @@ final class DotScopeRenderTests: XCTestCase {
                 }
             }
         }
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(data: &rgba, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         let image = try XCTUnwrap(context.makeImage())
         let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))

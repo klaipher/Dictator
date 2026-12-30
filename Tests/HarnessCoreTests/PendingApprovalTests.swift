@@ -82,7 +82,7 @@ final class PendingApprovalTests: XCTestCase {
         let broker = ActionBroker(journal: Journal(url: nil))
         let awaiting: [String: Any] = ["awaiting_approval": true, "request": "Install Лисёнок-почтальон?", "open_until": "2026-12-02T09:00:00Z", "note": "The user hasn't answered the confirmation card yet."]
         let app = FakeApp(broker: broker) { request in
-            request.action == "addon_apply" ? .success(try! JSONSerialization.data(withJSONObject: awaiting)) : nil
+            request.action == "addon_apply" ? .success(jsonData(awaiting)) : nil
         }
         defer { app.stop() }
         app.waitUntilConnected()

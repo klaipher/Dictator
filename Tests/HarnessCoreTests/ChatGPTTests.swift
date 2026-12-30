@@ -189,7 +189,7 @@ final class ResponsesBridgeTests: XCTestCase {
     static func event(_ object: [String: Any]) -> Data {
         var data = Data("event: \(object["type"] as? String ?? "")\n".utf8)
         data.append(Data("data: ".utf8))
-        data.append(try! JSONSerialization.data(withJSONObject: object))
+        data.append(jsonData(object))
         data.append(Data("\n\n".utf8))
         return data
     }
@@ -989,7 +989,7 @@ final class ChatGPTAccountTests: XCTestCase {
                 return (200, key.jwks)
             }
             let token = key.sign(["iss": ChatGPTAccount.issuer, "aud": "oaiapp_2", "sub": "user-2", "email": "second@example.com", "nonce": nonce, "exp": Int(Date().timeIntervalSince1970) + 600])
-            return (200, try! JSONSerialization.data(withJSONObject: ["access_token": "access-2", "refresh_token": "refresh-2", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
+            return (200, jsonData(["access_token": "access-2", "refresh_token": "refresh-2", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
         }
         account.signOut()
         let authorization = try account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback").get()
@@ -1013,7 +1013,7 @@ final class ChatGPTAccountTests: XCTestCase {
                 return (200, key.jwks)
             }
             let token = key.sign(["iss": ChatGPTAccount.issuer, "aud": "oaiapp_new", "sub": "user-1", "email": "me@example.com", "nonce": nonce, "exp": Int(Date().timeIntervalSince1970) + 600])
-            return (200, try! JSONSerialization.data(withJSONObject: ["access_token": "access", "refresh_token": "refresh", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
+            return (200, jsonData(["access_token": "access", "refresh_token": "refresh", "id_token": token, "expires_in": 3600, "scope": "openid email offline_access resource.invoke chatgpt.tokens.use.direct"]))
         }
         let authorization = try account.beginSignIn(redirectURI: "http://127.0.0.1:1455/auth/callback").get()
         nonce = authorization.nonce
@@ -1047,7 +1047,7 @@ final class ChatGPTAccountTests: XCTestCase {
         let loopback = try ChatGPTLoopback()
         XCTAssertTrue(loopback.redirectURI.hasPrefix("http://127.0.0.1:"))
         XCTAssertTrue(loopback.redirectURI.hasSuffix("/auth/callback"))
-        let url = URL(string: loopback.redirectURI + "?code=abc&state=xyz")!
+        let url = try XCTUnwrap(URL(string: loopback.redirectURI + "?code=abc&state=xyz"))
         let page = expectation(description: "page")
         var html = ""
         URLSession.shared.dataTask(with: url) { data, _, _ in
@@ -1078,9 +1078,9 @@ final class ChatGPTProxyTests: XCTestCase {
         ProxyServer.chatGPTIdleTimeout = 240
     }
 
-    func makeProxy(signedIn: Bool = true) -> ProxyServer {
+    func makeProxy(signedIn: Bool = true) throws -> ProxyServer {
         var config = HarnessConfig.default
-        config.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try config.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         let proxy = ProxyServer(config: config, llmKey: "chatgpt", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)
         let credentials = ChatGPTCredentials(clientId: "oaiapp_1", accessToken: "plan-access", refreshToken: "r", expiresAt: Date().addingTimeInterval(3600), scopes: [ChatGPTAccount.planScope])
         proxy.chatGPT = ChatGPTAccount(store: MemoryChatGPTStore(signedIn ? credentials : credentials.signedOut)) { _ in nil }
@@ -1090,7 +1090,7 @@ final class ChatGPTProxyTests: XCTestCase {
     func testChatCompletionGoesToResponsesWithPlanToken() throws {
         StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream) }
         let body = "{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"max_tokens\":9000,\"messages\":[{\"role\":\"system\",\"content\":\"be brief\"},{\"role\":\"user\",\"content\":\"hi\"}]}"
-        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        let result = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.head)
         XCTAssertTrue(result.head.contains("text/event-stream"))
         XCTAssertTrue(result.body.contains("chat.completion.chunk"))
@@ -1111,7 +1111,7 @@ final class ChatGPTProxyTests: XCTestCase {
     func testEachAgentConversationKeepsItsOwnCacheKeyOnTheChatGPTRoute() throws {
         StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream) }
         let body = "{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"be brief\"},{\"role\":\"user\",\"content\":\"hi\"}]}"
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         func send(_ conversation: String?) throws -> (key: String, session: String?) {
             let header = conversation.map { "\(OpenCodeGo.sessionHeader): \($0)\r\n" } ?? ""
             let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\n\(header)Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
@@ -1131,7 +1131,7 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertEqual(other.session, other.key)
         XCTAssertFalse(first.key.contains("chat-a"))
         var config = HarnessConfig.default
-        config.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try config.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         XCTAssertTrue(GuestScripts.bootstrap(config: config, agentAPIKey: "vm-test-key").contains("providers.dictator.session_affinity_header \(OpenCodeGo.sessionHeader)"))
     }
 
@@ -1146,7 +1146,7 @@ final class ChatGPTProxyTests: XCTestCase {
             return (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream)
         }
         let body = #"{"model":"gpt-6.1-sol","stream":true,"messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"First turn"},{"role":"system","content":"Continue with this context."},{"role":"user","content":"Next turn"}]}"#
-        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        let result = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.body)
         XCTAssertTrue(result.body.hasSuffix("data: [DONE]\n\n"), result.body)
         let data = try XCTUnwrap(StubProtocol.bodies.last)
@@ -1157,21 +1157,21 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertEqual((input.dropFirst().first?["content"] as? [[String: String]])?.first?["text"], "Continue with this context.")
     }
 
-    func testChatGPTsRetryAfterReachesTheAgent() {
+    func testChatGPTsRetryAfterReachesTheAgent() throws {
         StubProtocol.respond = { _ in (429, ["Content-Type": "application/json", "Retry-After": "7"], Data("{\"error\":{\"message\":\"Rate limit reached\",\"type\":\"rate_limit_exceeded\"}}".utf8)) }
         let body = "{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
-        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        let result = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 429"), result.head)
         XCTAssertTrue(result.head.contains("Retry-After: 7"), "the agent's client waits as long as ChatGPT asked: \(result.head)")
     }
 
-    func testSilentChatGPTIsRetriedThenFailsInsteadOfHanging() {
+    func testSilentChatGPTIsRetriedThenFailsInsteadOfHanging() throws {
         ProxyServer.chatGPTFirstByteTimeout = 0.5
         StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream) }
         let body = "{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
         let raw = "POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
         StubProtocol.silentRequests = 1
-        let recovered = exchange(raw, serve: makeProxy().serve)
+        let recovered = try exchange(raw, serve: makeProxy().serve)
         XCTAssertTrue(recovered.head.hasPrefix("HTTP/1.1 200"), recovered.head)
         XCTAssertTrue(recovered.body.contains("chat.completion.chunk"))
         XCTAssertTrue(recovered.body.hasSuffix("data: [DONE]\n\n"))
@@ -1179,7 +1179,7 @@ final class ChatGPTProxyTests: XCTestCase {
         StubProtocol.requests = []
         StubProtocol.silentRequests = 10
         let started = Date()
-        let failed = exchange(raw, serve: makeProxy().serve)
+        let failed = try exchange(raw, serve: makeProxy().serve)
         XCTAssertTrue(failed.head.hasPrefix("HTTP/1.1 504"), failed.head)
         XCTAssertTrue(failed.head.contains("x-should-retry: false"), "the SDK must not stack its own retries on the harness's")
         XCTAssertTrue(failed.body.contains("not answering"))
@@ -1187,11 +1187,11 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 5)
     }
 
-    func testARepeatRightAfterGivingUpIsAnsweredWithoutWaitingAgain() {
+    func testARepeatRightAfterGivingUpIsAnsweredWithoutWaitingAgain() throws {
         ProxyServer.chatGPTFirstByteTimeout = 0.3
         StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream) }
         StubProtocol.silentRequests = 100
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         func request(_ body: String) -> String {
             return "POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
         }
@@ -1231,7 +1231,7 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertFalse(giveUps.justGaveUp("a", now: now.addingTimeInterval(ChatGPTGiveUps.window + 1)))
     }
 
-    func testAnAnswerThatStopsMidStreamEndsWithAnErrorInsteadOfHanging() {
+    func testAnAnswerThatStopsMidStreamEndsWithAnErrorInsteadOfHanging() throws {
         ProxyServer.chatGPTFirstByteTimeout = 5
         ProxyServer.chatGPTIdleTimeout = 0.5
         var stream = Data()
@@ -1242,7 +1242,7 @@ final class ChatGPTProxyTests: XCTestCase {
         StubProtocol.stallAfter = first
         let body = "{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
         let started = Date()
-        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        let result = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
         XCTAssertLessThan(Date().timeIntervalSince(started), 5)
         XCTAssertTrue(result.body.contains("Half an answer"), result.body)
         XCTAssertTrue(result.body.contains("\"error\""), result.body)
@@ -1257,7 +1257,7 @@ final class ChatGPTProxyTests: XCTestCase {
         stream += ResponsesBridgeTests.event(["type": "response.completed", "response": ["id": "r", "status": "completed", "usage": ["input_tokens": 10, "output_tokens": 5, "total_tokens": 15]]])
         StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], stream) }
         var deltas: [String] = []
-        let result = makeProxy().quickCompletion(system: "s", user: "u", maxTokens: 1500, timeout: 10, onDelta: { deltas.append($0) })
+        let result = try makeProxy().quickCompletion(system: "s", user: "u", maxTokens: 1500, timeout: 10, onDelta: { deltas.append($0) })
         XCTAssertEqual(try result.get(), "Anna asks about lunch.")
         XCTAssertEqual(deltas, ["Anna asks ", "about lunch."])
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: StubProtocol.bodies[0]) as? [String: Any])
@@ -1266,14 +1266,14 @@ final class ChatGPTProxyTests: XCTestCase {
 
     func testModelsAreListedInOpenAIShape() throws {
         StubProtocol.respond = { _ in (200, ["Content-Type": "application/json"], Data("{\"models\":[{\"slug\":\"gpt-6.1-sol\",\"visibility\":\"list\"}]}".utf8)) }
-        let result = exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: makeProxy().serve)
+        let result = try exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: makeProxy().serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"))
         XCTAssertTrue(result.body.contains("\"id\":\"gpt-6.1-sol\""))
     }
 
     func testModelsAreAnsweredFromMemoryAfterTheFirstList() throws {
         StubProtocol.respond = { _ in (200, ["Content-Type": "application/json"], Data("{\"models\":[{\"slug\":\"gpt-6.1-sol\",\"visibility\":\"list\"}]}".utf8)) }
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         XCTAssertTrue(exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: proxy.serve).body.contains("gpt-6.1-sol"))
         let again = exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: proxy.serve)
         XCTAssertTrue(again.head.hasPrefix("HTTP/1.1 200"))
@@ -1283,7 +1283,7 @@ final class ChatGPTProxyTests: XCTestCase {
 
     func testFailedModelListsAreNotKept() throws {
         StubProtocol.respond = { _ in (401, ["Content-Type": "application/json"], Data("{\"detail\":\"expired\"}".utf8)) }
-        let proxy = makeProxy()
+        let proxy = try makeProxy()
         XCTAssertTrue(exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: proxy.serve).head.hasPrefix("HTTP/1.1 401"))
         StubProtocol.respond = { _ in (200, ["Content-Type": "application/json"], Data("{\"models\":[{\"slug\":\"gpt-6.1-sol\",\"visibility\":\"list\"}]}".utf8)) }
         XCTAssertTrue(exchange("GET /llm/v1/models HTTP/1.1\r\n\r\n", serve: proxy.serve).body.contains("gpt-6.1-sol"))
@@ -1305,10 +1305,10 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertTrue(list.beginRefresh())
     }
 
-    func testOtherEndpointsAndSignedOutAreRefusedLocally() {
-        XCTAssertTrue(exchange("POST /llm/v1/embeddings HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}", serve: makeProxy().serve).head.hasPrefix("HTTP/1.1 403"))
+    func testOtherEndpointsAndSignedOutAreRefusedLocally() throws {
+        XCTAssertTrue(try exchange("POST /llm/v1/embeddings HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}", serve: makeProxy().serve).head.hasPrefix("HTTP/1.1 403"))
         let body = "{\"model\":\"gpt-6.1-sol\",\"messages\":[]}"
-        let signedOut = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy(signedIn: false).serve)
+        let signedOut = try exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy(signedIn: false).serve)
         XCTAssertTrue(signedOut.head.hasPrefix("HTTP/1.1 401"))
         XCTAssertTrue(signedOut.body.contains("/login chatgpt"))
         XCTAssertTrue(StubProtocol.requests.isEmpty)
@@ -1317,10 +1317,10 @@ final class ChatGPTProxyTests: XCTestCase {
     func testEffortBecomesReasoning() throws {
         StubProtocol.respond = { _ in (200, [:], ResponsesBridgeTests.toolCallStream) }
         var config = HarnessConfig.default
-        config.use(LLMProviders.provider(id: "chatgpt")!, model: "gpt-6.1-sol")
+        try config.use(XCTUnwrap(LLMProviders.provider(id: "chatgpt")), model: "gpt-6.1-sol")
         try config.set("effort", "low")
         let proxy = ProxyServer(config: config, llmKey: "chatgpt", agentAPIKey: "agent-key-0123456789", journal: Journal(url: nil), usageURL: nil)
-        proxy.chatGPT = makeProxy().chatGPT
+        proxy.chatGPT = try makeProxy().chatGPT
         let body = "{\"model\":\"gpt-6.1-sol\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
         let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
         XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"))
@@ -1390,13 +1390,16 @@ struct TestRSAKey {
 
     var jwks: Data {
         let jwk: [String: Any] = ["kty": "RSA", "alg": "RS256", "kid": kid, "n": ChatGPTAccount.base64URL(n), "e": ChatGPTAccount.base64URL(e)]
-        return try! JSONSerialization.data(withJSONObject: ["keys": [jwk]])
+        return jsonData(["keys": [jwk]])
     }
 
     func sign(_ claims: [String: Any], kid: String? = nil) -> String {
-        let header = ChatGPTAccount.base64URL(try! JSONSerialization.data(withJSONObject: ["alg": "RS256", "typ": "JWT", "kid": kid ?? self.kid]))
-        let payload = ChatGPTAccount.base64URL(try! JSONSerialization.data(withJSONObject: claims))
-        let signature = SecKeyCreateSignature(privateKey, .rsaSignatureMessagePKCS1v15SHA256, Data((header + "." + payload).utf8) as CFData, nil)! as Data
+        let header = ChatGPTAccount.base64URL(jsonData(["alg": "RS256", "typ": "JWT", "kid": kid ?? self.kid]))
+        let payload = ChatGPTAccount.base64URL(jsonData(claims))
+        guard let signature = SecKeyCreateSignature(privateKey, .rsaSignatureMessagePKCS1v15SHA256, Data((header + "." + payload).utf8) as CFData, nil) as Data? else {
+            XCTFail("the test key cannot sign")
+            return ""
+        }
         return header + "." + payload + "." + ChatGPTAccount.base64URL(signature)
     }
 }

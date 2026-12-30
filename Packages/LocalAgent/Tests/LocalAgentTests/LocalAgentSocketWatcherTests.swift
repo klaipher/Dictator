@@ -46,16 +46,15 @@ private func eventually(_ timeout: TimeInterval = 5, _ condition: () -> Bool) ->
 }
 
 final class LocalAgentSocketWatcherTests: LocalAgentTestCase {
-    private var root: String!
+    private let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("la-watch-\(UUID().uuidString.prefix(8))")
 
     override func setUp() {
         super.setUp()
-        root = (NSTemporaryDirectory() as NSString).appendingPathComponent("la-watch-\(UUID().uuidString.prefix(8))")
-        try? FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+        attempt("create a folder") { try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true) }
     }
 
     override func tearDown() {
-        try? FileManager.default.removeItem(atPath: root)
+        FileManager.default.removeIfPresent(atPath: root)
         super.tearDown()
     }
 

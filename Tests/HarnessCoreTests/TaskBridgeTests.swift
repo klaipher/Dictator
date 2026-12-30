@@ -4,14 +4,12 @@ import XCTest
 final class TaskBridgeTests: XCTestCase {
     private var listenFd: Int32 = -1
     private var port: UInt16 = 0
-    private var proxy: ProxyServer!
-    private var agents: CustomAgents!
-    private var scriptURL: URL!
+    private let agents = CustomAgents(url: nil, journal: Journal(url: nil))
+    private lazy var proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil, agents: agents)
+    private let scriptURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness_mcp_tasks_\(getpid()).py")
     override func setUpWithError() throws {
-        agents = CustomAgents(url: nil, journal: Journal(url: nil))
         _ = try agents.create(name: "Researcher", instructions: "Find facts about hotels and prices. Cite sources.").get()
         _ = try agents.create(name: "Writer", instructions: "Write short, friendly messages.").get()
-        proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil, agents: agents)
         listenFd = socket(AF_INET, SOCK_STREAM, 0)
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
@@ -28,7 +26,7 @@ final class TaskBridgeTests: XCTestCase {
         }
         port = UInt16(bigEndian: address.sin_port)
         let fd = listenFd
-        let proxy = proxy!
+        let proxy = proxy
         Thread.detachNewThread {
             while true {
                 let client = accept(fd, nil, nil)
@@ -36,7 +34,6 @@ final class TaskBridgeTests: XCTestCase {
                 proxy.accept(fd: client)
             }
         }
-        scriptURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness_mcp_tasks_\(getpid()).py")
         try GuestFiles.harnessMCP.write(to: scriptURL, atomically: true, encoding: .utf8)
     }
 

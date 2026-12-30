@@ -3,20 +3,17 @@ import XCTest
 
 final class TelegramBotDesignCardTests: XCTestCase {
     let token = "123456789:AAEexampleexampleexampleexample_-x"
-    var root: URL!
-    var transport: FakeBotTransport!
-    var runner: TelegramBotRunner!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-design-\(UUID().uuidString)", isDirectory: true)
+    let transport = FakeBotTransport()
+    let secrets = MemoryBotSecrets()
+    lazy var runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
     let lock = NSLock()
     var pressed: [(action: String, screen: String)] = []
 
     override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-bot-design-\(UUID().uuidString)", isDirectory: true)
         attempt("create a folder") { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
-        transport = FakeBotTransport()
-        let secrets = MemoryBotSecrets()
         secrets.storedToken = token
         secrets.storedOwner = TelegramBotOwner(userId: 42, chatId: 42, name: "Owner", username: "owner", paired: Date())
-        runner = TelegramBotRunner(secrets: secrets, transport: transport, url: root.appendingPathComponent("telegram-bot.json"), journal: Journal(url: nil), backoff: TelegramBotBackoff(base: 0.05, cap: 0.2), pollTimeout: 1)
         let changes = DesignChanges()
         runner.ask = { _, _ in
             changes.note(DesignChange(chat: TelegramBotRunner.chat, screen: "settings.archive", title: "Archive", summary: "bigger footer", version: 2, versions: 3, canUndo: true, canRedo: false))
