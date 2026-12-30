@@ -15,6 +15,37 @@ final class LocalAgentByteFormatTests: LocalAgentTestCase {
         XCTAssertEqual(try LocalAgentTransferFolder(url: root).data(ref, limit: 1024).get(), Data("pinned transfer format\n".utf8))
     }
 
+    /// A reader that claims more bytes than it was asked for must fail the transfer and leave no file.
+    func testAPayloadReaderThatReturnsTooMuchFailsTheTransfer() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-format-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        for returned in [11, Int.max, 0, -1] {
+            let payload = LocalAgentPayload(count: 10) { _, _, _ in returned }
+            XCTAssertNil(payload.data())
+            XCTAssertNil(payload.base64())
+            XCTAssertNil(LocalAgentTransferFolder(url: root).write(payload))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
+    }
+
+    /// Reads of every size give the same events as one read of all bytes.
+    func testLinesDoNotDependOnTheReadSize() {
+        let text = "\n{\"n\":\"a\"}\r\n\nnot json\n{\"n\":\"b\"}\n[1]\n{\"n\":\"" + String(repeating: "c", count: 90) + "\"}\n{\"n\":\"unfinished"
+        let bytes = Data(text.utf8)
+        for size in 1 ... bytes.count {
+            let reader = LocalAgentLineReader()
+            var seen: [String] = []
+            var at = 0
+            while at < bytes.count {
+                let end = min(at + size, bytes.count)
+                reader.feed(bytes[at ..< end]) { seen.append($0["n"] as? String ?? "?") }
+                at = end
+            }
+            XCTAssertEqual(seen, ["a", "b", String(repeating: "c", count: 90)], "read size \(size)")
+        }
+    }
+
     func testLinesSplitAcrossReadsArriveWholeAndInOrder() {
         let reader = LocalAgentLineReader()
         var seen: [String] = []
