@@ -28,6 +28,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "HiddenChats", package: "HiddenChats"),
+                .product(name: "ImageDecodeXPC", package: "ImageDecodeXPC"),
                 .product(name: "LoomAssetWire", package: "Loom"),
             ] + deps.map { .product(name: $0.0, package: $0.0, condition: nil) },
             path: "Sources/LocalAgent",
@@ -41,6 +42,7 @@ let package = Package(
                 .product(name: "TelegramContext", package: "TelegramContext"),
                 .product(name: "TelegramLinks", package: "TelegramLinks"),
                 .product(name: "ImageDecodeServer", package: "ImageDecodeXPC"),
+                .product(name: "ImageDecodeXPC", package: "ImageDecodeXPC"),
             ],
             path: "Tests/LocalAgentTests"),
     ]
