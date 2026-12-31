@@ -1397,16 +1397,14 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         guard AppActions.isRegistered(.localAgentConfirm) else {
             return .declined
         }
-        let semaphore = DispatchSemaphore(value: 0)
-        var outcome = LocalAgentPendingConfirmation.Outcome.declined
+        let reply = LocalAgentCallbackResult<LocalAgentPendingConfirmation.Outcome>()
         let context = self.context
         self.onMainAsync {
             AppActions.perform(.localAgentConfirm, context, (confirmation, { result in
-                outcome = result
-                semaphore.signal()
+                reply.complete(result)
             }))
         }
-        guard waitForAgentOperation(semaphore, timeout: 170) else {
+        guard let outcome = reply.wait(using: { waitForAgentOperation($0, timeout: 170) }) else {
             return LocalAgentOperationAccess.isAllowed ? .expired : .declined
         }
         return outcome
@@ -1418,21 +1416,19 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment, @unchecked Sendable
         }
         if confirmation.draft?.tool == "send_message" {
             return onMainBool {
-                var accepted = false
-                AppActions.perform(.localAgentConfirm, self.context, (confirmation, { accepted = $0 == .approved }))
-                return accepted
+                let reply = LocalAgentCallbackResult<Bool>()
+                AppActions.perform(.localAgentConfirm, self.context, (confirmation, { reply.complete($0 == .approved) }))
+                return reply.take() ?? false
             }
         }
-        let semaphore = DispatchSemaphore(value: 0)
-        var taken = false
+        let reply = LocalAgentCallbackResult<Bool>()
         let context = self.context
         self.onMainAsync {
             AppActions.perform(.localAgentConfirm, context, (confirmation, { result in
-                taken = result == .approved
-                semaphore.signal()
+                reply.complete(result == .approved)
             }))
         }
-        return waitForAgentOperation(semaphore, timeout: 5) && taken
+        return reply.wait(using: { waitForAgentOperation($0, timeout: 5) }) ?? false
     }
 }
 

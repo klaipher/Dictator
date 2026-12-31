@@ -84,27 +84,25 @@ extension TelegramAgentEnvironment {
             return nil
         }
         let wait = LocalAgentActionDispatcher.addonWaits[name] ?? 55
-        let done = DispatchSemaphore(value: 0)
-        var result: [String: Any]?
+        let result = LocalAgentCallbackResult<LocalAgentHandOff<[String: Any]>>()
         let run: () -> Void = {
             AppActions.perform(.localAgentAddonTool, self.context, (name, params, { reply in
-                result = reply
-                done.signal()
+                result.complete(LocalAgentHandOff(reply))
             }))
         }
         if Thread.isMainThread {
             run()
             let deadline = Date(timeIntervalSinceNow: wait)
-            while result == nil, Date() < deadline {
+            while !result.isReady, Date() < deadline {
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
             }
-            return result ?? ["ok": false, "error": "Telegram didn't finish in time"]
+            return result.take()?.value ?? ["ok": false, "error": "Telegram didn't finish in time"]
         }
         let work = LocalAgentHandOff(run)
         DispatchQueue.main.async { work.value() }
-        guard done.wait(timeout: .now() + wait) == .success else {
+        guard let reply = result.wait(using: { $0.wait(timeout: .now() + wait) == .success }) else {
             return ["ok": false, "error": "Telegram didn't finish in time; check addon_list before trying again"]
         }
-        return result
+        return reply.value
     }
 }

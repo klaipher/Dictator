@@ -498,19 +498,17 @@ extension TelegramAgentEnvironment {
             return LockdownMode.effectiveRule(for: .riskyFiles, scope: .extended)
         }
         if let file = target.media as? TelegramMediaFile, fileRule(file) != .allow {
-            let semaphore = DispatchSemaphore(value: 0)
-            var confirmed = false
+            let confirmed = LocalAgentCallbackResult<Bool>()
             onMainAsync {
                 if let confirm = LocalAgentHooks.shared?.confirmLockdownFileAction {
                     confirm(file, self.context.window, .extended, L.lockdown.fileActionsDownloadRiskyFileTitle, L.lockdown.fileActionsAssistantReadInfo(target.name), L.lockdown.fileActionsDownload) { allowed in
-                        confirmed = allowed
-                        semaphore.signal()
+                        confirmed.complete(allowed)
                     }
                 } else {
-                    semaphore.signal()
+                    confirmed.complete(false)
                 }
             }
-            guard waitForAgentOperation(semaphore, timeout: 170), confirmed else {
+            guard confirmed.wait(using: { waitForAgentOperation($0, timeout: 170) }) == true else {
                 return .failure(.lockdown("download_media"))
             }
         }

@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import SwiftSignalKit
 import struct Synchronization.Mutex
@@ -35,6 +36,57 @@ struct LocalAgentHandOff<Value>: @unchecked Sendable {
 
     init(_ value: Value) {
         self.value = value
+    }
+}
+
+final class LocalAgentCallbackResult<Value: Sendable>: Sendable {
+    private enum State: Sendable {
+        case pending
+        case ready(Value)
+        case closed
+    }
+
+    private let state = Mutex<State>(.pending)
+    private let completion = DispatchSemaphore(value: 0)
+
+    var isReady: Bool {
+        return state.withLock {
+            if case .ready = $0 {
+                return true
+            }
+            return false
+        }
+    }
+
+    func complete(_ value: Value) {
+        let changed = state.withLock { state in
+            guard case .pending = state else {
+                return false
+            }
+            state = .ready(value)
+            return true
+        }
+        if changed {
+            completion.signal()
+        }
+    }
+
+    func wait(using wait: (DispatchSemaphore) -> Bool) -> Value? {
+        let accepted = wait(completion)
+        let value = take()
+        return accepted ? value : nil
+    }
+
+    func take() -> Value? {
+        let previous = state.withLock { state in
+            let previous = state
+            state = .closed
+            return previous
+        }
+        guard case let .ready(value) = previous else {
+            return nil
+        }
+        return value
     }
 }
 
